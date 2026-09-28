@@ -3,6 +3,7 @@ import torch
 from omegaconf import DictConfig
 from torch.utils.data import DataLoader, random_split
 
+from beammgmt.data.deepmimo import DeepMIMOBeamDataset
 from beammgmt.data.synthetic import SyntheticBeamDataset
 from beammgmt.models.lstm import BeamLSTM
 from beammgmt.models.transformer import BeamTransformer
@@ -20,10 +21,18 @@ def build_dataset(cfg: DictConfig):
             momentum=cfg.data.momentum,
             seed=cfg.data.seed,
         )
-    raise ValueError(
-        f"Unknown data.name '{cfg.data.name}'. DeepMIMO/DeepSense6G loaders require "
-        "downloading the dataset first — see README.md 'Next: real data' section."
-    )
+    if cfg.data.name == "deepmimo":
+        return DeepMIMOBeamDataset(
+            scenario_name=cfg.data.scenario_name,
+            scenarios_dir=cfg.data.scenarios_dir,
+            tx_set=cfg.data.tx_set,
+            rx_set=cfg.data.rx_set,
+            num_beams=cfg.data.num_beams,
+            num_bs_antennas=cfg.data.num_bs_antennas,
+            seq_len=cfg.data.seq_len,
+            num_rows=cfg.data.num_rows,
+        )
+    raise ValueError(f"Unknown data.name '{cfg.data.name}'")
 
 
 def build_model(cfg: DictConfig):

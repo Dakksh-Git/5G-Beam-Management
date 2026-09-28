@@ -1,0 +1,11 @@
+name: deepmimo
+scenario_name: o1_60
+scenarios_dir: data/raw/deepmimo
+tx_set: 3
+rx_set: 0
+num_beams: 64
+num_bs_antennas: 32
+seq_len: 8
+num_rows: 300
+val_split: 0.1
+batch_size: 128
