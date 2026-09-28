@@ -47,42 +47,60 @@ def _optimal_beam_indices(channel: np.ndarray, codebook: np.ndarray) -> np.ndarr
 
 
 class DeepMIMOBeamDataset(Dataset):
+    """Beam-sequence dataset spanning multiple BS locations (tx_sets).
+
+    Each tx_set is a different physical BS position looking at the same street grid,
+    so pooling across tx_sets gives real angular/geometric diversity — not just more
+    rows of the same BS-street pair. `tx_ids`/`row_ids` are kept per-sequence so a
+    later evaluation can hold out entire BS or street segments for a proper seen/
+    unseen split (see docs/RESEARCH.md section 7), instead of a random split that
+    leaks geographically adjacent points between train and val.
+    """
+
     def __init__(
         self,
         scenario_name: str = "o1_60",
         scenarios_dir: str = "data/raw/deepmimo",
-        tx_set: int = 3,
+        tx_sets: list[int] | None = None,
         rx_set: int = 0,
         num_beams: int = 64,
         num_bs_antennas: int = 32,
         seq_len: int = 8,
         num_rows: int | None = None,
     ):
-        dm.config.set("scenarios_folder", scenarios_dir)
-        raw = dm.load(scenario_name, tx_sets=[tx_set], rx_sets=[rx_set])
-        if isinstance(raw, dm.MacroDataset):
-            raw = raw[0]
+        if tx_sets is None:
+            tx_sets = list(range(3, 21))  # all 18 BS locations in o1_60
 
-        row_len, total_rows = int(raw.grid_size[0]), int(raw.grid_size[1])
-        rows_to_use = total_rows if num_rows is None else min(num_rows, total_rows)
+        dm.config.set("scenarios_folder", scenarios_dir)
+        codebook = _build_dft_codebook(num_bs_antennas, num_beams)
 
         params = dm.ChannelParameters()
         params.bs_antenna.shape = [num_bs_antennas, 1]
         params.ue_antenna.shape = [1, 1]
 
-        codebook = _build_dft_codebook(num_bs_antennas, num_beams)
+        sequences, tx_ids, row_ids = [], [], []
+        for tx_set in tx_sets:
+            raw = dm.load(scenario_name, tx_sets=[tx_set], rx_sets=[rx_set])
+            if isinstance(raw, dm.MacroDataset):
+                raw = raw[0]
 
-        sequences = []
-        for row in range(rows_to_use):
-            row_idxs = np.arange(row * row_len, (row + 1) * row_len)
-            row_ds = raw.trim(idxs=row_idxs)
-            channel = row_ds.compute_channels(params)
-            beams = _optimal_beam_indices(channel, codebook)
+            row_len, total_rows = int(raw.grid_size[0]), int(raw.grid_size[1])
+            rows_to_use = total_rows if num_rows is None else min(num_rows, total_rows)
 
-            for start in range(len(beams) - seq_len):
-                sequences.append(beams[start : start + seq_len + 1])
+            for row in range(rows_to_use):
+                row_idxs = np.arange(row * row_len, (row + 1) * row_len)
+                row_ds = raw.trim(idxs=row_idxs)
+                channel = row_ds.compute_channels(params)
+                beams = _optimal_beam_indices(channel, codebook)
+
+                for start in range(len(beams) - seq_len):
+                    sequences.append(beams[start : start + seq_len + 1])
+                    tx_ids.append(tx_set)
+                    row_ids.append(row)
 
         self.sequences = np.array(sequences, dtype=np.int64)
+        self.tx_ids = np.array(tx_ids, dtype=np.int64)
+        self.row_ids = np.array(row_ids, dtype=np.int64)
         self.num_beams = num_beams
         self.seq_len = seq_len
 

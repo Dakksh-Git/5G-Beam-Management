@@ -40,7 +40,8 @@ class Trainer:
         self.model.train()
         total_loss = 0.0
         for history, target in tqdm(self.train_loader, desc=f"train epoch {epoch}", leave=False):
-            history, target = history.to(self.device), target.to(self.device)
+            history = history.to(self.device, non_blocking=True)
+            target = target.to(self.device, non_blocking=True)
 
             self.optimizer.zero_grad()
             logits = self.model(history)
@@ -59,7 +60,8 @@ class Trainer:
         self.model.eval()
         all_logits, all_targets = [], []
         for history, target in self.val_loader:
-            history, target = history.to(self.device), target.to(self.device)
+            history = history.to(self.device, non_blocking=True)
+            target = target.to(self.device, non_blocking=True)
             logits = self.model(history)
             all_logits.append(logits)
             all_targets.append(target)
@@ -82,14 +84,17 @@ class Trainer:
         return metrics
 
     def fit(self, num_epochs: int):
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(self.optimizer, T_max=num_epochs)
         for epoch in range(1, num_epochs + 1):
             train_loss = self.train_epoch(epoch)
             val_metrics = self.evaluate(epoch)
+            self.writer.add_scalar("train/lr", scheduler.get_last_lr()[0], epoch)
             print(
                 f"epoch {epoch:3d} | train_loss {train_loss:.4f} | val_loss {val_metrics['loss']:.4f} "
                 f"| top1 {val_metrics['top1_acc']:.4f} | top3 {val_metrics['top3_acc']:.4f} "
                 f"| dba {val_metrics['dba']:.4f}"
             )
+            scheduler.step()
         self.save_checkpoint("last.pt")
 
     def save_checkpoint(self, filename: str):
