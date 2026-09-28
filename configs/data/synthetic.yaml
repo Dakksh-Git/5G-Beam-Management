@@ -1,0 +1,9 @@
+name: synthetic
+num_beams: 64
+seq_len: 8
+num_sequences: 5000
+walk_std: 1.5
+momentum: 0.8
+seed: 0
+val_split: 0.1
+batch_size: 128
