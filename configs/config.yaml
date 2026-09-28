@@ -1,0 +1,7 @@
+defaults:
+  - data: synthetic
+  - model: transformer
+  - train: default
+  - _self_
+
+run_name: ${model.name}_${data.name}

@@ -1,0 +1,6 @@
+name: transformer
+embed_dim: 64
+num_heads: 4
+num_layers: 3
+ff_dim: 256
+dropout: 0.1
