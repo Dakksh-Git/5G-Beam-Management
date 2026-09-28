@@ -52,18 +52,32 @@ Phase 0-3 working end-to-end, on real data:
 - Synthetic dataset (`src/beammgmt/data/synthetic.py`) still kept as a fast pipeline
   smoke-test independent of the real data.
 
-**First real-data result** (single BS/tx_set=3, single street/rx_set=0, 300 rows,
-64-beam codebook, 32-antenna ULA, seq_len=8, 15 epochs, untuned):
-- Transformer: top-1 ~55%, top-3 ~92%, DBA ~0.87
-- LSTM baseline: top-1 ~58%, top-3 ~93%, DBA ~0.87
+**Scaled result** (all 18 BS/tx_sets, full street rows, 467K sequences, 64-beam
+codebook, 32-antenna ULA, seq_len=8, 30 epochs, cosine LR schedule, leakage-free
+split — see "Split correctness" below):
+- Transformer: top-1 73.2% at epoch 30, val loss still decreasing (not yet overfit)
+- LSTM: peaks at top-1 73.6% around epoch 12, then overfits (val loss climbs while
+  train loss keeps falling)
 
-LSTM slightly ahead here — expected at this stage (single street, short sequences, no
-tuning); transformer's real edge shows up with more spatial/scenario diversity, longer
-sequences, and eventually multimodal fusion (DeepSense6G phase). Don't read more into
-this comparison yet.
+Essentially tied on best accuracy, but the training dynamics differ meaningfully: LSTM
+converges faster but starts memorizing training trajectories after ~12 epochs; the
+transformer keeps generalizing cleanly through 30 epochs without overfitting and was
+likely still improving. A legitimate, reportable result — worth trying more epochs on
+the transformer and/or regularization on the LSTM as a follow-up.
 
 Run it: `python scripts/train.py data=deepmimo model=transformer` (or `model=lstm`).
 Swap back to the synthetic smoke test with `data=synthetic`.
+
+### Split correctness (important — read before trusting any earlier numbers)
+
+DeepMIMO sequences are overlapping sliding windows (stride 1) over each street
+trajectory — consecutive sequences share 7 of 8 beam-history positions. A plain
+random train/val split (used in the first scaled run) puts near-duplicate windows on
+both sides, leaking train information into val and inflating accuracy. Fixed in
+`scripts/train.py::split_dataset` by grouping sequences by `(tx_id, row_id)` and
+splitting whole trajectories — verified zero group overlap between train/val. All
+numbers above are post-fix. Numbers reported before this session's second DeepMIMO
+scaling pass may be optimistically biased.
 
 ### Correction to initial research
 

@@ -1,9 +1,9 @@
 import hydra
-import torch
 from omegaconf import DictConfig
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader
 
 from beammgmt.data.deepmimo import DeepMIMOBeamDataset
+from beammgmt.data.splitting import split_dataset
 from beammgmt.data.synthetic import SyntheticBeamDataset
 from beammgmt.models.lstm import BeamLSTM
 from beammgmt.models.transformer import BeamTransformer
@@ -25,7 +25,7 @@ def build_dataset(cfg: DictConfig):
         return DeepMIMOBeamDataset(
             scenario_name=cfg.data.scenario_name,
             scenarios_dir=cfg.data.scenarios_dir,
-            tx_set=cfg.data.tx_set,
+            tx_sets=list(cfg.data.tx_sets),
             rx_set=cfg.data.rx_set,
             num_beams=cfg.data.num_beams,
             num_bs_antennas=cfg.data.num_bs_antennas,
@@ -63,14 +63,10 @@ def main(cfg: DictConfig) -> None:
     set_seed(cfg.train.seed)
 
     dataset = build_dataset(cfg)
-    val_size = int(len(dataset) * cfg.data.val_split)
-    train_size = len(dataset) - val_size
-    train_set, val_set = random_split(
-        dataset, [train_size, val_size], generator=torch.Generator().manual_seed(cfg.train.seed)
-    )
+    train_set, val_set = split_dataset(dataset, cfg.data.val_split, cfg.train.seed)
 
-    train_loader = DataLoader(train_set, batch_size=cfg.data.batch_size, shuffle=True)
-    val_loader = DataLoader(val_set, batch_size=cfg.data.batch_size, shuffle=False)
+    train_loader = DataLoader(train_set, batch_size=cfg.data.batch_size, shuffle=True, pin_memory=True)
+    val_loader = DataLoader(val_set, batch_size=cfg.data.batch_size, shuffle=False, pin_memory=True)
 
     model = build_model(cfg)
     trainer = Trainer(
