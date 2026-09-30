@@ -54,3 +54,16 @@ def persistence_logits(history: torch.Tensor, num_beams: int) -> torch.Tensor:
     distance = (beams.view(1, -1) - history[:, -1:]).abs().float()
     # tiny bias breaks the tie between the two equidistant neighbours deterministically
     return -(distance + beams.view(1, -1) * 1e-4)
+
+
+def power_ratio(logits: torch.Tensor, powers: torch.Tensor) -> float:
+    """Mean received power of the top-1 predicted beam as a fraction of the best beam's.
+
+    logits: (B, num_beams). powers: (B, num_beams) measured received power per beam at
+    the target instant. 1.0 means every prediction is as good as the true best beam.
+    Unlike top-1 accuracy this does not punish picking a neighbouring beam whose
+    measured power is nearly identical -- which is most of what a top-1 "miss" is on
+    real measurements -- so it is the closer proxy for link quality.
+    """
+    predicted = powers.gather(1, logits.argmax(dim=1, keepdim=True)).squeeze(1)
+    return (predicted / powers.max(dim=1).values).mean().item()

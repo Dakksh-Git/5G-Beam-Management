@@ -39,3 +39,24 @@ def split_dataset(dataset: Dataset, val_split: float, seed: int):
     val_size = int(len(dataset) * val_split)
     train_size = len(dataset) - val_size
     return random_split(dataset, [train_size, val_size], generator=torch.Generator().manual_seed(seed))
+
+
+def kfold_indices(dataset: Dataset, n_folds: int, seed: int) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Grouped k-fold: (train_idx, val_idx) per fold, whole trajectories kept on one side.
+
+    Every trajectory lands in exactly one fold's val set, so the folds' val sets
+    partition the dataset. Requires a dataset with trajectory ids (see split_dataset).
+    """
+    group_key = _group_key(dataset)
+    if group_key is None:
+        raise ValueError("kfold_indices needs a dataset with trajectory ids")
+
+    unique_groups = np.unique(group_key)
+    rng = np.random.default_rng(seed)
+    rng.shuffle(unique_groups)
+
+    folds = []
+    for val_groups in np.array_split(unique_groups, n_folds):
+        is_val = np.isin(group_key, val_groups)
+        folds.append((np.where(~is_val)[0], np.where(is_val)[0]))
+    return folds

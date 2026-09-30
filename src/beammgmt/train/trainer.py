@@ -28,6 +28,7 @@ class Trainer:
         log_dir: str | Path = "outputs/logs",
         checkpoint_dir: str | Path = "outputs/checkpoints",
         run_name: str = "run",
+        verbose: bool = True,
     ):
         self.model = model.to(device)
         self.train_loader = train_loader
@@ -41,12 +42,14 @@ class Trainer:
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
         self.writer = SummaryWriter(log_dir=str(Path(log_dir) / run_name))
         self.run_name = run_name
+        self.verbose = verbose
         self.best_val_top1 = 0.0
 
     def train_epoch(self, epoch: int) -> float:
         self.model.train()
         total_loss = 0.0
-        for history, target in tqdm(self.train_loader, desc=f"train epoch {epoch}", leave=False):
+        batches = tqdm(self.train_loader, desc=f"train epoch {epoch}", leave=False, disable=not self.verbose)
+        for history, target in batches:
             history = _to_device(history, self.device)
             target = target.to(self.device, non_blocking=True)
 
@@ -63,18 +66,20 @@ class Trainer:
         return avg_loss
 
     @torch.no_grad()
-    def evaluate(self, epoch: int) -> dict:
+    def predict(self, loader) -> tuple[torch.Tensor, torch.Tensor]:
+        """(logits, targets) over a loader, in loader order."""
         self.model.eval()
         all_logits, all_targets = [], []
-        for history, target in self.val_loader:
+        for history, target in loader:
             history = _to_device(history, self.device)
             target = target.to(self.device, non_blocking=True)
-            logits = self.model(history)
-            all_logits.append(logits)
+            all_logits.append(self.model(history))
             all_targets.append(target)
+        return torch.cat(all_logits), torch.cat(all_targets)
 
-        logits = torch.cat(all_logits)
-        targets = torch.cat(all_targets)
+    @torch.no_grad()
+    def evaluate(self, epoch: int) -> dict:
+        logits, targets = self.predict(self.val_loader)
 
         acc = topk_accuracy(logits, targets, ks=(1, 3, 5))
         dba = distance_based_accuracy(logits, targets)
@@ -97,11 +102,12 @@ class Trainer:
             train_loss = self.train_epoch(epoch)
             val_metrics = self.evaluate(epoch)
             self.writer.add_scalar("train/lr", scheduler.get_last_lr()[0], epoch)
-            print(
-                f"epoch {epoch:3d} | train_loss {train_loss:.4f} | val_loss {val_metrics['loss']:.4f} "
-                f"| top1 {val_metrics['top1_acc']:.4f} | top3 {val_metrics['top3_acc']:.4f} "
-                f"| dba {val_metrics['dba']:.4f}"
-            )
+            if self.verbose:
+                print(
+                    f"epoch {epoch:3d} | train_loss {train_loss:.4f} | val_loss {val_metrics['loss']:.4f} "
+                    f"| top1 {val_metrics['top1_acc']:.4f} | top3 {val_metrics['top3_acc']:.4f} "
+                    f"| dba {val_metrics['dba']:.4f}"
+                )
             scheduler.step()
         self.save_checkpoint("last.pt")
         return val_metrics
