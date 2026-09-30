@@ -3,19 +3,27 @@ import torch
 from torch.utils.data import Dataset, Subset, random_split
 
 
-def split_dataset(dataset: Dataset, val_split: float, seed: int):
-    """Random split, unless the dataset exposes tx_ids/row_ids (DeepMIMOBeamDataset).
+def _group_key(dataset: Dataset) -> np.ndarray | None:
+    """Per-sequence trajectory id, or None if the dataset has no trajectory structure."""
+    if hasattr(dataset, "group_ids"):  # DeepSense6GBeamDataset: one vehicle pass
+        return np.asarray(dataset.group_ids, dtype=np.int64)
+    if hasattr(dataset, "tx_ids") and hasattr(dataset, "row_ids"):  # DeepMIMOBeamDataset
+        return dataset.tx_ids.astype(np.int64) * 100_000 + dataset.row_ids.astype(np.int64)
+    return None
 
-    DeepMIMO sequences are overlapping sliding windows over each (tx_id, row_id)
-    trajectory (stride 1, window size seq_len+1) -- consecutive sequences share all
-    but one beam index. A plain random split puts near-duplicate windows from the
-    same trajectory on both sides, leaking train information into val and inflating
-    accuracy. Splitting whole (tx_id, row_id) trajectories instead keeps val genuinely
-    unseen, matching the seen/unseen evaluation the field treats as the real test
-    (docs/RESEARCH.md section 7).
+
+def split_dataset(dataset: Dataset, val_split: float, seed: int):
+    """Random split, unless the dataset exposes trajectory ids (group_ids, or tx_ids/row_ids).
+
+    Real-data sequences are overlapping sliding windows over each trajectory (stride 1,
+    window size seq_len+1) -- consecutive sequences share all but one beam index. A
+    plain random split puts near-duplicate windows from the same trajectory on both
+    sides, leaking train information into val and inflating accuracy. Splitting whole
+    trajectories instead keeps val genuinely unseen, matching the seen/unseen
+    evaluation the field treats as the real test (docs/RESEARCH.md section 7).
     """
-    if hasattr(dataset, "tx_ids") and hasattr(dataset, "row_ids"):
-        group_key = dataset.tx_ids.astype(np.int64) * 100_000 + dataset.row_ids.astype(np.int64)
+    group_key = _group_key(dataset)
+    if group_key is not None:
         unique_groups = np.unique(group_key)
         rng = np.random.default_rng(seed)
         rng.shuffle(unique_groups)

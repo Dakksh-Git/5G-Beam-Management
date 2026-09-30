@@ -1,0 +1,10 @@
+name: deepsense6g
+scenario_dir: data/raw/deepsense6g/scenario9
+csv_name: scenario9.csv
+cache_dir: data/processed/deepsense6g
+num_beams: 64
+seq_len: 8
+horizon: 1
+image_width_bins: 16
+val_split: 0.2
+batch_size: 128

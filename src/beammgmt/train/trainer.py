@@ -9,6 +9,13 @@ from tqdm import tqdm
 from beammgmt.eval.metrics import distance_based_accuracy, topk_accuracy
 
 
+def _to_device(inputs, device: str):
+    """Model inputs are a beam-history tensor, or a dict of per-modality tensors."""
+    if isinstance(inputs, dict):
+        return {name: value.to(device, non_blocking=True) for name, value in inputs.items()}
+    return inputs.to(device, non_blocking=True)
+
+
 class Trainer:
     def __init__(
         self,
@@ -40,7 +47,7 @@ class Trainer:
         self.model.train()
         total_loss = 0.0
         for history, target in tqdm(self.train_loader, desc=f"train epoch {epoch}", leave=False):
-            history = history.to(self.device, non_blocking=True)
+            history = _to_device(history, self.device)
             target = target.to(self.device, non_blocking=True)
 
             self.optimizer.zero_grad()
@@ -49,7 +56,7 @@ class Trainer:
             loss.backward()
             self.optimizer.step()
 
-            total_loss += loss.item() * history.size(0)
+            total_loss += loss.item() * target.size(0)
 
         avg_loss = total_loss / len(self.train_loader.dataset)
         self.writer.add_scalar("train/loss", avg_loss, epoch)
@@ -60,7 +67,7 @@ class Trainer:
         self.model.eval()
         all_logits, all_targets = [], []
         for history, target in self.val_loader:
-            history = history.to(self.device, non_blocking=True)
+            history = _to_device(history, self.device)
             target = target.to(self.device, non_blocking=True)
             logits = self.model(history)
             all_logits.append(logits)
@@ -83,7 +90,8 @@ class Trainer:
 
         return metrics
 
-    def fit(self, num_epochs: int):
+    def fit(self, num_epochs: int) -> dict:
+        """Train for num_epochs; returns the last epoch's val metrics (no best-epoch picking)."""
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(self.optimizer, T_max=num_epochs)
         for epoch in range(1, num_epochs + 1):
             train_loss = self.train_epoch(epoch)
@@ -96,6 +104,7 @@ class Trainer:
             )
             scheduler.step()
         self.save_checkpoint("last.pt")
+        return val_metrics
 
     def save_checkpoint(self, filename: str):
         torch.save(self.model.state_dict(), self.checkpoint_dir / f"{self.run_name}_{filename}")

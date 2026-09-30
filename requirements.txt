@@ -1,4 +1,4 @@
-# torch installed separately with CUDA index: see README setup instructions
+# torch + torchvision installed separately with CUDA index: see README setup instructions
 numpy>=1.26
 scipy>=1.13
 pandas>=2.2

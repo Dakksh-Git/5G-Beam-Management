@@ -110,8 +110,9 @@ metric and seen/unseen, day/night generalization splits.
 
 - **Top-1/Top-3/Top-5 beam prediction accuracy**, plus the field-standard **DBA
   (Distance-Based Accuracy)** score from the ITU challenge — partial credit for
-  angularly-close beams (implemented in `src/beammgmt/eval/metrics.py`; verify exact
-  formula against arXiv:2209.07519 before citing in the report).
+  angularly-close beams (implemented in `src/beammgmt/eval/metrics.py` as the paper
+  defines it: mean over top-1/2/3 prediction sets, Delta = 5; checked 2026-09-30).
+  The challenge trains on scenarios 32-34 and tests on those plus unseen scenario 31.
 - **Spectral efficiency vs. genie/exhaustive-search upper bound** — literature
   reaches ~94% of optimal capacity with top-1 prediction in some setups.
 - **Overhead reduction (%)** — TR 38.843 discussions cite up to 87.5% measurement
