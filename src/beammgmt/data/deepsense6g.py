@@ -36,9 +36,13 @@ def _build_windows(seq_index: np.ndarray, span: int) -> np.ndarray:
     return np.array(starts, dtype=np.int64)
 
 
-def image_feature_path(scenario_dir: Path, cache_dir: str, width_bins: int) -> Path:
-    """Where scripts/extract_image_features.py writes, and the dataset reads, image features."""
-    return Path(cache_dir) / f"{Path(scenario_dir).name}_resnet18_w{width_bins}.npy"
+def image_feature_path(scenario_dir: Path, cache_dir: str, width_bins: int, suffix: str = "") -> Path:
+    """Where the feature-extraction scripts write, and the dataset reads, image features.
+
+    `suffix` names a variant of the backbone, e.g. "_ft_fold0" for one fine-tuned on
+    the training passes of cross-validation fold 0.
+    """
+    return Path(cache_dir) / f"{Path(scenario_dir).name}_resnet18_w{width_bins}{suffix}.npy"
 
 
 def _relative_position_m(ue_positions: np.ndarray, bs_position: np.ndarray) -> np.ndarray:
@@ -77,6 +81,7 @@ class DeepSense6GBeamDataset(Dataset):
         horizon: int = 1,
         modalities: tuple[str, ...] = ("beam",),
         image_width_bins: int = 16,
+        image_suffix: str = "",
         cache_dir: str | None = "data/processed/deepsense6g",
     ):
         scenario_dir = Path(scenario_dir)
@@ -100,6 +105,7 @@ class DeepSense6GBeamDataset(Dataset):
         offsets = np.append(np.arange(seq_len), seq_len + horizon - 1)  # history steps, then the target
         self.sequences = self.beams[self.window_starts[:, None] + offsets]
         self.group_ids = self.seq_index[self.window_starts]
+        self.target_index = self.window_starts + seq_len + horizon - 1  # sample each window predicts
         self.num_beams = num_beams
         self.seq_len = seq_len
         self.horizon = horizon
@@ -114,13 +120,18 @@ class DeepSense6GBeamDataset(Dataset):
             position = _relative_position_m(self.ue_positions, self.bs_position)
             self.gps_features = ((position - position.mean(axis=0)) / position.std(axis=0)).astype(np.float32)
 
+        self._feature_location = (scenario_dir, cache_dir, image_width_bins)
         if "image" in self.modalities:
-            feature_path = image_feature_path(scenario_dir, cache_dir, image_width_bins)
-            if not feature_path.exists():
-                raise FileNotFoundError(f"{feature_path} missing -- run scripts/extract_image_features.py first")
-            self.image_features = np.load(feature_path)  # (n_samples, width_bins, 512) float16
-            if len(self.image_features) != len(df):
-                raise ValueError(f"{feature_path} has {len(self.image_features)} rows, CSV has {len(df)}")
+            self.load_image_features(image_suffix)
+
+    def load_image_features(self, suffix: str = "") -> None:
+        """(Re)load cached image features; `suffix` picks the backbone variant."""
+        feature_path = image_feature_path(*self._feature_location, suffix)
+        if not feature_path.exists():
+            raise FileNotFoundError(f"{feature_path} missing -- run scripts/extract_image_features.py first")
+        self.image_features = np.load(feature_path)  # (n_samples, width_bins, 512) float16
+        if len(self.image_features) != len(self.beams):
+            raise ValueError(f"{feature_path} has {len(self.image_features)} rows, CSV has {len(self.beams)}")
 
     @staticmethod
     def _load_arrays(scenario_dir: Path, df: pd.DataFrame, cache_dir: str | None) -> dict[str, np.ndarray]:
@@ -160,3 +171,57 @@ class DeepSense6GBeamDataset(Dataset):
         if "image" in self.modalities:
             inputs["image"] = torch.from_numpy(self.image_features[steps].astype(np.float32))
         return inputs, target
+
+
+class WindowBatches:
+    """On-device stand-in for a DataLoader over a subset of a DeepSense6GBeamDataset.
+
+    The whole scenario fits in GPU memory (the image features are ~100 MB), so batches
+    are built by indexing tensors already on the device instead of collating one
+    window at a time on the CPU -- identical batches to `DataLoader(Subset(...))`, an
+    order of magnitude faster, which is what makes k-fold x multi-seed runs practical.
+    """
+
+    def __init__(
+        self,
+        dataset: DeepSense6GBeamDataset,
+        indices: np.ndarray,
+        batch_size: int,
+        shuffle: bool,
+        device: str,
+        seed: int = 0,
+    ):
+        self.dataset = indices  # Trainer only needs len(loader.dataset)
+        self.batch_size = batch_size
+        self.shuffle = shuffle
+        self.modalities = dataset.modalities
+        self.generator = torch.Generator().manual_seed(seed)
+
+        indices = np.asarray(indices)
+        self.history = torch.from_numpy(dataset.sequences[indices, :-1]).to(device)
+        self.targets = torch.from_numpy(dataset.sequences[indices, -1]).to(device)
+        steps = dataset.window_starts[indices, None] + np.arange(dataset.seq_len)
+        self.steps = torch.from_numpy(steps).to(device)  # (n, seq_len) sample index per history step
+        if "gps" in self.modalities:
+            self.gps = torch.from_numpy(dataset.gps_features).to(device)
+        if "image" in self.modalities:
+            self.image = torch.from_numpy(dataset.image_features).to(device)  # stays float16 until batched
+
+    def __len__(self) -> int:
+        return -(-len(self.targets) // self.batch_size)
+
+    def __iter__(self):
+        n = len(self.targets)
+        order = torch.randperm(n, generator=self.generator) if self.shuffle else torch.arange(n)
+        order = order.to(self.targets.device)
+        for start in range(0, n, self.batch_size):
+            batch = order[start : start + self.batch_size]
+            if self.modalities == ("beam",):
+                yield self.history[batch], self.targets[batch]
+                continue
+            inputs = {"beam": self.history[batch]}
+            if "gps" in self.modalities:
+                inputs["gps"] = self.gps[self.steps[batch]]
+            if "image" in self.modalities:
+                inputs["image"] = self.image[self.steps[batch]].float()
+            yield inputs, self.targets[batch]

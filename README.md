@@ -170,15 +170,56 @@ package-managed folder controlled by `deepmimo.config.set('scenarios_folder', ..
 (set to `data/raw/deepmimo` here), not wherever `output_dir` on `download()` points —
 `output_dir` only controls the intermediate zip's location.
 
+### DeepSense6G Scenario 9 — cross-validated (supersedes the single-split table above)
+
+`scripts/crossval.py`: 5-fold over whole passes x 3 seeds, every configuration on the
+same folds and seeds, last-epoch metrics, results in `outputs/crossval/results.jsonl`
+(`--summarize` prints the tables and paired fold-level comparisons). "power" =
+received power of the predicted beam / power of the best beam (`power_ratio`).
+Camera = frozen ImageNet ResNet-18 strips. `lstm_*` is `MultimodalBeamLSTM`, the
+recurrent model on exactly the same inputs as the transformer.
+
+| Input, model | 1 step: top-1 | top-3 | power | 5 steps: top-1 | top-3 | power |
+|---|---|---|---|---|---|---|
+| Persistence | 22.7% | 48.7% | 0.837 | 1.9% | 3.2% | 0.320 |
+| Beam, LSTM | 53.8% | 87.7% | 0.954 | 44.1% | 77.9% | 0.905 |
+| Beam, transformer | 53.6% | 87.7% | 0.955 | 44.9% | 78.6% | 0.913 |
+| GPS, transformer | 34.6% | 64.1% | 0.804 | 33.7% | 61.5% | 0.781 |
+| Camera, LSTM | 52.8% | 87.6% | 0.952 | 44.1% | 76.9% | 0.898 |
+| Camera, transformer | 53.9% | 88.8% | 0.956 | 44.9% | 79.5% | 0.914 |
+| Beam + camera, transformer | 54.5% | 89.3% | 0.959 | 44.9% | 79.6% | 0.914 |
+| All three, LSTM | 52.9% | 87.4% | 0.953 | 42.2% | 75.5% | 0.890 |
+| All three, transformer | 54.5% | 89.2% | 0.959 | 44.0% | 78.9% | 0.910 |
+
+- The single-split "camera beats beam history by 5 points" was split noise: across
+  folds they are level.
+- Fusion adds at most ~1 point over the best single input.
+- Transformer vs LSTM: tied on beam history at 1 step; ahead on every sensing input,
+  e.g. camera at 5 steps +2.5 top-3 / +0.016 power, all-inputs at 5 steps +3.5 top-3 /
+  +0.021 power, each ahead in 5 of 5 folds. Real but modest.
+- Top-1 ~54% while power ~0.96: most top-1 misses are near-equal neighbouring beams.
+
+**Fine-tuned camera backbone — made things worse (partial run).**
+`scripts/finetune_image_backbone.py` fine-tunes ResNet-18 per fold on "current beam
+from this frame", training passes only, and caches features per fold. As a
+single-frame classifier it does well on held-out passes: top-1 55.5-59.5%, top-3
+88.8-91.2%, power 0.962-0.968 across the 5 folds
+(`outputs/crossval/finetune.jsonl`). But sequence models trained on those features
+are *worse* than on frozen ones: 18 of the first 19 cross-validation runs (folds 0-1,
+1 step ahead) lost top-1, the transformer by ~6-9 points. The cross-validation rerun
+was stopped by the tool's background time limit after those 19 runs.
+
+Likely cause: the backbone reaches train loss ~0.38, so features of the frames it was
+fine-tuned on are far cleaner than features of held-out frames; the sequence model
+learns to trust them and meets a different distribution at validation (the usual
+stacking problem). The standard remedy is out-of-fold features for the training
+frames (nested fine-tuning, ~5x the ~2.5 h fine-tuning cost), or end-to-end training.
+
 ### Next
 
-- k-fold over passes x several seeds on Scenario 9, mean +/- std per row of the fusion
-  table — nothing in it is settled on one seed.
-- Power-ratio metric from the stored power vectors (top-1 is label-noise limited).
-- Stronger vision input: fine-tune the image backbone instead of frozen ImageNet
-  features, and/or use the provided bounding boxes; then LiDAR/radar.
-- A sensing-only LSTM/GRU baseline on the same image features, so the transformer is
-  compared against a recurrent model on the input where it might actually differ.
+- Decide how to use a fine-tuned camera backbone without the train/val feature shift
+  (out-of-fold features, lighter fine-tuning, or end-to-end), or stay with frozen.
+- Bounding boxes provided with the scenario as a camera input; then LiDAR/radar.
 - DeepMIMO: make the task harder than persistence (larger stride between snapshots
   and/or more antennas/beams), report accuracy on beam-change windows separately, and
   scale to the other `rx_set`s for seen/unseen-street evaluation (docs/RESEARCH.md §7).

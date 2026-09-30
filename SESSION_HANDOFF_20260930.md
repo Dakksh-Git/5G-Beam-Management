@@ -91,3 +91,24 @@ multimodal files, and both handoff files. 33 tests pass.
 
 Windows note: piping DeepMIMO output needs `PYTHONIOENCODING=utf-8` (the package
 prints a Δ that cp1252 can't encode).
+
+## Update (late 2026-09-30): cross-validation + fine-tuning
+
+- Committed `2eb2283` on new branch `deepsense6g-multimodal` (no remote).
+- Added: `scripts/crossval.py` (5-fold by pass x 3 seeds, resumable, results in
+  `outputs/crossval/results.jsonl`), `power_ratio` metric, `kfold_indices`,
+  `WindowBatches` (on-GPU batching, checked equal to DataLoader batches),
+  `MultimodalBeamLSTM`, `scripts/finetune_image_backbone.py`,
+  `src/beammgmt/data/image_features.py`. 41 tests pass.
+- Cross-validated table is in README and supersedes the single-split one: camera and
+  beam history are level; fusion adds <=1 point; transformer beats the same-input LSTM
+  on sensing inputs by a small, fold-consistent margin (best: all inputs, 5 steps,
+  +3.5 top-3, 5/5 folds).
+- Fine-tuned backbones for all 5 folds are cached (`*_ft_fold{0..4}.npy`), single-frame
+  top-1 55.5-59.5%. But sequence models on them got worse (18/19 runs) — likely
+  train/val feature shift from fine-tuning on the training frames. The fine-tuned
+  cross-validation rerun was stopped by the background time limit after 19 of 150
+  runs; resume with
+  `python scripts/crossval.py --image-suffix-per-fold _ft_fold --label-suffix _ft --configs lstm_image tf_image tf_beam_image lstm_all tf_all`
+  (skips finished runs). Open decision: out-of-fold features vs lighter fine-tuning
+  vs end-to-end vs stay frozen.

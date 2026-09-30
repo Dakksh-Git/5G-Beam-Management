@@ -1,3 +1,4 @@
+import torch
 from torch import nn
 
 
@@ -34,3 +35,65 @@ class BeamLSTM(nn.Module):
         _, (h_n, _) = self.lstm(x)
         last_hidden = h_n[-1]  # (B, hidden_dim), final layer's hidden state
         return self.head(last_hidden)
+
+
+class MultimodalBeamLSTM(nn.Module):
+    """Recurrent counterpart of MultimodalBeamTransformer: same inputs, LSTM over time.
+
+    Exists so the transformer is compared against a recurrent model on the sensing
+    inputs, not only on beam history. Each history step becomes one vector -- the
+    concatenation of an embedding per modality -- and a stacked LSTM runs over the
+    steps. A camera frame's strips are each projected down, concatenated left to
+    right (so horizontal position is kept) and mixed by a linear layer.
+    """
+
+    def __init__(
+        self,
+        num_beams: int,
+        modalities: tuple[str, ...] = ("beam", "gps", "image"),
+        embed_dim: int = 64,
+        hidden_dim: int = 128,
+        num_layers: int = 2,
+        dropout: float = 0.1,
+        gps_dim: int = 2,
+        image_feature_dim: int = 512,
+        image_width_bins: int = 16,
+        strip_dim: int = 16,
+    ):
+        super().__init__()
+        self.modalities = tuple(modalities)
+        if "beam" in self.modalities:
+            self.beam_embedding = nn.Embedding(num_beams, embed_dim)
+        if "gps" in self.modalities:
+            self.gps_encoder = nn.Sequential(nn.Linear(gps_dim, embed_dim), nn.GELU(), nn.Linear(embed_dim, embed_dim))
+        if "image" in self.modalities:
+            self.strip_encoder = nn.Sequential(
+                nn.LayerNorm(image_feature_dim), nn.Dropout(dropout), nn.Linear(image_feature_dim, strip_dim)
+            )
+            self.frame_encoder = nn.Sequential(nn.GELU(), nn.Linear(image_width_bins * strip_dim, embed_dim))
+
+        self.lstm = nn.LSTM(
+            input_size=embed_dim * len(self.modalities),
+            hidden_size=hidden_dim,
+            num_layers=num_layers,
+            batch_first=True,
+            dropout=dropout if num_layers > 1 else 0.0,
+        )
+        self.head = nn.Linear(hidden_dim, num_beams)
+
+    def forward(self, inputs):
+        """inputs: dict of per-modality (B, seq_len, ...) tensors, or a bare beam history."""
+        if not isinstance(inputs, dict):
+            inputs = {"beam": inputs}
+
+        parts = []
+        if "beam" in self.modalities:
+            parts.append(self.beam_embedding(inputs["beam"]))
+        if "gps" in self.modalities:
+            parts.append(self.gps_encoder(inputs["gps"]))
+        if "image" in self.modalities:
+            strips = self.strip_encoder(inputs["image"])  # (B, T, W, strip_dim)
+            parts.append(self.frame_encoder(strips.flatten(2)))
+
+        _, (h_n, _) = self.lstm(torch.cat(parts, dim=-1))
+        return self.head(h_n[-1])
