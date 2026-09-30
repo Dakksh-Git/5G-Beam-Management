@@ -1,0 +1,162 @@
+"""DeepSense6G-backed beam-sequence dataset.
+
+Real-world measured data from the DeepSense6G testbed (default: Scenario 9, V2I,
+60 GHz, stationary 16-element phased-array BS sweeping a 64-beam codebook, vehicle
+UE with GPS-RTK), hand-downloaded from deepsense6g.net — there is no pip package or
+scripted fetch, see SESSION_HANDOFF_20260928.md.
+
+Unlike DeepMIMO, sequences here are native: the vehicle drove past the BS repeatedly
+and every sample carries a `seq_index` naming the pass it belongs to, sampled at
+~9 Hz. Windows are cut inside one pass only, never across two.
+
+Beam labels are the measured ones from `scenario9.csv` (`unit1_beam_index`, the
+argmax of the 64-dim received power vector). The CSV is 1-based; everything exposed
+here is 0-based so it indexes an `nn.Embedding(num_beams)` directly.
+"""
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+from torch.utils.data import Dataset
+
+
+def _load_columns(scenario_dir: Path, paths: pd.Series) -> np.ndarray:
+    """Stack one small whitespace-delimited text file per sample into (n_samples, dim)."""
+    return np.stack([np.loadtxt(scenario_dir / p, dtype=np.float64) for p in paths])
+
+
+def _build_windows(seq_index: np.ndarray, span: int) -> np.ndarray:
+    """Start offsets of every stride-1 window of span+1 samples lying inside one pass."""
+    starts = []
+    boundaries = np.flatnonzero(np.diff(seq_index)) + 1
+    for run in np.split(np.arange(len(seq_index)), boundaries):
+        starts.extend(run[: max(0, len(run) - span)])
+    return np.array(starts, dtype=np.int64)
+
+
+def image_feature_path(scenario_dir: Path, cache_dir: str, width_bins: int) -> Path:
+    """Where scripts/extract_image_features.py writes, and the dataset reads, image features."""
+    return Path(cache_dir) / f"{Path(scenario_dir).name}_resnet18_w{width_bins}.npy"
+
+
+def _relative_position_m(ue_positions: np.ndarray, bs_position: np.ndarray) -> np.ndarray:
+    """(n, 2) lat/lon -> (n, 2) metres east/north of the BS (flat-earth, fine over tens of metres)."""
+    earth_radius = 6_371_000.0
+    north = np.radians(ue_positions[:, 0] - bs_position[0]) * earth_radius
+    east = np.radians(ue_positions[:, 1] - bs_position[1]) * earth_radius * np.cos(np.radians(bs_position[0]))
+    return np.stack([east, north], axis=1)
+
+
+class DeepSense6GBeamDataset(Dataset):
+    """Beam-sequence dataset over one DeepSense6G scenario folder.
+
+    With the default `modalities=("beam",)`, `__getitem__` returns the same
+    `(history, target)` beam-index pair as the synthetic and DeepMIMO datasets, so the
+    beam-only LSTM/transformer train unchanged. Asking for `"gps"` and/or `"image"`
+    makes it return `(inputs, target)` with `inputs` a dict over the seq_len history
+    steps: `beam` (seq_len,) int64 — always present, the persistence baseline needs
+    it; `gps` (seq_len, 2) UE position in metres east/north of the BS, standardised;
+    `image` (seq_len, width_bins, 512) cached frozen-ResNet features.
+
+    `horizon` is how many steps past the last observed one the target lies (1 = the
+    next sample, ~0.11 s ahead in Scenario 9).
+
+    `group_ids` is the pass (`seq_index`) each window came from. Windows overlap
+    (stride 1), so train/val must split whole passes — `split_dataset` does this off
+    `group_ids`, the same leakage fix as DeepMIMO's `(tx_id, row_id)` grouping.
+    """
+
+    def __init__(
+        self,
+        scenario_dir: str = "data/raw/deepsense6g/scenario9",
+        csv_name: str = "scenario9.csv",
+        num_beams: int = 64,
+        seq_len: int = 8,
+        horizon: int = 1,
+        modalities: tuple[str, ...] = ("beam",),
+        image_width_bins: int = 16,
+        cache_dir: str | None = "data/processed/deepsense6g",
+    ):
+        scenario_dir = Path(scenario_dir)
+        df = pd.read_csv(scenario_dir / csv_name).sort_values("index", kind="stable").reset_index(drop=True)
+
+        arrays = self._load_arrays(scenario_dir, df, cache_dir)
+        self.powers = arrays["powers"].astype(np.float32)  # (n_samples, num_beams)
+        self.ue_positions = arrays["ue_positions"]  # (n_samples, 2) lat, lon — float64, RTK precision
+        self.bs_position = arrays["bs_position"]  # (2,) lat, lon
+        self.image_paths = [scenario_dir / p for p in df["unit1_rgb"]]
+
+        if self.powers.shape[1] != num_beams:
+            raise ValueError(f"power vectors have {self.powers.shape[1]} beams, config says {num_beams}")
+
+        self.beams = df["unit1_beam_index"].to_numpy(dtype=np.int64) - 1
+        if not np.array_equal(self.beams, self.powers.argmax(axis=1)):
+            raise ValueError("unit1_beam_index disagrees with argmax of the power vectors")
+
+        self.seq_index = df["seq_index"].to_numpy(dtype=np.int64)
+        self.window_starts = _build_windows(self.seq_index, seq_len + horizon - 1)
+        offsets = np.append(np.arange(seq_len), seq_len + horizon - 1)  # history steps, then the target
+        self.sequences = self.beams[self.window_starts[:, None] + offsets]
+        self.group_ids = self.seq_index[self.window_starts]
+        self.num_beams = num_beams
+        self.seq_len = seq_len
+        self.horizon = horizon
+        self.modalities = tuple(modalities)
+
+        unknown = set(self.modalities) - {"beam", "gps", "image"}
+        if unknown:
+            raise ValueError(f"unknown modalities {sorted(unknown)}")
+
+        if "gps" in self.modalities:
+            # Scaling uses all samples' positions (no labels involved).
+            position = _relative_position_m(self.ue_positions, self.bs_position)
+            self.gps_features = ((position - position.mean(axis=0)) / position.std(axis=0)).astype(np.float32)
+
+        if "image" in self.modalities:
+            feature_path = image_feature_path(scenario_dir, cache_dir, image_width_bins)
+            if not feature_path.exists():
+                raise FileNotFoundError(f"{feature_path} missing -- run scripts/extract_image_features.py first")
+            self.image_features = np.load(feature_path)  # (n_samples, width_bins, 512) float16
+            if len(self.image_features) != len(df):
+                raise ValueError(f"{feature_path} has {len(self.image_features)} rows, CSV has {len(df)}")
+
+    @staticmethod
+    def _load_arrays(scenario_dir: Path, df: pd.DataFrame, cache_dir: str | None) -> dict[str, np.ndarray]:
+        """Read the per-sample text files, cached as one .npz (thousands of tiny files are slow)."""
+        cache_path = None
+        if cache_dir is not None:
+            cache_path = Path(cache_dir) / f"{scenario_dir.name}_arrays.npz"
+            if cache_path.exists():
+                cached = np.load(cache_path)
+                if len(cached["powers"]) == len(df):
+                    return dict(cached)
+
+        arrays = {
+            "powers": _load_columns(scenario_dir, df["unit1_pwr_60ghz"]),
+            "ue_positions": _load_columns(scenario_dir, df["unit2_loc_cal"]),
+            "bs_position": np.loadtxt(scenario_dir / df["unit1_loc"].iloc[0], dtype=np.float64),
+        }
+        if cache_path is not None:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            np.savez(cache_path, **arrays)
+        return arrays
+
+    def __len__(self) -> int:
+        return len(self.sequences)
+
+    def __getitem__(self, idx: int):
+        seq = self.sequences[idx]
+        history = torch.from_numpy(seq[:-1].copy())
+        target = torch.tensor(seq[-1])
+        if self.modalities == ("beam",):
+            return history, target
+
+        steps = slice(self.window_starts[idx], self.window_starts[idx] + self.seq_len)
+        inputs = {"beam": history}
+        if "gps" in self.modalities:
+            inputs["gps"] = torch.from_numpy(self.gps_features[steps])
+        if "image" in self.modalities:
+            inputs["image"] = torch.from_numpy(self.image_features[steps].astype(np.float32))
+        return inputs, target
