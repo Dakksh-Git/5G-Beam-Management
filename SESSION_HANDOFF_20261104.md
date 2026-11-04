@@ -249,3 +249,38 @@ lstm_all_oof:lstm_all ...` and compare `_oof` vs frozen vs `_ft`.
 3. DT31 sim-to-real: build 64-beam power vectors from DT31 channels with a codebook
    matching the testbed (16-element ULA, 64 over-sampled beams), compare with S31.
 4. BM-Case1 + sensing (Set B + camera/radar), DeepMIMO harder variants, demo, report.
+
+## 10. Addendum — Scenario 31 (afternoon)
+
+- Downloaded after the user signed in (Chrome, `scenario31_new.zip` 8.6 GB, CRC ok),
+  extracted to `data/raw/deepsense6g/scenario31/` (22.8 GB, 35,064 files verified vs the
+  zip; zip deleted). CSV `scenario31_dev.csv`, 7,012 samples, 52 passes; radar `.npy`
+  (4 x 256 x 250 complex64), 3D LiDAR ASCII PLY (~16.5k pts: x y z intensity), camera,
+  64-beam power, GPS (440 rows GPS-interpolated, column `unit2_interpolated_position`).
+- Loader (`0d0d849`): column aliases (`unit1_beam`, `unit2_loc`); 79 rows (1.1%) have NaN
+  powers and their **published label = first NaN position** (argmax-over-NaN artefact)
+  -> NaN->0 per the site, labels recomputed; strict check on NaN-free rows kept.
+  Scenario 9 verified identical to the previous loader.
+- **S31 is low-SNR**: car median 31 m from the BS (S9: 11 m); median power vector spans
+  1.6 dB (S9: 10 dB); median sample has 24/64 beams within 1 dB of best (S9: 4);
+  noise floor ~0.125 vs 0.008 (different gain/normalisation). Only ~23% of samples
+  have peak > 3 dB above the floor. => report S31 metrics on ALL samples AND on
+  link-present samples (peak >= floor + X dB, floor = per-scenario robust estimate);
+  "within 1 dB" is nearly automatic on S31. Not implemented yet: do it as a rescoring
+  step from the S31 checkpoints.
+- **Radar range scale differs**: S9 0.249 m/bin (empirical); S31 ~0.51 m/bin empirical,
+  0.453 m/bin theoretical from DT31's config (slope 8.014e12, Fs 6.2e6, 256 samples).
+  Peak-angle vs beam Spearman: S9 0.93, S31 0.54 (link > 3 dB). Cross-scenario radar
+  transfer needs metric resampling, and the scene differs anyway.
+- **Mistake + fix**: a S31 smoke test overwrote S9 `tf_beam_h1_f*_s0` checkpoints (run
+  names lack the scenario). Retrained; top-1 reproduces exactly. `crossval.py` now has
+  `--checkpoint-dir/--log-dir` (`7f8ce06`); ALWAYS pass them for anything but S9.
+- Queue addition: `outputs/run_s31_chain.ps1` -> `outputs/s31_chain.log`, waits for
+  `OOF_CV_EXIT` and the S31 radar extraction (`outputs/extract_radar_s31.log`, `EXIT 0`),
+  then S31 frozen image features (`S31_IMG_EXIT`) and S31 CV of 13 configs x h1/h5 x 5
+  folds x 3 seeds into `outputs/crossval_s31/` (`S31_CV_EXIT`, ~8 h, ~noon 2026-11-05).
+- Next for S31: SNR-stratified rescoring; unseen-scenario test (train S9 -> test S31,
+  standardisation stats from S9 only, A10; radar needs metric resampling); 3D LiDAR
+  encoder (31-39); DT31 sim-to-real (DT31 RGB/LiDAR downloads were cancelled for disk
+  space; re-download from deepverse6g.net/scenario/DT31 when needed — keep each Dropbox
+  tab open until the download starts, use "continue with download only").
