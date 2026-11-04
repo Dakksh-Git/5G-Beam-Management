@@ -1,0 +1,191 @@
+# Session Handoff — 2026-11-04 (audit + resume)
+
+Major Project 1: Transformer-Based Predictive Beam Management for 5G-Advanced mmWave MIMO.
+Repo `C:\5G-Beam-Management`, branch `deepsense6g-multimodal` (no remote).
+**Supersedes `SESSION_HANDOFF_20260930_B.md`** for current state; that file is still the
+reference for everything up to 2026-09-30 (data facts, methodology fixes, demo plan).
+
+Nothing from this session is committed yet (the user has not asked for a commit).
+
+---
+
+## 0. TL;DR
+
+- Audited the code, data, results and docs. **All 259 saved cross-validation runs
+  reproduce exactly** (reloaded checkpoints give the stored top-1 with 0 samples of
+  drift), and the 2026-09-30 results table is correct.
+- Added the **3GPP TR 38.843 KPIs** (average L1-RSRP difference in dB, top-1 within
+  1 dB) and a **constant-velocity extrapolation baseline**; re-scored every run without
+  retraining -> `outputs/crossval/results_v2.jsonl`.
+- Added an **overhead evaluation** (measure only the top-K predicted beams): at 5 steps
+  ahead the transformer needs 4 of 64 beams (94% less sweep) for 0.06 dB mean loss.
+- **Camera question, evidence now in:** a linear probe confirms the stacking
+  hypothesis — fine-tuned features of the backbone's own training passes are ~26
+  points easier than held-out ones (5/5 folds); frozen features show no gap. Decision
+  is still the user's (section 6).
+- **Radar** built end to end (range-angle maps per arXiv:2111.09676, conv encoder,
+  4th modality in both models); the radar clearly sees the car (peak angle vs best
+  beam Spearman 0.92). **Radar cross-validation is RUNNING** (detached, ~3.5-4 h from
+  11:16), then **soft-label cross-validation** starts automatically (~1 h).
+- 3 report figures in `docs/figures/`. Tests 41 -> 58, all pass.
+
+## 1. Audit findings
+
+| # | Finding | Severity | Status |
+|---|---|---|---|
+| A1 | 2026-09-30 results reproduce from checkpoints, 0-sample drift on all 259 runs | — (good) | verified |
+| A2 | Only "repeat last beam" was a non-learned floor; at 5 steps it is 1.9% top-1, so it said nothing about whether models beat simple kinematics | medium | fixed: `linear` baseline (fit length chosen on training windows per fold). It scores 29.3% / 13.0% top-1; models beat it by +24 / +32 points, 5/5 folds |
+| A3 | No 3GPP dB KPIs, though RESEARCH/synopsis promise them | medium | fixed: `rsrp_diff_db`, `within_1db` in every record |
+| A4 | Scenario 9 power vectors: median sample has **4 beams within 1 dB** and 7 within 3 dB of the best (16-element array, 4x over-sampled codebook); dynamic range only ~10 dB over a noise floor (~0.008). Top-1 is largely label noise between near-equal beams; "within 1 dB" is lenient on this codebook | high (interpretation) | documented (figure `beam_width`); soft-label experiment queued (section 5) |
+| A5 | Fine-tuned camera features: stacking confirmed by linear probe (section 6) | high | evidence gathered; decision open |
+| A6 | Published Scenario 9 results (arXiv:2111.09676, 2509.11419) use random splits of overlapping windows and select checkpoints on the test split — not comparable to our grouped CV; ours are at least competitive | info | written into RESEARCH.md section 8 |
+| A7 | `requirements.txt` said `DeepMIMO>=3.0` but the code uses the v4 API | low | fixed (`>=4.0`); added `requirements-lock.txt` (pip freeze) |
+| A8 | `.gitignore` listed `configs/config.yaml`, which is tracked and required | low | line removed |
+| A9 | DeepMIMO codebook called "DFT" but angles are uniform in degrees, not in sin(angle) | low | docstring corrected; labels unchanged so earlier DeepMIMO numbers stay valid |
+| A10 | GPS standardisation and radar standardisation use statistics over all samples (no labels) | low | documented; matters only for the unseen-scenario test later — compute stats on the training scenario then |
+| A11 | Confidence-adaptive sweeping is not better than fixed top-K at equal mean K (e.g. 5 steps: adaptive K=4.48 -> 0.04 dB vs fixed K=4 0.06 dB / K=5 0.03 dB) | info | honest negative result; keep in report |
+
+## 2. Code added / changed this session
+
+| File | What |
+|---|---|
+| `src/beammgmt/eval/metrics.py` | `linear_extrapolation_logits`, `rsrp_difference_db`, `within_db_rate` |
+| `src/beammgmt/eval/protocol.py` (new) | shared `CONFIGS` (now incl. 6 radar configs), `METRICS`, `build_model`, `score`, `fit_linear_baseline` |
+| `src/beammgmt/eval/overhead.py` (new) | `served_loss_db`, `adaptive_sweep_size`, `overhead_curve` |
+| `src/beammgmt/data/radar.py` (new) | `range_angle_map`, `range_velocity_map`, `log_compress` |
+| `src/beammgmt/data/deepsense6g.py` | `radar` modality (+ `radar_feature_path`), `power_soft_targets`, `WindowBatches(soft_tau_db=...)` |
+| `src/beammgmt/models/layers.py` | `RadarEncoder` (2 conv+pool stages, 16 angle-column tokens with the range profile inside) |
+| `src/beammgmt/models/multimodal.py`, `lstm.py` | radar modality in both models |
+| `scripts/crossval.py` | uses protocol module; `linear` baseline per fold; loads only needed modalities; `--soft-tau-db`; default results file now `results_v2.jsonl`; new pairs |
+| `scripts/rescore_crossval.py` (new) | re-score saved checkpoints with current metrics + reproduction check |
+| `scripts/extract_radar_features.py` (new) | -> `data/processed/deepsense6g/scenario9_radar_ra64_r128.npy` (5964, 128, 64) fp16, 98 MB, ~6.5 min |
+| `scripts/probe_image_features.py` (new) | camera stacking diagnostic |
+| `scripts/overhead_curve.py` (new) | -> `outputs/crossval/overhead.json` |
+| `scripts/make_figures.py` (new) | -> `docs/figures/{overhead_curve,beam_width,radar_input}.{png,pdf}` |
+| tests | `test_radar.py`, `test_overhead.py` (new); radar/soft/metric tests added. **58 pass** |
+| docs | `RESEARCH.md` section 8 (sources read today); this handoff |
+
+## 3. Results (DeepSense6G Scenario 9, 5-fold by pass x 3 seeds, last epoch)
+
+`python scripts/crossval.py --summarize` prints the full tables. New columns:
+
+| Input, model | 1 step: top-1 | dB loss | within 1 dB | 5 steps: top-1 | dB loss | within 1 dB |
+|---|---|---|---|---|---|---|
+| Persistence | 22.7% | 0.89 | 67.8% | 1.9% | 5.83 | 4.6% |
+| Constant-velocity extrapolation | 29.3% | 0.65 | 83.3% | 13.0% | 2.59 | 47.8% |
+| Beam, LSTM | 53.8% | 0.23 | 94.0% | 44.1% | 0.54 | 83.6% |
+| Beam, transformer | 53.6% | 0.22 | 94.0% | 44.9% | 0.48 | 85.2% |
+| GPS, transformer | 34.6% | 1.40 | 67.5% | 33.7% | 1.62 | 64.0% |
+| Camera, LSTM | 52.8% | 0.24 | 94.2% | 44.1% | 0.61 | 82.8% |
+| Camera, transformer | 53.9% | 0.22 | 95.0% | 44.9% | 0.48 | 85.6% |
+| Beam + camera, transformer | 54.5% | 0.20 | 95.3% | 44.9% | 0.48 | 85.6% |
+| All three, LSTM | 52.9% | 0.24 | 94.2% | 42.2% | 0.67 | 81.3% |
+| All three, transformer | 54.5% | 0.20 | 95.4% | 44.0% | 0.51 | 84.9% |
+
+Transformer vs LSTM on the dB KPIs at 5 steps: camera −0.13 dB, all inputs −0.17 dB,
+beam −0.06 dB — **better in 5/5 folds in all three**; within-1-dB +2.8 / +3.6 / +1.6
+points, 5/5 folds. At 1 step they are close (beam: tied).
+
+**Overhead** (`docs/figures/overhead_curve.png`, `outputs/crossval/overhead.json`),
+mean served loss when only the top-K predicted beams are measured:
+
+| K (of 64) | overhead saved | tf_all 1 step | tf_all 5 steps | linear 5 steps | persistence 5 steps |
+|---|---|---|---|---|---|
+| 1 | 98.4% | 0.20 dB | 0.51 dB | 2.59 dB | 5.83 dB |
+| 2 | 96.9% | 0.07 dB | 0.21 dB | 1.22 dB | 5.49 dB |
+| 4 | 93.8% | 0.02 dB | 0.06 dB (98.9% within 1 dB) | 0.58 dB | 4.69 dB |
+| 8 | 87.5% | 0.00 dB | 0.01 dB | 0.15 dB | 3.60 dB |
+
+## 4. Radar
+
+- Maps: range FFT, clutter removal (mean over chirps), 64-pt angle FFT over the 4 Rx,
+  |.| summed over chirps, log, nearest 128 range bins (~32 m at ~0.25 m/bin; the car
+  sits at ~9-14 m). Checked on 400 random frames: peak angle bin vs best beam
+  Spearman **0.92**; peak range vs GPS distance 0.62. Unit tests use a synthetic point
+  target (range/angle/Doppler bins land exactly; clutter removal kills a static one).
+- Model input: `RadarEncoder` -> 16 angle-column tokens per frame (transformer: 128
+  radar tokens per window; LSTM: concatenated per step like the camera strips).
+- First runs (fold 0, 1 step, radar only, transformer): top-1 45.8-46.7%, ~0.45 dB —
+  below camera (~54%). Wait for all folds before concluding anything.
+
+### Running now (detached; survives this session)
+1. `outputs/run_radar_cv.cmd` -> `scripts/crossval.py --configs tf_radar lstm_radar
+   tf_beam_radar tf_all_radar lstm_all_radar` (150 runs, ~80-110 s each, started
+   11:16). Log: `outputs/crossval_radar_run.log`, ends with `RADAR_CV_EXIT <code>`.
+2. `outputs/run_soft_cv.ps1` waits for that line, then runs `--configs tf_beam
+   lstm_beam tf_all lstm_all --soft-tau-db 1.0 --label-suffix _soft1db` (120 runs).
+   Log: `outputs/crossval_soft_run.log`, ends with `SOFT_CV_EXIT <code>`.
+
+Both append to `outputs/crossval/results_v2.jsonl` and **resume** (skip finished runs)
+if restarted: just rerun the same command. Check progress: `grep -c fold
+outputs/crossval_radar_run.log` (150 = done). Then:
+
+```
+python scripts/crossval.py --summarize
+python scripts/crossval.py --summarize --pairs tf_beam_soft1db:tf_beam lstm_beam_soft1db:lstm_beam tf_all_soft1db:tf_all lstm_all_soft1db:lstm_all
+python scripts/overhead_curve.py --configs tf_beam tf_all lstm_all tf_radar tf_all_radar tf_all_soft1db
+```
+(the GPU is fully used by one job; do not start a second GPU job in parallel.)
+
+## 5. Soft-label experiment (queued)
+
+`power_soft_targets`: q_b = softmax(P_dB(b) / tau), tau = 1 dB fixed in advance (not
+tuned on validation folds, to avoid selection bias). Training only; all metrics still
+use the measured argmax / measured powers. Hypothesis: better dB loss / top-3, maybe
+lower top-1 (the model stops betting on which near-equal beam wins). Own design — no
+source found doing exactly this (RESEARCH.md section 8).
+
+## 6. Open decision for the user — camera backbone (now with evidence)
+
+`python scripts/probe_image_features.py`: linear probe fitted on half of each fold's
+training passes, scored on the other half (frames the backbone was fine-tuned on but
+the probe never saw) vs held-out passes:
+
+| features | backbone-seen half B | held-out | gap |
+|---|---|---|---|
+| frozen (mean of 5 folds) | ~53% | ~54% | **−0.7 points** |
+| fine-tuned | ~81% | ~55% | **+25.5 points, 5/5 folds** |
+
+So the hypothesis is confirmed: the fine-tuned backbone has memorised its training
+frames; sequence models trained on those features learn to trust a signal that is not
+there at test time. Implication for the options in the old handoff section 9:
+
+- Option 2 (lighter fine-tuning) would shrink the gap but not remove it — any
+  fine-tuning on the same frames creates some shift.
+- **Option 1 (out-of-fold features, ~7 h)** is the principled fix: every frame's
+  feature comes from a backbone that never saw it, train and val alike.
+- Option 4 (stay frozen) remains reasonable: frozen camera already matches beam
+  history, and radar now offers another sensing input.
+
+My recommendation: option 1 if the camera result is going to be a headline of the
+report; otherwise option 4 and spend the time on radar / Scenario 31. **Not decided —
+ask the user.**
+
+## 7. Other open items (unchanged unless noted)
+
+- `docs/demo_mockup.html` local file is ahead of published v3; user still to say keep
+  or revert (old handoff 8.3). Untouched this session.
+- `docs/SYNOPSIS_MASTERPROMPT.md` (untracked, 2026-10-03) — its results section
+  predates today's dB metrics/baselines/overhead; update its CONTEXT section 8-9 when
+  the user next needs the synopsis.
+- Commit: nothing committed; ask the user. Suggested commit grouping: (1) metrics +
+  protocol + rescore + linear baseline, (2) radar, (3) soft labels, (4) overhead +
+  figures + docs.
+- Housekeeping: `scenario9_dev.zip` (3 GB) still deletable on the user's say-so;
+  `outputs/crossval/rescore_logs` and `rescore_tmp` are disposable.
+
+## 8. Recommended next steps
+
+1. When the background runs finish: summarize, update README results + figures
+   (add radar/soft rows to `overhead_curve`), commit (with the user's go).
+2. User decision on the camera backbone (section 6).
+3. Scenario 31 (unseen, ITU-challenge-comparable) + DeepVerse Digital Twin 31 —
+   needs the user's sign-in download. Compute GPS/radar standardisation on the
+   training scenario only (A10).
+4. BM-Case1 (spatial: measure a subset Set A, predict best in Set B) — not addressed
+   yet; cheap to add on Scenario 9 because the full power vectors are measured.
+5. DeepMIMO made harder (larger stride, beam-change windows), then the demo and report.
+
+Completion estimate: was ~40-45%; this session adds the 3GPP evaluation layer, a
+fourth modality and report figures — roughly **~50%** (evaluation and results moved
+most).

@@ -35,6 +35,18 @@ data/raw/              downloaded datasets (gitignored)
 outputs/                checkpoints + tensorboard logs (gitignored)
 ```
 
+## Status (2026-11-04)
+
+Current state, results and open decisions: **`SESSION_HANDOFF_20261104.md`**. In short:
+every cross-validated run re-scored with the 3GPP TR 38.843 KPIs (L1-RSRP difference
+in dB, top-1 within 1 dB) and against a new constant-velocity baseline
+(`outputs/crossval/results_v2.jsonl`, `python scripts/crossval.py --summarize`); a
+top-K sweep-overhead evaluation (`scripts/overhead_curve.py`; at 5 steps ahead the
+transformer needs 4 of 64 beams for 0.06 dB mean loss); FMCW radar added as a fourth
+input (`scripts/extract_radar_features.py`, `src/beammgmt/data/radar.py`); report
+figures in `docs/figures/` (`scripts/make_figures.py`). Reproducible environment:
+`requirements-lock.txt`.
+
 ## Status (2026-09-30)
 
 Phase 0-3 working end-to-end, on real data:

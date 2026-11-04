@@ -1,0 +1,1017 @@
+<title>Beam Prediction Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+/* Layout: an instrument console. Control rail on top, scene + beam fan side by side,
+   full-width beam power trace, then time and overhead views, then the readouts. */
+:root {
+  --bg: #eef2f5;
+  --panel: #ffffff;
+  --panel-2: #f6f8fa;
+  --ink: #15202b;
+  --muted: #5a6b7b;
+  --grid: #d6dee6;
+  --truth: #0b8577;        /* true best beam */
+  --pred: #c46a06;         /* model's prediction */
+  --persist: #7f8c99;      /* repeat-last baseline */
+  --swept: #6a58cf;        /* beams actually measured */
+  --cmp: #b0357a;          /* comparison model */
+  --good: #2c7a3f;
+  --warn: #a8650b;
+  --bad: #b8392f;
+  --scene-sky: #dfe7ee;
+  --scene-wall: #c9b8a3;
+  --scene-road: #5d6770;
+  --scene-line: #e9e3c4;
+  --scene-ground: #e3e8ec;
+  --scene-walk: #cfd6dc;
+  --label-bg: #15202b;
+  --label-fg: #ffffff;
+  --font-display: "Barlow Semi Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --radius: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d131a; --panel: #141c25; --panel-2: #19232e; --ink: #e2e9f0; --muted: #91a2b2; --grid: #26323f;
+    --truth: #36c2b0; --pred: #f0a13a; --persist: #6d7b89; --swept: #9b8bff; --cmp: #e46ab0;
+    --good: #5cc07a; --warn: #e2a64a; --bad: #ef6f64;
+    --scene-sky: #1f2b37; --scene-wall: #4a4034; --scene-road: #2a3139; --scene-line: #8f8a6c;
+    --scene-ground: #161f28; --scene-walk: #2a3440; --label-bg: #e2e9f0; --label-fg: #0d131a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d131a; --panel: #141c25; --panel-2: #19232e; --ink: #e2e9f0; --muted: #91a2b2; --grid: #26323f;
+  --truth: #36c2b0; --pred: #f0a13a; --persist: #6d7b89; --swept: #9b8bff; --cmp: #e46ab0;
+  --good: #5cc07a; --warn: #e2a64a; --bad: #ef6f64;
+  --scene-sky: #1f2b37; --scene-wall: #4a4034; --scene-road: #2a3139; --scene-line: #8f8a6c;
+    --scene-ground: #161f28; --scene-walk: #2a3440; --label-bg: #e2e9f0; --label-fg: #0d131a;
+  color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1380px; margin: 0 auto; padding-inline: 16px; padding-block: 18px 32px; display: flex; flex-direction: column; gap: 14px; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 26px; letter-spacing: 0.01em; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 2px 0 0; max-width: 70ch; }
+.mock-chip { font-family: var(--font-data); font-size: 12px; color: var(--warn); border: 1px dashed var(--warn); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+
+.rail { background: var(--panel); border: 1px solid var(--grid); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.field { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.field > span, .lbl { font-family: var(--font-display); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+select, button, input[type=range] { font: inherit; color: var(--ink); }
+select { background: var(--panel-2); border: 1px solid var(--grid); border-radius: 4px; padding: 5px 8px; max-width: 100%; }
+.seg { display: inline-flex; border: 1px solid var(--grid); border-radius: 4px; overflow: hidden; }
+.seg button { background: var(--panel-2); border: 0; padding: 5px 10px; cursor: pointer; border-right: 1px solid var(--grid); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+.btn { background: var(--panel-2); border: 1px solid var(--grid); border-radius: 4px; padding: 5px 10px; cursor: pointer; min-width: 38px; }
+.btn.primary { background: var(--pred); border-color: var(--pred); color: #fff; font-weight: 600; min-width: 74px; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--swept); outline-offset: 2px; }
+button:disabled, input:disabled { opacity: 0.45; cursor: not-allowed; }
+.transport { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 0; }
+.transport input[type=range] { flex: 1; min-width: 80px; accent-color: var(--pred); }
+.framecount { font-family: var(--font-data); font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#horizon { accent-color: var(--pred); width: 110px; }
+.hval { font-family: var(--font-data); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 7ch; }
+
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+.panel { background: var(--panel); border: 1px solid var(--grid); border-radius: var(--radius); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.panel h2 { font-family: var(--font-display); font-weight: 600; font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; margin: 0; }
+.hint { color: var(--muted); font-size: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+canvas { display: block; width: 100%; max-width: 100%; }
+.span-7 { grid-column: span 7; } .span-5 { grid-column: span 5; } .span-12 { grid-column: span 12; }
+.span-8 { grid-column: span 8; } .span-4 { grid-column: span 4; }
+#scene { aspect-ratio: 16 / 9; }
+#fan { aspect-ratio: 16 / 10; }
+.stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.stage3d { position: relative; height: 520px; border-radius: 4px; overflow: hidden; background: var(--panel-2); touch-action: none; }
+.stage3d canvas { width: 100%; height: 100%; }
+.labels3d { position: absolute; inset: 0; pointer-events: none; }
+.labels3d span { position: absolute; transform: translate(-50%, -100%); font-family: var(--font-data); font-size: 11px; font-weight: 500;
+  background: var(--label-bg); color: var(--label-fg); padding: 2px 6px; border-radius: 3px; white-space: nowrap; }
+.labels3d span.tx { background: var(--truth); color: var(--panel); }
+.labels3d span.dx { background: var(--warn); color: var(--panel); }
+.toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 13px; }
+.toggles label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.toggles input { accent-color: var(--pred); }
+.toggles .hint { margin-left: auto; }
+.fallback3d { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; color: var(--muted); text-align: center; }
+#bars { height: 190px; }
+#timeline, #overhead { height: 240px; }
+#overhead { cursor: crosshair; }
+
+.readouts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; border: 1px solid var(--grid); border-radius: 4px; overflow: hidden; }
+.readouts .cell { padding: 8px 10px; border-right: 1px solid var(--grid); min-width: 0; }
+.readouts .cell:last-child { border-right: 0; }
+.readouts .val { font-family: var(--font-data); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.readouts .val small { font-size: 12px; color: var(--muted); font-weight: 400; }
+.cmp-row { font-family: var(--font-data); font-size: 12px; color: var(--cmp); font-variant-numeric: tabular-nums; min-height: 1.4em; }
+.monitor { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pill { font-family: var(--font-data); font-size: 12px; border-radius: 999px; padding: 2px 9px; border: 1px solid currentColor; }
+.pill.ok { color: var(--good); } .pill.drift { color: var(--bad); }
+#spark { height: 40px; flex: 1 1 200px; min-width: 120px; }
+
+.events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.events button { width: 100%; text-align: left; background: var(--panel-2); border: 1px solid var(--grid); border-left: 3px solid var(--grid); border-radius: 4px; padding: 6px 9px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+.events button.miss { border-left-color: var(--bad); }
+.events button.occ { border-left-color: var(--warn); }
+.events .t { font-family: var(--font-data); font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.note { color: var(--muted); font-size: 12px; margin: 0; }
+
+@media (max-width: 1000px) {
+  .span-7, .span-5, .span-8, .span-4 { grid-column: span 12; }
+  .readouts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .readouts .cell:nth-child(3n) { border-right: 0; }
+  .readouts .cell:nth-child(-n+3) { border-bottom: 1px solid var(--grid); }
+}
+@media (max-width: 520px) {
+  .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .readouts .cell { border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); }
+  .readouts .cell:nth-child(2n) { border-right: 0; }
+  #scene { aspect-ratio: 16 / 10; }
+  .stage3d { height: 360px; }
+  .toggles .hint { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Beam Prediction Console</h1>
+      <p class="sub">Replay of one vehicle pass past a 60&nbsp;GHz base station with a 64-beam codebook. The model predicts which beam will serve the car; the base station then measures only the beams it is unsure about.</p>
+    </div>
+    <span class="mock-chip" title="Every trace and number on this page is generated in the browser to show the layout. None of it is a measured result.">Mockup · synthetic data</span>
+  </header>
+
+  <div class="rail" role="toolbar" aria-label="Demo controls">
+    <label class="field"><span>Scenario</span>
+      <select id="scen">
+        <option value="s9">Scenario 9 · trained street</option>
+        <option value="s31">Scenario 31 · unseen street</option>
+      </select></label>
+    <label class="field"><span>Pass</span>
+      <select id="pass"><option value="0">#1</option><option value="1">#2</option><option value="2">#3</option></select></label>
+    <label class="field"><span>Model</span>
+      <select id="model"></select></label>
+    <label class="field"><span>Compare</span>
+      <select id="cmp"></select></label>
+    <div class="field"><span>Task</span>
+      <div class="seg" id="mode">
+        <button type="button" data-v="temporal" aria-pressed="true" title="Predict a future beam from past observations (3GPP BM-Case 2)">Temporal</button>
+        <button type="button" data-v="spatial" aria-pressed="false" title="Predict the best of 64 beams from 8 measured wide beams (3GPP BM-Case 1)">Spatial</button>
+      </div></div>
+    <label class="field"><span>Ahead</span>
+      <input type="range" id="horizon" min="1" max="5" value="1" step="1">
+      <span class="hval" id="hval">1 step</span></label>
+    <label class="field"><span>Sweep</span>
+      <select id="k">
+        <option value="adaptive">By confidence</option>
+        <option value="1">Top-1</option>
+        <option value="3" selected>Top-3</option>
+        <option value="5">Top-5</option>
+        <option value="8">Top-8</option>
+        <option value="16">Top-16</option>
+        <option value="64">All 64</option>
+      </select></label>
+    <div class="transport">
+      <button type="button" class="btn" id="back" aria-label="Previous frame">&#9664;&#9664;</button>
+      <button type="button" class="btn primary" id="play">Play</button>
+      <button type="button" class="btn" id="fwd" aria-label="Next frame">&#9654;&#9654;</button>
+      <input type="range" id="scrub" min="0" max="45" value="20" aria-label="Frame">
+      <span class="framecount" id="fc">frame 20 / 45</span>
+      <select id="speed" aria-label="Playback speed">
+        <option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option><option value="1">1× (9 fps)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel span-8">
+      <div class="panel-head">
+        <h2>3D digital twin</h2>
+        <div class="seg" id="view3d" aria-label="Camera position">
+          <button type="button" data-v="aerial" aria-pressed="true">Aerial</button>
+          <button type="button" data-v="street" aria-pressed="false">Behind base station</button>
+          <button type="button" data-v="follow" aria-pressed="false">Follow car</button>
+          <button type="button" data-v="top" aria-pressed="false">Top</button>
+        </div>
+      </div>
+      <div id="scene3d" class="stage3d" aria-label="3D view of the street, base station, beams and ray paths">
+        <div class="labels3d" id="labels3d"></div>
+      </div>
+      <div class="toggles" id="toggles3d">
+        <label><input type="checkbox" id="t-beams" checked> Beams</label>
+        <label><input type="checkbox" id="t-rays" checked> Ray paths</label>
+        <label><input type="checkbox" id="t-lidar" checked> 2D LiDAR scan</label>
+        <label><input type="checkbox" id="t-pattern"> Measured power pattern</label>
+        <label><input type="checkbox" id="t-fov"> Camera field of view</label>
+        <label><input type="checkbox" id="t-codebook" checked> Full codebook</label>
+        <span class="hint">Drag to orbit · scroll to zoom · right-drag to pan</span>
+      </div>
+    </section>
+
+    <div class="stack span-4">
+      <section class="panel">
+        <div class="panel-head"><h2>Camera · base station</h2><span class="hint">960×540, 110° view</span></div>
+        <canvas id="scene" aria-label="Camera view from the base station"></canvas>
+        <div class="legend">
+          <span><i style="background:var(--pred)"></i>Attention</span>
+          <span><i style="background:var(--truth)"></i>Tx car</span>
+          <span><i style="background:var(--warn)"></i>Distractor</span>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Beam fan · top-down</h2><span class="hint" id="fanhint"></span></div>
+        <canvas id="fan" aria-label="Top-down view of the base station's 64 beams"></canvas>
+        <div class="legend">
+          <span><i style="background:var(--pred)"></i>Predicted</span>
+          <span><i style="background:var(--truth)"></i>Best</span>
+          <span><i style="background:var(--swept);opacity:.5"></i>Measured</span>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel span-12">
+      <div class="panel-head"><h2>Received power per beam</h2><span class="hint" id="barhint"></span></div>
+      <canvas id="bars" aria-label="Received power on each of the 64 beams"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--truth)"></i>Best beam ★</span>
+        <span><i style="background:var(--pred)"></i>Predicted top-1 ●</span>
+        <span><i style="background:var(--swept);opacity:.5"></i>Measured set</span>
+        <span><i style="background:var(--persist)"></i>Repeat-last ◇</span>
+        <span id="cmplegend" hidden><i style="background:var(--cmp)"></i>Comparison ▲</span>
+      </div>
+    </section>
+
+    <section class="panel span-7">
+      <div class="panel-head"><h2>Beam over time</h2><span class="hint">Click to jump to a frame</span></div>
+      <canvas id="timeline" aria-label="Best and predicted beam index over the pass"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--truth)"></i>Best beam</span>
+        <span><i style="background:var(--pred)"></i>Prediction</span>
+        <span><i style="background:var(--persist)"></i>Repeat-last</span>
+        <span><i style="background:var(--warn);opacity:.35"></i>Camera blocked</span>
+      </div>
+    </section>
+
+    <section class="panel span-5">
+      <div class="panel-head"><h2>Overhead vs power loss</h2><span class="hint">Click to pick a sweep size</span></div>
+      <canvas id="overhead" aria-label="Power loss against number of beams measured"></canvas>
+      <p class="note">Each point: measure the model's top-K beams, serve the strongest of them. Loss is against the true best beam, averaged over this pass.</p>
+    </section>
+
+    <section class="panel span-8">
+      <div class="panel-head"><h2>Readouts</h2><span class="hint" id="readhint">Running totals up to the current frame</span></div>
+      <div class="readouts">
+        <div class="cell"><div class="lbl">Top-1</div><div class="val" id="r-top1">–</div></div>
+        <div class="cell"><div class="lbl">Within 1 dB</div><div class="val" id="r-1db">–</div></div>
+        <div class="cell"><div class="lbl">Top-1 loss</div><div class="val" id="r-gap">–</div></div>
+        <div class="cell"><div class="lbl">Served loss</div><div class="val" id="r-served">–</div></div>
+        <div class="cell"><div class="lbl">Beams measured</div><div class="val" id="r-k">–</div></div>
+        <div class="cell"><div class="lbl">Inference</div><div class="val" id="r-lat">–</div></div>
+      </div>
+      <div class="cmp-row" id="cmprow"></div>
+      <div class="monitor">
+        <span class="lbl">Monitor · within 1 dB, last 12 frames</span>
+        <canvas id="spark" aria-label="Rolling within-1-dB rate"></canvas>
+        <span class="pill ok" id="monpill">Stable</span>
+      </div>
+    </section>
+
+    <section class="panel span-4">
+      <div class="panel-head"><h2>Events in this pass</h2></div>
+      <ul class="events" id="events"></ul>
+      <p class="note">Worst predictions and camera blockages, so failures can be shown on purpose.</p>
+    </section>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- constants ----------
+  const NB = 64, NANT = 16, FOV = 55, HIST = 8, T = 46;
+  const SETA = Array.from({ length: 8 }, (_, k) => 4 + 8 * k);   // wide beams measured in the spatial task
+  const beamAngle = b => -FOV + (2 * FOV) * b / (NB - 1);
+  const rad = d => d * Math.PI / 180;
+
+  const SCEN = {
+    s9:  { dist: [7, 10],  noise: 0.7, err: 1.0,  seed: 9 },
+    s31: { dist: [10, 14], noise: 1.1, err: 1.45, seed: 31 },
+  };
+  const MODELS = {
+    fusion_tf:   { label: "Fusion transformer · beam + camera + GPS", q: [0.57, 0.47], spread: 1.1, lat: 1.9, occ: 0.5 },
+    fusion_lstm: { label: "Fusion LSTM · same inputs",                q: [0.54, 0.42], spread: 1.5, lat: 1.1, occ: 0.8 },
+    beam_tf:     { label: "Beam-history transformer",                 q: [0.55, 0.45], spread: 1.3, lat: 0.8, occ: 1.0, blind: true },
+    persist:     { label: "Repeat last beam (baseline)",              persist: true, lat: 0 },
+  };
+
+  // ---------- helpers ----------
+  const mulberry32 = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const gauss = r => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const hashStr = s => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+
+  function gainDb(thetaDeg, b) {   // 16-element half-wavelength ULA array factor, beam b
+    const u = Math.sin(rad(thetaDeg)) - Math.sin(rad(beamAngle(b)));
+    const x = Math.PI / 2 * u, den = NANT * Math.sin(x);
+    const af = Math.abs(den) < 1e-9 ? 1 : Math.sin(NANT * x) / den;
+    return 10 * Math.log10(af * af + 1e-4);
+  }
+
+  // ---------- synthetic pass ----------
+  const passCache = new Map();
+  function getPass(sk, idx) {
+    const key = sk + idx;
+    if (passCache.has(key)) return passCache.get(key);
+    const s = SCEN[sk], r = mulberry32(s.seed * 1000 + idx * 7919 + 17);
+    const d = s.dist[0] + r() * (s.dist[1] - s.dist[0]);
+    const dir = r() < 0.5 ? 1 : -1, xmax = d * Math.tan(rad(52));
+    const a = 12 + Math.floor(r() * 18);
+    const occ = r() < 0.8 ? [a, a + 5 + Math.floor(r() * 3)] : null;
+    const frames = [];
+    for (let t = 0; t < T; t++) {
+      const f = t / (T - 1);
+      const x = dir * (-xmax + 2 * xmax * clamp(f + 0.025 * Math.sin(f * 6.28), 0, 1));
+      const theta = Math.atan2(x, d) * 180 / Math.PI;
+      const occluded = !!occ && t >= occ[0] && t <= occ[1];
+      const refl = -theta * 0.55 + 18;   // weak reflection off the building
+      let pw = [];
+      for (let b = 0; b < NB; b++) {
+        const lin = Math.pow(10, gainDb(theta, b) / 10) + 0.04 * Math.pow(10, gainDb(refl, b) / 10);
+        pw.push(10 * Math.log10(lin) + gauss(r) * s.noise + (occluded ? -6 + gauss(r) * 1.2 : 0));
+      }
+      const mx = Math.max(...pw);
+      pw = pw.map(p => Math.max(p - mx, -32));
+      let best = 0; for (let b = 1; b < NB; b++) if (pw[b] > pw[best]) best = b;
+      frames.push({ x, theta, occluded, pw, best });
+    }
+    const pass = { d, dir, occ, frames, xmax };
+    passCache.set(key, pass);
+    return pass;
+  }
+
+  // ---------- synthetic predictions (illustrative error model) ----------
+  const predCache = new Map();
+  function getPred(sk, idx, mk, h, mode) {
+    const key = [sk, idx, mk, h, mode].join("|");
+    if (predCache.has(key)) return predCache.get(key);
+    const P = getPass(sk, idx), m = MODELS[mk], s = SCEN[sk];
+    const r = mulberry32(hashStr(key));
+    const out = [];
+    for (let t = 0; t < T; t++) {
+      if (t < HIST) { out.push(null); continue; }
+      const fr = P.frames[t];
+      let pred, conf;
+      if (m.persist) {
+        if (mode === "spatial") {   // best of the 8 measured wide beams, mapped to its narrow beam
+          pred = SETA.reduce((bi, b) => fr.pw[b] > fr.pw[bi] ? b : bi, SETA[0]);
+        } else pred = P.frames[t - h].best;
+        conf = 0.5;
+      } else {
+        const hh = mode === "spatial" ? 1 : h;
+        let q = (m.q[0] + (m.q[1] - m.q[0]) * (hh - 1) / 4) / Math.pow(s.err, 0.8);
+        if (mode === "spatial") q += 0.07;
+        const occF = fr.occluded ? (m.blind ? 1 : 1 + m.occ) : 1;
+        if (fr.occluded && !m.blind) q *= 0.55;
+        let err = 0;
+        if (r() >= q) {
+          const mag = 1 + Math.floor(-Math.log(r()) * m.spread * occF * s.err * (1 + 0.15 * (hh - 1)));
+          err = (r() < 0.5 ? -1 : 1) * mag;
+        }
+        pred = clamp(fr.best + err, 0, NB - 1);
+        conf = clamp(0.93 - 0.11 * Math.abs(err) + gauss(r) * 0.07 - (fr.occluded ? 0.15 : 0), 0.05, 0.99);
+      }
+      out.push({ pred, conf, lat: m.lat ? m.lat + Math.abs(gauss(r)) * 0.18 : 0 });
+    }
+    predCache.set(key, out);
+    return out;
+  }
+
+  const topK = (p, K) => {
+    const s = [p];
+    for (let o = 1; s.length < K && o < NB; o++) { if (p + o < NB) s.push(p + o); if (s.length < K && p - o >= 0) s.push(p - o); }
+    return s.slice(0, K);
+  };
+  const adaptiveK = c => c > 0.82 ? 1 : c > 0.65 ? 3 : c > 0.45 ? 6 : 12;
+  const kFor = (kSel, c) => kSel === "adaptive" ? adaptiveK(c) : +kSel;
+
+  function served(fr, pred, K) { const set = topK(pred, K); return set.reduce((bi, b) => fr.pw[b] > fr.pw[bi] ? b : bi, set[0]); }
+
+  function metrics(P, preds, kSel, mode, upto) {
+    let n = 0, top1 = 0, w1 = 0, gap = 0, sgap = 0, meas = 0, lat = 0;
+    for (let t = HIST; t <= upto; t++) {
+      const fr = P.frames[t], p = preds[t]; if (!p) continue;
+      const K = kFor(kSel, p.conf), sv = served(fr, p.pred, K);
+      const g = fr.pw[fr.best] - fr.pw[p.pred];
+      n++; top1 += p.pred === fr.best; w1 += g < 1; gap += g;
+      sgap += fr.pw[fr.best] - fr.pw[sv]; meas += K + (mode === "spatial" ? SETA.length : 0); lat += p.lat;
+    }
+    return n ? { n, top1: top1 / n, w1: w1 / n, gap: gap / n, sgap: sgap / n, meas: meas / n, lat: lat / n } : null;
+  }
+
+  function curve(P, preds, mode) {
+    const Ks = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
+    const pts = Ks.map(K => {
+      let s = 0, n = 0;
+      for (let t = HIST; t < T; t++) { const p = preds[t]; if (!p) continue; const fr = P.frames[t]; s += fr.pw[fr.best] - fr.pw[served(fr, p.pred, K)]; n++; }
+      return { K: K + (mode === "spatial" ? SETA.length : 0), gap: s / n, k: K };
+    });
+    const ad = metrics(P, preds, "adaptive", mode, T - 1);
+    return { pts, adaptive: { K: ad.meas, gap: ad.sgap } };
+  }
+
+  // ---------- state ----------
+  const $ = id => document.getElementById(id);
+  const st = { scen: "s9", pass: 0, model: "fusion_tf", cmp: "none", mode: "temporal", h: 1, k: "3", view3d: "aerial", t: 20, playing: false, speed: 0.5 };
+
+  const modelSel = $("model"), cmpSel = $("cmp");
+  for (const [k, m] of Object.entries(MODELS)) {
+    if (k !== "persist") modelSel.add(new Option(m.label, k));
+  }
+  cmpSel.add(new Option("None", "none"));
+  for (const [k, m] of Object.entries(MODELS)) if (k !== "persist") cmpSel.add(new Option(m.label, k));
+
+  // ---------- theme colors ----------
+  let C = {};
+  function readColors() {
+    const cs = getComputedStyle(document.documentElement);
+    for (const n of ["bg", "panel", "panel-2", "ink", "muted", "grid", "truth", "pred", "persist", "swept", "cmp", "good", "warn", "bad", "scene-sky", "scene-wall", "scene-road", "scene-line", "scene-ground", "scene-walk"])
+      C[n] = cs.getPropertyValue("--" + n).trim();
+    C.fontData = cs.getPropertyValue("--font-data").trim();
+    C.fontDisp = cs.getPropertyValue("--font-display").trim();
+  }
+  const alpha = (hex, a) => {
+    const h = hex.replace("#", ""), n = parseInt(h.length === 3 ? h.split("").map(c => c + c).join("") : h, 16);
+    return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+  };
+
+  function prep(cv) {
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
+    return { ctx, w: r.width, h: r.height };
+  }
+  const font = (px, fam = C.fontData, wt = 400) => `${wt} ${px}px ${fam}`;
+
+  // ---------- drawing: scene ----------
+  function attention(P, t) {
+    const fr = P.frames[t], col = (fr.theta + FOV) / (2 * FOV) * 16;
+    const w = Array.from({ length: 16 }, (_, i) => Math.exp(-Math.pow(i + 0.5 - col, 2) / 2.2));
+    if (fr.occluded) { const oc = (0.5 - 0.35 * P.dir) * 16; w.forEach((v, i) => w[i] = v * 0.6 + 0.55 * Math.exp(-Math.pow(i + 0.5 - oc, 2) / 3)); }
+    const mx = Math.max(...w); return w.map(v => v / mx);
+  }
+
+  function drawCamera(ctx, x0, y0, w, h, P, t, showAttn) {
+    const fr = P.frames[t];
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
+    ctx.fillStyle = C["scene-sky"]; ctx.fillRect(x0, y0, w, h);
+    ctx.fillStyle = C["scene-wall"]; ctx.fillRect(x0, y0 + h * 0.12, w, h * 0.36);
+    ctx.fillStyle = alpha(C.ink, 0.12);
+    for (let i = 0; i < 9; i++) ctx.fillRect(x0 + w * (0.05 + i * 0.11), y0 + h * 0.2, w * 0.06, h * 0.08);
+    ctx.fillStyle = C["scene-road"]; ctx.fillRect(x0, y0 + h * 0.48, w, h * 0.34);
+    ctx.fillStyle = C["scene-line"]; for (let i = 0; i < 12; i++) ctx.fillRect(x0 + w * (i / 12), y0 + h * 0.645, w * 0.045, 2);
+    ctx.fillStyle = alpha(C.ink, 0.08); ctx.fillRect(x0, y0 + h * 0.82, w, h * 0.18);
+    // Tx car: horizontal position from bearing, size from range
+    const cx = x0 + (fr.theta + FOV) / (2 * FOV) * w, range = Math.hypot(fr.x, P.d);
+    const cw = w * 0.2 * (9 / range), ch = cw * 0.42, cy = y0 + h * 0.6;
+    car(ctx, cx, cy, cw, ch, C.truth);
+    ctx.setLineDash([4, 3]); ctx.strokeStyle = C.truth; ctx.lineWidth = 1.5;
+    ctx.strokeRect(cx - cw / 2 - 4, cy - ch - 4, cw + 8, ch + 10); ctx.setLineDash([]);
+    tag(ctx, "Tx", cx - cw / 2 - 4, cy - ch - 6, C.truth);
+    if (fr.occluded) {   // distractor passing close to the camera
+      const k = (t - P.occ[0]) / Math.max(1, P.occ[1] - P.occ[0]);
+      const dx = x0 + w * (P.dir > 0 ? 0.2 + 0.5 * k : 0.8 - 0.5 * k);
+      const dw = w * 0.42, dh = dw * 0.45, dy = y0 + h * 0.86;
+      car(ctx, dx, dy, dw, dh, C.warn);
+      ctx.setLineDash([4, 3]); ctx.strokeStyle = C.warn; ctx.strokeRect(dx - dw / 2 - 4, dy - dh - 4, dw + 8, dh + 10); ctx.setLineDash([]);
+      tag(ctx, "Distractor", dx - dw / 2 - 4, dy - dh - 6, C.warn);
+    }
+    if (showAttn) {
+      const a = attention(P, t), sw = w / 16;
+      a.forEach((v, i) => { ctx.fillStyle = alpha(C.pred, 0.28 * v); ctx.fillRect(x0 + i * sw, y0, sw, h); });
+      a.forEach((v, i) => { ctx.fillStyle = alpha(C.pred, 0.15 + 0.85 * v); ctx.fillRect(x0 + i * sw + 1, y0 + 2, sw - 2, 6); });
+    }
+    ctx.restore();
+    label(ctx, "Camera · frame " + (t + 1), x0 + 8, y0 + h - 8);
+  }
+
+  function car(ctx, cx, cy, cw, ch, color) {
+    ctx.fillStyle = alpha(color, 0.85);
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - cw / 2, cy - ch * 0.62, cw, ch * 0.62, 4) : ctx.rect(cx - cw / 2, cy - ch * 0.62, cw, ch * 0.62); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx - cw * 0.3, cy - ch * 0.62); ctx.lineTo(cx - cw * 0.18, cy - ch); ctx.lineTo(cx + cw * 0.2, cy - ch); ctx.lineTo(cx + cw * 0.34, cy - ch * 0.62); ctx.fill();
+    ctx.fillStyle = C.ink; [-0.3, 0.3].forEach(o => { ctx.beginPath(); ctx.arc(cx + o * cw, cy, ch * 0.2, 0, 7); ctx.fill(); });
+  }
+  function tag(ctx, s, x, y, color) {
+    ctx.font = font(11, C.fontData, 500); const tw = ctx.measureText(s).width;
+    ctx.fillStyle = color; ctx.fillRect(x, y - 14, tw + 8, 14);
+    ctx.fillStyle = C.panel; ctx.fillText(s, x + 4, y - 3);
+  }
+  function label(ctx, s, x, y) {
+    ctx.font = font(11, C.fontData, 500); const tw = ctx.measureText(s).width;
+    ctx.fillStyle = alpha(C.panel, 0.85); ctx.fillRect(x - 4, y - 12, tw + 8, 16);
+    ctx.fillStyle = C.ink; ctx.fillText(s, x, y);
+  }
+
+  function drawScene(P, t) {
+    const { ctx, w, h } = prep($("scene"));
+    drawCamera(ctx, 0, 0, w, h, P, t, st.model !== "beam_tf");
+  }
+
+  // ---------- drawing: fan ----------
+  function drawFan(P, t, cur) {
+    const { ctx, w, h } = prep($("fan"));
+    const fr = P.frames[t], bx = w / 2, by = h - 18, R = Math.min(h - 34, w * 0.62);
+    const scale = R / (P.d * 1.35), roadY = by - P.d * scale;
+    ctx.fillStyle = alpha(C.ink, 0.06); ctx.fillRect(0, roadY - 3.2 * scale, w, 6.4 * scale);
+    ctx.strokeStyle = alpha(C.muted, 0.6); ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.moveTo(0, roadY); ctx.lineTo(w, roadY); ctx.stroke(); ctx.setLineDash([]);
+    const ang = b => rad(beamAngle(b));
+    const wedge = (b, fill, stroke, lw) => {
+      const a0 = ang(b) - rad(0.87), a1 = ang(b) + rad(0.87);
+      ctx.beginPath(); ctx.moveTo(bx, by);
+      ctx.lineTo(bx + R * Math.sin(a0), by - R * Math.cos(a0)); ctx.lineTo(bx + R * Math.sin(a1), by - R * Math.cos(a1)); ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+    };
+    for (let b = 0; b < NB; b++) wedge(b, null, alpha(C.muted, 0.18), 0.6);
+    if (cur) {
+      topK(cur.pred, cur.K).forEach(b => wedge(b, alpha(C.swept, 0.28)));
+      if (st.mode === "spatial") SETA.forEach(b => wedge(b, null, alpha(C.swept, 0.9), 1));
+      wedge(cur.pred, alpha(C.pred, 0.85));
+    }
+    wedge(fr.best, null, C.truth, 2);
+    // trail and car
+    ctx.fillStyle = alpha(C.truth, 0.35);
+    for (let s = Math.max(0, t - 10); s < t; s++) { const q = P.frames[s]; ctx.beginPath(); ctx.arc(bx + q.x * scale, roadY, 2, 0, 7); ctx.fill(); }
+    const carX = bx + fr.x * scale;
+    ctx.fillStyle = C.truth; ctx.fillRect(carX - 11, roadY - 5, 22, 10);
+    if (fr.occluded) { ctx.fillStyle = alpha(C.warn, 0.9); ctx.fillRect(bx + (P.dir > 0 ? -1 : 1) * w * 0.12 - 14, roadY + 16, 28, 10); }
+    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(bx, by, 5, 0, 7); ctx.fill();
+    ctx.font = font(11); ctx.fillStyle = C.muted; ctx.fillText("Base station", bx + 9, by + 4);
+    ctx.fillText("±" + FOV + "° · 64 beams", 8, h - 6);
+    $("fanhint").textContent = `car at ${fr.theta.toFixed(1)}° · ${Math.hypot(fr.x, P.d).toFixed(1)} m`;
+  }
+
+  // ---------- drawing: power bars ----------
+  function drawBars(P, t, cur, cmpCur, persistPred) {
+    const { ctx, w, h } = prep($("bars"));
+    const L = 38, Rm = 8, Tm = 18, B = 22, pw = P.frames[t].pw, fr = P.frames[t];
+    const bw = (w - L - Rm) / NB, y = v => Tm + (-v / 32) * (h - Tm - B);
+    ctx.font = font(10); ctx.fillStyle = C.muted; ctx.strokeStyle = C.grid; ctx.lineWidth = 1;
+    [0, -10, -20, -30].forEach(v => { ctx.beginPath(); ctx.moveTo(L, y(v)); ctx.lineTo(w - Rm, y(v)); ctx.stroke(); ctx.fillText(v + " dB", 2, y(v) + 3); });
+    if (cur) topK(cur.pred, cur.K).forEach(b => { ctx.fillStyle = alpha(C.swept, 0.18); ctx.fillRect(L + b * bw, Tm - 12, bw, h - Tm - B + 12); });
+    for (let b = 0; b < NB; b++) {
+      const isA = st.mode === "spatial" && SETA.includes(b);
+      ctx.fillStyle = b === fr.best ? C.truth : alpha(C.ink, isA ? 0.7 : 0.35);
+      ctx.fillRect(L + b * bw + 1, y(pw[b]), Math.max(1, bw - 2), (h - B) - y(pw[b]));
+    }
+    ctx.fillStyle = C.muted;
+    [0, 16, 32, 48, 63].forEach(b => ctx.fillText(String(b), L + b * bw + bw / 2 - 4, h - 6));
+    const mark = (b, sym, color, dy) => { ctx.fillStyle = color; ctx.font = font(12, C.fontData, 500); ctx.fillText(sym, L + b * bw + bw / 2 - 4, y(pw[b]) - 4 - dy); };
+    mark(fr.best, "★", C.truth, 0);
+    if (persistPred != null) mark(persistPred, "◇", C.persist, 13);
+    if (cur) mark(cur.pred, "●", C.pred, 26);
+    if (cmpCur) mark(cmpCur.pred, "▲", C.cmp, 39);
+    const g = cur ? fr.pw[fr.best] - fr.pw[cur.pred] : null;
+    $("barhint").textContent = cur
+      ? `best ${fr.best} · predicted ${cur.pred} · ${g.toFixed(1)} dB below best · measured ${cur.K}${st.mode === "spatial" ? " + 8 wide" : ""} of 64`
+      : "prediction starts after 8 frames of history";
+  }
+
+  // ---------- drawing: timeline ----------
+  let tlGeom = null;
+  function drawTimeline(P, t, preds, cmpPreds, persist) {
+    const { ctx, w, h } = prep($("timeline"));
+    const L = 30, R = 8, Tm = 8, B = 36;
+    const x = i => L + i / (T - 1) * (w - L - R), y = b => Tm + (1 - b / 63) * (h - Tm - B);
+    tlGeom = { L, R, w };
+    ctx.strokeStyle = C.grid; ctx.fillStyle = C.muted; ctx.font = font(10);
+    [0, 16, 32, 48, 63].forEach(b => { ctx.beginPath(); ctx.moveTo(L, y(b)); ctx.lineTo(w - R, y(b)); ctx.stroke(); ctx.fillText(String(b), 4, y(b) + 3); });
+    if (P.occ) { ctx.fillStyle = alpha(C.warn, 0.16); ctx.fillRect(x(P.occ[0]), Tm, x(P.occ[1]) - x(P.occ[0]), h - Tm - B); }
+    ctx.fillStyle = alpha(C.ink, 0.05); ctx.fillRect(L, Tm, x(HIST) - L, h - Tm - B);
+    ctx.fillStyle = C.muted; ctx.fillText("history", L + 3, Tm + 11);
+    // truth: solid to now, faint after
+    const line = (from, to, color, lw, dash) => {
+      ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath();
+      for (let i = from; i <= to; i++) { const v = P.frames[i].best; i === from ? ctx.moveTo(x(i), y(v)) : ctx.lineTo(x(i), y(v)); }
+      ctx.stroke(); ctx.setLineDash([]);
+    };
+    line(0, t, C.truth, 2); if (t < T - 1) line(t, T - 1, alpha(C.truth, 0.3), 1.5, [3, 3]);
+    if (persist && !MODELS[st.model].persist) {
+      ctx.strokeStyle = C.persist; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]); ctx.beginPath(); let s = false;
+      for (let i = HIST; i <= t; i++) { const p = persist[i]; if (!p) continue; s ? ctx.lineTo(x(i), y(p.pred)) : (ctx.moveTo(x(i), y(p.pred)), s = true); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    const dots = (arr, color, r0) => { for (let i = HIST; i <= t; i++) { const p = arr[i]; if (!p) continue; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x(i), y(p.pred), r0, 0, 7); ctx.fill(); } };
+    if (cmpPreds) dots(cmpPreds, alpha(C.cmp, 0.8), 2.4);
+    dots(preds, C.pred, 3);
+    // confidence strip
+    const cy = h - B + 10;
+    ctx.fillStyle = C.muted; ctx.fillText("conf.", 2, cy + 7);
+    for (let i = HIST; i < T; i++) { const p = preds[i]; if (!p) continue; ctx.fillStyle = alpha(C.pred, i <= t ? 0.15 + 0.85 * p.conf : 0.08); ctx.fillRect(x(i) - (w - L - R) / T / 2 + 0.5, cy, (w - L - R) / T - 1, 9); }
+    ctx.fillStyle = C.muted; [0, 15, 30, 45].forEach(i => ctx.fillText(String(i + 1), x(i) - 3, h - 4));
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x(t), Tm); ctx.lineTo(x(t), h - B + 22); ctx.stroke();
+  }
+
+  // ---------- drawing: overhead curve ----------
+  let ohGeom = null;
+  function drawOverhead(P, preds, cmpPreds, persist, curK) {
+    const { ctx, w, h } = prep($("overhead"));
+    const L = 40, R = 10, Tm = 12, B = 30;
+    const main = curve(P, preds, st.mode), base = curve(P, persist, st.mode), cmpc = cmpPreds ? curve(P, cmpPreds, st.mode) : null;
+    const ymax = Math.max(4, Math.ceil(Math.max(...base.pts.map(p => p.gap), ...main.pts.map(p => p.gap)) + 0.5));
+    const xmax = st.mode === "spatial" ? 72 : 64;
+    const lx = K => L + Math.log2(K) / Math.log2(xmax) * (w - L - R), y = g => Tm + (1 - g / ymax) * (h - Tm - B);
+    ohGeom = { lx, main, L, R, w };
+    ctx.font = font(10); ctx.strokeStyle = C.grid; ctx.fillStyle = C.muted;
+    for (let g = 0; g <= ymax; g += ymax > 8 ? 2 : 1) { ctx.beginPath(); ctx.moveTo(L, y(g)); ctx.lineTo(w - R, y(g)); ctx.stroke(); ctx.fillText(g + " dB", 2, y(g) + 3); }
+    [1, 2, 4, 8, 16, 32, 64].forEach(K => { const kk = K + (st.mode === "spatial" ? 8 : 0); if (kk <= xmax) ctx.fillText(String(kk), lx(kk) - 4, h - 16); });
+    ctx.fillText("beams measured per decision (log)", L, h - 3);
+    ctx.strokeStyle = alpha(C.good, 0.8); ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(L, y(1)); ctx.lineTo(w - R, y(1)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = C.good; ctx.fillText("1 dB margin", w - R - 64, y(1) - 4);
+    const plot = (c, color, lw) => { ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); c.pts.forEach((p, i) => i ? ctx.lineTo(lx(p.K), y(p.gap)) : ctx.moveTo(lx(p.K), y(p.gap))); ctx.stroke(); c.pts.forEach(p => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(lx(p.K), y(p.gap), 2.2, 0, 7); ctx.fill(); }); };
+    plot(base, C.persist, 1.5);
+    if (cmpc) plot(cmpc, C.cmp, 1.5);
+    plot(main, C.pred, 2.2);
+    // adaptive point
+    const a = main.adaptive; ctx.strokeStyle = C.swept; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lx(a.K), y(a.gap), 6, 0, 7); ctx.stroke();
+    ctx.fillStyle = C.swept; ctx.fillText("by confidence", lx(a.K) + 8, y(a.gap) - 6);
+    // current operating point
+    if (st.k !== "adaptive") {
+      const p = main.pts.find(q => q.k === +st.k) || main.pts[0];
+      ctx.fillStyle = C.pred; ctx.beginPath(); ctx.arc(lx(p.K), y(p.gap), 6, 0, 7); ctx.fill();
+      ctx.fillStyle = C.ink; ctx.fillText(`top-${p.k}: ${p.gap.toFixed(2)} dB, ${(100 * (1 - p.K / 64)).toFixed(0)}% fewer beams`, Math.min(lx(p.K) + 9, w - R - 190), y(p.gap) + 16);
+    }
+  }
+
+  // ---------- readouts, monitor, events ----------
+  function fmtPct(v) { return (100 * v).toFixed(0) + "<small>%</small>"; }
+  function updateReadouts(P, preds, cmpPreds, t) {
+    const m = metrics(P, preds, st.k, st.mode, t);
+    const set = (id, html) => $(id).innerHTML = html;
+    if (!m) { ["r-top1", "r-1db", "r-gap", "r-served", "r-k", "r-lat"].forEach(id => set(id, "–")); $("cmprow").textContent = ""; }
+    else {
+      set("r-top1", fmtPct(m.top1)); set("r-1db", fmtPct(m.w1));
+      set("r-gap", m.gap.toFixed(2) + "<small> dB</small>"); set("r-served", m.sgap.toFixed(2) + "<small> dB</small>");
+      set("r-k", m.meas.toFixed(1) + "<small>/64</small>");
+      set("r-lat", MODELS[st.model].persist ? "0<small> ms</small>" : m.lat.toFixed(2) + "<small> ms</small>");
+      if (cmpPreds) {
+        const c = metrics(P, cmpPreds, st.k, st.mode, t);
+        $("cmprow").textContent = `${MODELS[st.cmp].label}: top-1 ${(100 * c.top1).toFixed(0)}% · within 1 dB ${(100 * c.w1).toFixed(0)}% · loss ${c.gap.toFixed(2)} dB · served ${c.sgap.toFixed(2)} dB · ${c.meas.toFixed(1)}/64 beams`;
+      } else $("cmprow").textContent = "";
+    }
+    // monitor sparkline: rolling within-1dB over 12 frames
+    const { ctx, w, h } = prep($("spark"));
+    const vals = [];
+    for (let i = HIST; i < T; i++) {
+      let n = 0, k = 0;
+      for (let j = Math.max(HIST, i - 11); j <= i; j++) { const p = preds[j], fr = P.frames[j]; n++; k += (fr.pw[fr.best] - fr.pw[p.pred]) < 1; }
+      vals.push(k / n);
+    }
+    const x = i => 2 + i / (vals.length - 1) * (w - 4), y = v => 3 + (1 - v) * (h - 6);
+    ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(0, y(0.6)); ctx.lineTo(w, y(0.6)); ctx.stroke();
+    const upto = Math.max(0, t - HIST);
+    ctx.fillStyle = alpha(C.pred, 0.15); ctx.beginPath(); ctx.moveTo(x(0), h);
+    for (let i = 0; i <= upto && i < vals.length; i++) ctx.lineTo(x(i), y(vals[i]));
+    ctx.lineTo(x(Math.min(upto, vals.length - 1)), h); ctx.fill();
+    ctx.strokeStyle = C.pred; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = 0; i <= upto && i < vals.length; i++) i ? ctx.lineTo(x(i), y(vals[i])) : ctx.moveTo(x(i), y(vals[i]));
+    ctx.stroke();
+    const curV = t >= HIST ? vals[Math.min(upto, vals.length - 1)] : null;
+    if (curV != null) { ctx.fillStyle = C.pred; ctx.beginPath(); ctx.arc(x(Math.min(upto, vals.length - 1)), y(curV), 3, 0, 7); ctx.fill(); }
+    const pill = $("monpill");
+    if (curV == null) { pill.className = "pill ok"; pill.textContent = "Warming up"; }
+    else if (curV < 0.6) { pill.className = "pill drift"; pill.textContent = `Drift · ${(100 * curV).toFixed(0)}%`; }
+    else { pill.className = "pill ok"; pill.textContent = `Stable · ${(100 * curV).toFixed(0)}%`; }
+  }
+
+  function updateEvents(P, preds) {
+    const ul = $("events"); ul.innerHTML = "";
+    const items = [];
+    if (P.occ) items.push({ t: P.occ[0], cls: "occ", text: "Distractor blocks the camera", time: `frames ${P.occ[0] + 1}–${P.occ[1] + 1}` });
+    const misses = [];
+    for (let i = HIST; i < T; i++) { const p = preds[i], fr = P.frames[i]; misses.push({ i, g: fr.pw[fr.best] - fr.pw[p.pred], p: p.pred, b: fr.best }); }
+    misses.sort((a, b) => b.g - a.g).slice(0, 3).filter(m => m.g > 0.5)
+      .forEach(m => items.push({ t: m.i, cls: "miss", text: `Predicted ${m.p}, best ${m.b} · −${m.g.toFixed(1)} dB`, time: `frame ${m.i + 1}` }));
+    items.sort((a, b) => a.t - b.t);
+    if (!items.length) { const li = document.createElement("li"); li.className = "note"; li.textContent = "No misses above 0.5 dB in this pass."; ul.append(li); }
+    items.forEach(it => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button"; b.className = it.cls;
+      b.innerHTML = `<span></span><span class="t"></span>`; b.children[0].textContent = it.text; b.children[1].textContent = it.time;
+      b.addEventListener("click", () => { pause(); setFrame(it.t); });
+      li.append(b); ul.append(li);
+    });
+  }
+
+  // ---------- 3D digital twin (three.js) ----------
+  // Metres. Base station at the origin facing +z; the road runs along x at z = P.d.
+  const ANT = { x: 0, y: 4, z: 0 };           // phased array on a 4 m pole
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  let R3 = null;
+
+  function init3D() {
+    const host = $("scene3d");
+    if (!window.THREE || !THREE.OrbitControls) {
+      const d = document.createElement("div"); d.className = "fallback3d";
+      d.textContent = "The 3D view needs three.js, which did not load. The other panels still work.";
+      host.append(d); return;
+    }
+    let renderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+    catch (e) {
+      const d = document.createElement("div"); d.className = "fallback3d";
+      d.textContent = "This browser could not start WebGL, so the 3D view is off. The other panels still work.";
+      host.append(d); return;
+    }
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    host.prepend(renderer.domElement);
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(42, 1, 0.3, 800);
+    const controls = new THREE.OrbitControls(cam, renderer.domElement);
+    controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = Math.PI / 2.04;
+    controls.minDistance = 6; controls.maxDistance = 220;
+    controls.addEventListener("start", () => { if (st.view3d === "follow") setView3d("free"); });
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.75); scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffffff, 0.65); sun.position.set(-40, 80, -30); scene.add(sun);
+    const groups = { static: new THREE.Group(), codebook: new THREE.Group(), fov: new THREE.Group(), dyn: new THREE.Group() };
+    Object.values(groups).forEach(g => scene.add(g));
+    const labels = {};
+    for (const [k, text, cls] of [["bs", "Base station", ""], ["tx", "Tx car", "tx"], ["dx", "Distractor", "dx"], ["refl", "Reflection", ""], ["fov", "Camera FoV", ""], ["street", "Street · 2 lanes", ""]]) {
+      const s = document.createElement("span"); s.textContent = text; if (cls) s.className = cls; $("labels3d").append(s); labels[k] = s;
+    }
+    R3 = { renderer, scene, cam, controls, groups, labels, host, passKey: null, anchors: {} };
+    new ResizeObserver(() => { resize3D(); draw3D(); }).observe(host);
+    resize3D();
+  }
+
+  function resize3D() {
+    if (!R3) return;
+    const w = R3.host.clientWidth, h = R3.host.clientHeight;
+    R3.renderer.setSize(w, h, false); R3.cam.aspect = w / Math.max(1, h); R3.cam.updateProjectionMatrix();
+  }
+
+  const mat = (color, opts = {}) => new THREE.MeshLambertMaterial({ color: new THREE.Color(color), ...opts });
+  const basic = (color, opts = {}) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color), ...opts });
+  const lineMat = (color, opts = {}) => new THREE.LineBasicMaterial({ color: new THREE.Color(color), ...opts });
+  function clearGroup(g) {
+    while (g.children.length) {
+      const o = g.children.pop();
+      o.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) [].concat(n.material).forEach(m => m.dispose()); });
+    }
+  }
+  function box(w, h, d, material, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); m.position.set(x, y, z); return m; }
+  function polyline(points, material, dashed) {
+    const g = new THREE.BufferGeometry().setFromPoints(points), l = new THREE.Line(g, material);
+    if (dashed) l.computeLineDistances(); return l;
+  }
+  const beamDir = (b, d) => {
+    const az = rad(beamAngle(b)), el = -Math.atan2(ANT.y - 1.2, d);
+    return V3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).normalize();
+  };
+  const facadeZ = P => P.d + 12;
+
+  function buildStatic(P) {
+    const G = R3.groups; clearGroup(G.static); clearGroup(G.codebook); clearGroup(G.fov);
+    R3.scene.background = new THREE.Color(C["panel-2"]);
+    const s = G.static, zf = facadeZ(P);
+    s.add(box(400, 0.1, 400, mat(C["scene-ground"]), 0, -0.05, 20));
+    s.add(box(240, 0.06, 10.6, mat(C["scene-road"]), 0, 0.03, P.d));                       // 10.6 m two-lane street
+    s.add(box(240, 0.12, P.d - 5.3 + 6, mat(C["scene-walk"]), 0, 0.06, (P.d - 5.3 - 6) / 2)); // near sidewalk + plaza
+    s.add(box(240, 0.12, 6.7, mat(C["scene-walk"]), 0, 0.06, P.d + 5.3 + 3.35));            // far sidewalk
+    for (let x = -118; x < 120; x += 6) s.add(box(3, 0.02, 0.18, basic(C["scene-line"]), x, 0.07, P.d));
+    const r = mulberry32(Math.round(P.d * 1000));
+    for (let x = -70; x < 70;) {                                                            // facades across the street
+      const w = 10 + r() * 14, h = 9 + r() * 16, dp = 12 + r() * 10;
+      const tint = new THREE.Color(C["scene-wall"]).offsetHSL(0, 0, (r() - 0.5) * 0.12);
+      s.add(box(w - 1.2, h, dp, mat(tint), x + w / 2, h / 2, zf + dp / 2));
+      x += w;
+    }
+    s.add(box(70, 7, 22, mat(new THREE.Color(C["scene-wall"]).offsetHSL(0, -0.1, 0.06)), 0, 3.5, -24));   // parking structure behind the BS
+    s.add(box(0.25, ANT.y, 0.25, mat(C.ink), 0, ANT.y / 2, 0));                             // pole
+    s.add(box(0.7, 0.45, 0.12, mat(C.ink), ANT.x, ANT.y, ANT.z + 0.1));                    // phased array
+    s.add(box(0.3, 0.2, 0.3, mat(C.muted), 0, ANT.y - 0.8, 0.15));                          // camera
+    // full 64-beam codebook as faint rays
+    const R = P.d * 1.45;
+    for (let b = 0; b < NB; b++) {
+      const dir = beamDir(b, P.d);
+      G.codebook.add(polyline([V3(ANT.x, ANT.y, ANT.z), V3(ANT.x, ANT.y, ANT.z).addScaledVector(dir, R)], lineMat(C.muted, { transparent: true, opacity: 0.22 })));
+    }
+    // camera frustum: 110° horizontal, 16:9
+    const cp = V3(0, ANT.y - 0.8, 0.3), far = 26, hx = Math.tan(rad(55)) * far, vy = hx * 9 / 16;
+    const corners = [[-hx, vy], [hx, vy], [hx, -vy], [-hx, -vy]].map(([x, y]) => V3(cp.x + x, cp.y + y * 0.6 - 3, cp.z + far));
+    const fm = lineMat(C.swept, { transparent: true, opacity: 0.7 });
+    corners.forEach(c => G.fov.add(polyline([cp, c], fm)));
+    G.fov.add(polyline([...corners, corners[0]], fm));
+    R3.anchors.fov = corners[1].clone().lerp(corners[2], 0.5);
+    R3.anchors.street = V3(-24, 0.2, P.d);
+    R3.passKey = st.scen + st.pass + document.documentElement.dataset.theme + C.bg;
+  }
+
+  function carMesh(len, wid, hgt, color) {
+    const g = new THREE.Group();
+    g.add(box(len, hgt * 0.55, wid, mat(color), 0, hgt * 0.275 + 0.25, 0));
+    g.add(box(len * 0.55, hgt * 0.4, wid * 0.92, mat(new THREE.Color(color).offsetHSL(0, 0, -0.12)), -len * 0.05, hgt * 0.75 + 0.25, 0));
+    [-1, 1].forEach(sx => [-1, 1].forEach(sz => g.add(box(0.65, 0.5, 0.25, mat(C.ink), sx * len * 0.32, 0.25, sz * wid * 0.48))));
+    return g;
+  }
+
+  // 2D LiDAR at 1 m: horizontal scan, hits on the car, the distractor and the facades
+  function lidarScan(P, fr, carZ, dist) {
+    const pts = { env: [], car: [] }, zf = facadeZ(P), y = 1.0;
+    const boxes = [{ x: fr.x, z: carZ, hx: 2.25, hz: 0.95, tag: "car" }];
+    if (dist) boxes.push({ x: dist.x, z: dist.z, hx: 3.5, hz: 1.25, tag: "env" });
+    for (let a = -88; a <= 88; a += 0.6) {
+      const dx = Math.sin(rad(a)), dz = Math.cos(rad(a));
+      let best = 45, tag = null;
+      if (dz > 0) { const t = (zf - 0.2) / dz; if (t < best && Math.abs(dx * t) < 70) { best = t; tag = "env"; } }
+      for (const bx of boxes) {                                   // slab test in the xz plane
+        const tx1 = (bx.x - bx.hx) / (dx || 1e-9), tx2 = (bx.x + bx.hx) / (dx || 1e-9);
+        const tz1 = (bx.z - bx.hz) / (dz || 1e-9), tz2 = (bx.z + bx.hz) / (dz || 1e-9);
+        const tn = Math.max(Math.min(tx1, tx2), Math.min(tz1, tz2)), tf = Math.min(Math.max(tx1, tx2), Math.max(tz1, tz2));
+        if (tn > 0 && tn <= tf && tn < best) { best = tn; tag = bx.tag; }
+      }
+      if (tag) pts[tag].push(V3(dx * best, y, dz * best));
+    }
+    return pts;
+  }
+
+  function update3D(P, t, cur) {
+    if (!R3) return;
+    const key = st.scen + st.pass + document.documentElement.dataset.theme + C.bg;
+    if (R3.passKey !== key) { buildStatic(P); applyView3d(P, true); }
+    const G = R3.groups, fr = P.frames[t]; clearGroup(G.dyn);
+    const carZ = P.d;   // the pass geometry puts the car on the line z = d
+    const car = carMesh(4.5, 1.9, 1.5, C.truth); car.position.set(fr.x, 0, carZ); G.dyn.add(car);
+    let dist = null;
+    if (fr.occluded) {                                            // truck in the near lane between BS and Tx
+      const k = (t - P.occ[0]) / Math.max(1, P.occ[1] - P.occ[0]);
+      dist = { x: (P.dir > 0 ? -1 : 1) * (6 - 12 * k) + fr.x * 0.25, z: P.d - 3.4 };
+      const truck = carMesh(7, 2.5, 3.2, C.warn); truck.position.set(dist.x, 0, dist.z); G.dyn.add(truck);
+    }
+    const A = V3(ANT.x, ANT.y, ANT.z), Cp = V3(fr.x, 1.2, carZ), R = P.d * 1.45;
+    // beams: measured set, prediction, true best
+    if ($("t-beams").checked && cur) {
+      const cone = (b, color, op, wire) => {
+        const g = new THREE.ConeGeometry(R * Math.tan(rad(4)), R, 28, 1, true); g.translate(0, -R / 2, 0);
+        const m = new THREE.Mesh(g, basic(color, { transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, wireframe: !!wire }));
+        m.position.copy(A); m.quaternion.setFromUnitVectors(V3(0, -1, 0), beamDir(b, P.d)); G.dyn.add(m);
+      };
+      topK(cur.pred, cur.K).filter(b => b !== cur.pred).forEach(b => cone(b, C.swept, 0.18));
+      if (st.mode === "spatial") SETA.forEach(b => cone(b, C.swept, 0.25, true));
+      cone(cur.pred, C.pred, 0.6);
+      cone(fr.best, C.truth, 0.55, true);
+    }
+    // ray paths: line of sight + one specular bounce off the facade
+    const zf = facadeZ(P), Cm = V3(Cp.x, Cp.y, 2 * zf - Cp.z), k = (zf - A.z) / (Cm.z - A.z), Rp = A.clone().lerp(Cm, k);
+    R3.anchors.refl = Rp;
+    if ($("t-rays").checked) {
+      G.dyn.add(polyline([A, Cp], fr.occluded ? new THREE.LineDashedMaterial({ color: new THREE.Color(C.bad), dashSize: 0.8, gapSize: 0.5 }) : lineMat(C.pred), fr.occluded));
+      G.dyn.add(polyline([A, Rp, Cp], new THREE.LineDashedMaterial({ color: new THREE.Color(C.pred), dashSize: 1, gapSize: 0.7, transparent: true, opacity: 0.7 }), true));
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), basic(C.pred)); dot.position.copy(Rp); G.dyn.add(dot);
+    }
+    if ($("t-lidar").checked) {
+      const pts = lidarScan(P, fr, carZ, dist);
+      const add = (arr, color, size) => { if (!arr.length) return; G.dyn.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(arr), new THREE.PointsMaterial({ color: new THREE.Color(color), size, sizeAttenuation: true }))); };
+      add(pts.env, C.swept, 0.35); add(pts.car, C.truth, 0.45);
+    }
+    if ($("t-pattern").checked) {                                 // measured power per beam as a polar lobe on the ground
+      const Rp2 = P.d * 0.95, verts = [V3(0, 0.15, 0)];
+      for (let b = 0; b < NB; b++) { const r2 = (fr.pw[b] + 32) / 32 * Rp2, az = rad(beamAngle(b)); verts.push(V3(Math.sin(az) * r2, 0.15, Math.cos(az) * r2)); }
+      const pos = [];
+      for (let i = 1; i < verts.length - 1; i++) pos.push(verts[0], verts[i], verts[i + 1]);
+      const g = new THREE.BufferGeometry().setFromPoints(pos); g.computeVertexNormals();
+      G.dyn.add(new THREE.Mesh(g, basic(C.truth, { transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })));
+      G.dyn.add(polyline(verts.slice(1), lineMat(C.truth)));
+    }
+    G.codebook.visible = $("t-codebook").checked;
+    G.fov.visible = $("t-fov").checked;
+    R3.anchors.bs = V3(0, ANT.y + 1.2, 0); R3.anchors.tx = V3(fr.x, 2.6, carZ); R3.anchors.dx = dist ? V3(dist.x, 4, dist.z) : null;
+    if (st.view3d === "follow") applyView3d(P, false);
+    draw3D();
+  }
+
+  function applyView3d(P, snap) {
+    if (!R3) return;
+    const { cam, controls } = R3, fr = P.frames[st.t], d = P.d;
+    const set = (p, tg) => { cam.position.copy(p); controls.target.copy(tg); controls.update(); };
+    if (st.view3d === "aerial") set(V3(-19, 21, -9), V3(1, 1, d));
+    else if (st.view3d === "street") set(V3(0, 6.5, -10), V3(0, 2, d));
+    else if (st.view3d === "top") set(V3(0.01, 78, d - 0.01), V3(0, 0, d));
+    else if (st.view3d === "follow") {
+      const carZ = d, tg = V3(fr.x, 1, carZ);
+      const want = V3(fr.x - 14 * P.dir, 8, carZ - 16);
+      if (snap) set(want, tg); else { cam.position.lerp(want, 0.35); controls.target.lerp(tg, 0.35); controls.update(); }
+    }
+  }
+  function setView3d(v) {
+    st.view3d = v;
+    $("view3d").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === v)));
+  }
+
+  function draw3D() {
+    if (!R3) return;
+    R3.renderer.render(R3.scene, R3.cam);
+    const w = R3.host.clientWidth, h = R3.host.clientHeight;
+    for (const [k, el] of Object.entries(R3.labels)) {
+      const a = R3.anchors[k];
+      const visible = a && (k !== "fov" || $("t-fov").checked) && (k !== "refl" || $("t-rays").checked);
+      if (!visible) { el.hidden = true; continue; }
+      const p = a.clone().project(R3.cam);
+      if (p.z > 1 || p.z < -1) { el.hidden = true; continue; }
+      el.hidden = false; el.style.left = ((p.x + 1) / 2 * w) + "px"; el.style.top = ((1 - p.y) / 2 * h) + "px";
+    }
+  }
+  function spin3D() { if (R3 && R3.controls.update()) draw3D(); }
+
+  // ---------- render ----------
+  function render() {
+    const P = getPass(st.scen, st.pass), t = st.t;
+    const preds = getPred(st.scen, st.pass, st.model, st.h, st.mode);
+    const persist = getPred(st.scen, st.pass, "persist", st.h, st.mode);
+    const cmpPreds = st.cmp !== "none" && st.cmp !== st.model ? getPred(st.scen, st.pass, st.cmp, st.h, st.mode) : null;
+    const p = preds[t], cur = p ? { pred: p.pred, K: kFor(st.k, p.conf) } : null;
+    const cp = cmpPreds && cmpPreds[t] ? { pred: cmpPreds[t].pred } : null;
+    drawScene(P, t);
+    update3D(P, t, cur);
+    drawFan(P, t, cur);
+    drawBars(P, t, cur, cp, persist[t] && !MODELS[st.model].persist ? persist[t].pred : null);
+    drawTimeline(P, t, preds, cmpPreds, persist);
+    drawOverhead(P, preds, cmpPreds, persist);
+    updateReadouts(P, preds, cmpPreds, t);
+    $("fc").textContent = `frame ${t + 1} / ${T}`;
+    $("scrub").value = t;
+    $("cmplegend").hidden = !cmpPreds;
+  }
+  function refreshAll() { updateEvents(getPass(st.scen, st.pass), getPred(st.scen, st.pass, st.model, st.h, st.mode)); render(); }
+
+  // ---------- controls ----------
+  function setFrame(t) { st.t = clamp(t, 0, T - 1); render(); }
+  function pause() { st.playing = false; $("play").textContent = "Play"; }
+  $("scrub").max = T - 1;
+  $("scen").addEventListener("change", e => { st.scen = e.target.value; refreshAll(); });
+  $("pass").addEventListener("change", e => { st.pass = +e.target.value; refreshAll(); });
+  modelSel.addEventListener("change", e => { st.model = e.target.value; refreshAll(); });
+  cmpSel.addEventListener("change", e => { st.cmp = e.target.value; render(); });
+  $("k").addEventListener("change", e => { st.k = e.target.value; render(); });
+  $("horizon").addEventListener("input", e => { st.h = +e.target.value; $("hval").textContent = st.h === 1 ? "1 step" : st.h + " steps"; refreshAll(); });
+  $("speed").addEventListener("change", e => { st.speed = +e.target.value; });
+  $("scrub").addEventListener("input", e => { pause(); setFrame(+e.target.value); });
+  $("back").addEventListener("click", () => { pause(); setFrame(st.t - 1); });
+  $("fwd").addEventListener("click", () => { pause(); setFrame(st.t + 1); });
+  $("play").addEventListener("click", () => { st.playing = !st.playing; $("play").textContent = st.playing ? "Pause" : "Play"; if (st.playing && st.t >= T - 1) st.t = 0; last = performance.now(); });
+  const seg = (id, key, after) => $(id).querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $(id).querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    st[key] = b.dataset.v; after && after(); render();
+  }));
+  $("view3d").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { setView3d(b.dataset.v); applyView3d(getPass(st.scen, st.pass), true); draw3D(); }));
+  ["t-beams", "t-rays", "t-lidar", "t-pattern", "t-fov", "t-codebook"].forEach(id => $(id).addEventListener("change", render));
+  seg("mode", "mode", () => { $("horizon").disabled = st.mode === "spatial"; $("hval").textContent = st.mode === "spatial" ? "now" : (st.h === 1 ? "1 step" : st.h + " steps"); refreshAll(); });
+  $("timeline").addEventListener("click", e => {
+    if (!tlGeom) return; const r = e.currentTarget.getBoundingClientRect();
+    pause(); setFrame(Math.round((e.clientX - r.left - tlGeom.L) / (tlGeom.w - tlGeom.L - tlGeom.R) * (T - 1)));
+  });
+  $("overhead").addEventListener("click", e => {
+    if (!ohGeom) return; const r = e.currentTarget.getBoundingClientRect(), px = e.clientX - r.left;
+    const opts = [1, 3, 5, 8, 16, 64], off = st.mode === "spatial" ? 8 : 0;
+    const k = opts.reduce((bk, K) => Math.abs(ohGeom.lx(K + off) - px) < Math.abs(ohGeom.lx(bk + off) - px) ? K : bk, opts[0]);
+    st.k = String(k); $("k").value = st.k; render();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.target.closest("select, input")) return;
+    if (e.code === "Space") { e.preventDefault(); $("play").click(); }
+    if (e.code === "ArrowRight") { pause(); setFrame(st.t + 1); }
+    if (e.code === "ArrowLeft") { pause(); setFrame(st.t - 1); }
+  });
+
+  // ---------- loop, theme, resize ----------
+  let last = performance.now();
+  function tick(now) {
+    if (st.playing && now - last > 1000 / (9 * st.speed)) {
+      last = now;
+      if (st.t >= T - 1) { st.t = 0; } else st.t++;
+      render();
+    }
+    spin3D();
+    requestAnimationFrame(tick);
+  }
+  const retheme = () => { readColors(); render(); };
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
+  new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(render, 60); }).observe(document.querySelector(".wrap"));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(retheme);
+
+  readColors(); init3D(); refreshAll(); requestAnimationFrame(tick);
+})();
+</script>
