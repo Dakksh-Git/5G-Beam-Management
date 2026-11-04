@@ -47,6 +47,30 @@ input (`scripts/extract_radar_features.py`, `src/beammgmt/data/radar.py`); repor
 figures in `docs/figures/` (`scripts/make_figures.py`). Reproducible environment:
 `requirements-lock.txt`.
 
+### BM-Case1 (spatial): measure Set B, predict the best of 64 (Scenario 9, 5 folds by pass)
+
+`python scripts/crossval_spatial.py` (CPU, ~30 min; `--summarize` prints the table).
+Set B = uniform subset of the 64 beams (TR 38.843 "Set B subset of Set A"); MLP over
+relative-dB Set B profiles, 3 seeds, last epoch. Non-AI baselines: strongest Set B beam,
+and parabolic dB interpolation around it.
+
+| Set B | model | top-1 | L1-RSRP diff | within 1 dB | served loss, Set B + 2 extra beams |
+|---|---|---|---|---|---|
+| 4 | strongest of Set B | 2.3% | 3.76 dB | 21.2% | 2.88 dB |
+| 4 | MLP, 1 snapshot | 48.9% | 1.29 dB | 76.6% | 0.44 dB |
+| 4 | MLP, 4 snapshots | 56.0% | 0.30 dB | 93.2% | 0.10 dB |
+| 8 | strongest of Set B | 9.2% | 1.33 dB | 50.6% | 0.56 dB |
+| 8 | parabolic | 7.6% | 1.64 dB | 47.2% | 0.67 dB |
+| 8 | MLP, 1 snapshot | 61.4% | 0.25 dB | 93.2% | 0.06 dB |
+| 16 | parabolic | 39.0% | 0.28 dB | 93.1% | 0.03 dB |
+| 16 | MLP, 1 snapshot | 66.9% | 0.10 dB | 98.7% | 0.01 dB |
+
+MLP beats the best non-AI baseline on dB loss in 5/5 folds at every Set B size.
+History (4 snapshots) helps a lot when Set B is sparse (4 beams: 1.29 -> 0.30 dB) and
+slightly hurts when it is dense (16 beams: 0.10 -> 0.12 dB). Parabolic interpolation
+only helps at 16 beams: with 8 the Set B spacing exceeds the main-lobe width of the
+16-element array, so the three points do not lie on one lobe.
+
 ## Status (2026-09-30)
 
 Phase 0-3 working end-to-end, on real data:
