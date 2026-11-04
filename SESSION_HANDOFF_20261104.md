@@ -284,3 +284,21 @@ lstm_all_oof:lstm_all ...` and compare `_oof` vs frozen vs `_ft`.
   encoder (31-39); DT31 sim-to-real (DT31 RGB/LiDAR downloads were cancelled for disk
   space; re-download from deepverse6g.net/scenario/DT31 when needed — keep each Dropbox
   tab open until the download starts, use "continue with download only").
+
+## 11. Addendum: demo dashboard target (evening)
+
+The user asked for a multimodal viewer like DeepSense 6G's: camera, map, beam power, LiDAR, range-angle map and range-Doppler map, "or something even better" for the final project.
+
+The agreed plan, including the panels, the extras beyond the reference, the architecture and the sequencing, is in **`docs/DEMO_DASHBOARD_PLAN.md`**. Read it before any demo or visualisation work.
+
+Status: the user has not yet said "go" on starting the raw-data panels.
+
+The evening's results, already in `outputs/crossval/`, are not yet in the README:
+- **Radar on Scenario 9:**
+  - Radar alone reaches top-1 of 45.7% with the LSTM and 43.9% with the transformer.
+  - Adding radar to beam history, or to all inputs, hurts by 1.3 to 2.0 points of top-1, and helps in at most 1 of 5 folds.
+- **Soft labels (1 dB):**
+  - The RSRP difference and the within-1-dB rate are better in 5 of 5 folds for every model and horizon.
+  - For `tf_beam` 1 step ahead: top-1 +1.6 pts, -0.025 dB, within 1 dB +1.2 pts.
+  - For `tf_all` 5 steps ahead: -0.10 dB, within 1 dB +3.0 pts.
+  - The cost is top-3, which drops by 0.6 to 2 points.
