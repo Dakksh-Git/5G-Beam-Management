@@ -3,7 +3,7 @@ import pytest
 import torch
 from torch.utils.data import DataLoader, Subset
 
-from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches, image_feature_path
+from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches, image_feature_path, radar_feature_path
 from beammgmt.data.splitting import kfold_indices
 from beammgmt.eval.metrics import power_ratio
 from beammgmt.models.lstm import MultimodalBeamLSTM
@@ -17,14 +17,18 @@ def multimodal_dataset(tmp_path):
     n = sum(seq_lengths)
     features = np.random.default_rng(6).normal(size=(n, 2, 3)).astype(np.float16)
     np.save(image_feature_path(tmp_path, str(tmp_path), 2), features)
+    radar = np.random.default_rng(7).normal(-40, 6, size=(n, 8, 8)).astype(np.float16)
+    np.save(radar_feature_path(tmp_path, str(tmp_path), angle_fft=8, range_bins=8), radar)
     return DeepSense6GBeamDataset(
         scenario_dir=str(tmp_path),
         num_beams=NUM_BEAMS,
         seq_len=4,
         horizon=2,
-        modalities=("beam", "gps", "image"),
+        modalities=("beam", "gps", "image", "radar"),
         image_width_bins=2,
         cache_dir=str(tmp_path),
+        radar_angle_fft=8,
+        radar_range_bins=8,
     )
 
 
@@ -75,7 +79,7 @@ def test_power_ratio_by_hand():
     assert power_ratio(logits, powers) == pytest.approx(0.75)
 
 
-@pytest.mark.parametrize("modalities", [("beam",), ("image",), ("beam", "gps", "image")])
+@pytest.mark.parametrize("modalities", [("beam",), ("image",), ("radar",), ("beam", "gps", "image", "radar")])
 def test_multimodal_lstm_output_shape(modalities):
     model = MultimodalBeamLSTM(
         num_beams=10,
@@ -85,10 +89,42 @@ def test_multimodal_lstm_output_shape(modalities):
         image_feature_dim=12,
         image_width_bins=4,
         strip_dim=4,
+        radar_range_bins=16,
+        radar_angle_fft=16,
+        radar_angle_bins=4,
     )
     inputs = {
+        "radar": torch.randn(3, 6, 16, 16),
         "beam": torch.randint(0, 10, (3, 6)),
         "gps": torch.randn(3, 6, 2),
         "image": torch.randn(3, 6, 4, 12),
     }
     assert model(inputs).shape == (3, 10)
+
+
+def test_radar_features_are_standardised_and_batched(multimodal_dataset):
+    radar = multimodal_dataset.radar_features.astype(np.float32)
+    assert abs(radar.mean()) < 1e-2 and abs(radar.std() - 1) < 1e-2
+    inputs, _ = multimodal_dataset[0]
+    assert inputs["radar"].shape == (4, 8, 8)
+
+
+def test_power_soft_targets_follow_measured_power():
+    from beammgmt.data.deepsense6g import power_soft_targets
+
+    powers = torch.tensor([[1.0, 10 ** -0.1, 0.01]])  # 0 dB, -1 dB, -20 dB
+    q = power_soft_targets(powers, tau_db=1.0)
+    assert q.sum().item() == pytest.approx(1.0)
+    assert (q[0, 1] / q[0, 0]).item() == pytest.approx(np.exp(-1.0), rel=1e-4)
+    assert q[0, 2].item() < 1e-8
+    sharp = power_soft_targets(powers, tau_db=0.01)
+    assert sharp.argmax().item() == 0 and sharp[0, 0].item() > 0.999
+
+
+def test_soft_window_batches_train_with_cross_entropy(multimodal_dataset):
+    loader = WindowBatches(multimodal_dataset, np.arange(10), batch_size=4, shuffle=True, device="cpu", soft_tau_db=1.0)
+    inputs, targets = next(iter(loader))
+    assert targets.shape == (4, NUM_BEAMS) and torch.allclose(targets.sum(1), torch.ones(4))
+    logits = torch.zeros(4, NUM_BEAMS, requires_grad=True)
+    torch.nn.functional.cross_entropy(logits, targets).backward()  # probability targets are accepted
+    assert logits.grad is not None

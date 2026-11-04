@@ -33,6 +33,7 @@ def _multimodal_inputs(batch_size=3, seq_len=6, num_beams=10, width_bins=4, feat
         "beam": torch.randint(0, num_beams, (batch_size, seq_len)),
         "gps": torch.randn(batch_size, seq_len, 2),
         "image": torch.randn(batch_size, seq_len, width_bins, feature_dim),
+        "radar": torch.randn(batch_size, seq_len, 16, 16),
     }
 
 
@@ -47,11 +48,15 @@ def _small_multimodal(modalities):
         max_seq_len=6,
         image_feature_dim=12,
         image_width_bins=4,
+        radar_range_bins=16,
+        radar_angle_fft=16,
+        radar_angle_bins=4,
     )
 
 
 @pytest.mark.parametrize(
-    "modalities", [("beam",), ("gps",), ("image",), ("beam", "image"), ("beam", "gps", "image")]
+    "modalities",
+    [("beam",), ("gps",), ("image",), ("radar",), ("beam", "image"), ("beam", "gps", "image"), ("beam", "gps", "image", "radar")],
 )
 def test_multimodal_output_shape_for_every_modality_subset(modalities):
     assert _small_multimodal(modalities)(_multimodal_inputs()).shape == (3, 10)
@@ -60,7 +65,7 @@ def test_multimodal_output_shape_for_every_modality_subset(modalities):
 def test_multimodal_ignores_modalities_it_was_not_built_with():
     model = _small_multimodal(("gps",)).eval()
     inputs = _multimodal_inputs()
-    changed = {**inputs, "beam": (inputs["beam"] + 1) % 10, "image": inputs["image"] + 5.0}
+    changed = {**inputs, "beam": (inputs["beam"] + 1) % 10, "image": inputs["image"] + 5.0, "radar": inputs["radar"] * 2}
     torch.testing.assert_close(model(inputs), model(changed))
 
 
@@ -71,3 +76,18 @@ def test_multimodal_beam_only_accepts_bare_tensor():
 def test_multimodal_rejects_unknown_modality():
     with pytest.raises(ValueError):
         MultimodalBeamTransformer(num_beams=10, modalities=("beam", "sonar"))
+
+
+def test_radar_tokens_follow_the_angle_column_of_a_reflection():
+    """A reflection moved to another angle column must change only that column's token block."""
+    from beammgmt.models.layers import RadarEncoder
+
+    enc = RadarEncoder(out_dim=6, range_bins=16, angle_fft=16, angle_bins=4).eval()
+    maps = torch.zeros(2, 16, 16)
+    maps[0, 8, 1] = 5.0  # angle column 0 (bins 0-3)
+    maps[1, 8, 13] = 5.0  # angle column 3 (bins 12-15)
+    tokens = enc(maps)
+    assert tokens.shape == (2, 4, 6)
+    baseline = enc(torch.zeros(1, 16, 16))[0]
+    moved = (tokens - baseline).abs().sum(dim=-1)  # (2, 4) how much each column token moved
+    assert moved[0].argmax().item() == 0 and moved[1].argmax().item() == 3

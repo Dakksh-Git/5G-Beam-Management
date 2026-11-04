@@ -1,9 +1,9 @@
 import torch
 from torch import nn
 
-from beammgmt.models.layers import SinusoidalPositionalEncoding
+from beammgmt.models.layers import RadarEncoder, SinusoidalPositionalEncoding
 
-MODALITIES = ("beam", "gps", "image")
+MODALITIES = ("beam", "gps", "image", "radar")
 
 
 class MultimodalBeamTransformer(nn.Module):
@@ -40,6 +40,9 @@ class MultimodalBeamTransformer(nn.Module):
         gps_dim: int = 2,
         image_feature_dim: int = 512,
         image_width_bins: int = 16,
+        radar_range_bins: int = 128,
+        radar_angle_fft: int = 64,
+        radar_angle_bins: int = 16,
     ):
         super().__init__()
         unknown = set(modalities) - set(MODALITIES)
@@ -57,6 +60,10 @@ class MultimodalBeamTransformer(nn.Module):
             )
             self.strip_embedding = nn.Parameter(torch.zeros(1, 1, image_width_bins, embed_dim))
             nn.init.trunc_normal_(self.strip_embedding, std=0.02)
+        if "radar" in self.modalities:
+            self.radar_encoder = RadarEncoder(embed_dim, radar_range_bins, radar_angle_fft, radar_angle_bins)
+            self.radar_column_embedding = nn.Parameter(torch.zeros(1, 1, radar_angle_bins, embed_dim))
+            nn.init.trunc_normal_(self.radar_column_embedding, std=0.02)
 
         self.modality_embedding = nn.ParameterDict(
             {m: nn.Parameter(torch.zeros(1, 1, embed_dim)) for m in self.modalities}
@@ -83,7 +90,8 @@ class MultimodalBeamTransformer(nn.Module):
         """inputs: dict with a key per modality, each (B, seq_len, ...) -> logits (B, num_beams).
 
         beam (B, seq_len) int64; gps (B, seq_len, gps_dim); image (B, seq_len,
-        width_bins, image_feature_dim). A bare beam-history tensor is accepted for a
+        width_bins, image_feature_dim); radar (B, seq_len, range_bins, angle_fft)
+        standardised log-magnitude range-angle maps. A bare beam-history tensor is accepted for a
         beam-only model. Keys for modalities the model wasn't built with are ignored.
         """
         if not isinstance(inputs, dict):
@@ -101,6 +109,10 @@ class MultimodalBeamTransformer(nn.Module):
             seq_len = x.size(1)
             x = x + self.pos_encoding.pe[:, :seq_len].unsqueeze(2)  # same time encoding for a frame's strips
             tokens.append(x.flatten(1, 2) + self.modality_embedding["image"])  # (B, T*W, D)
+        if "radar" in self.modalities:
+            x = self.radar_encoder(inputs["radar"]) + self.radar_column_embedding  # (B, T, A, D)
+            x = x + self.pos_encoding.pe[:, : x.size(1)].unsqueeze(2)
+            tokens.append(x.flatten(1, 2) + self.modality_embedding["radar"])  # (B, T*A, D)
 
         batch_size = tokens[0].size(0)
         cls = self.cls_token.expand(batch_size, -1, -1)
