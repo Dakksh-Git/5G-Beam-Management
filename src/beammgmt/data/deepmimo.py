@@ -10,8 +10,10 @@ consecutive grid indices are confirmed (empirically, see docs/RESEARCH.md) to be
 proxy used in the literature for turning DeepMIMO snapshots into a tracking/
 prediction task.
 
-Each snapshot is labeled with its optimal beam index from a DFT beamforming
-codebook (steering vectors spanning +/-60 degrees azimuth), chosen by matched-filter
+Each snapshot is labeled with its optimal beam index from a steering-vector
+codebook (64 steering vectors at angles spaced uniformly over +/-60 degrees azimuth;
+note: uniform in angle, so not a strict DFT codebook, which is uniform in sin(angle) --
+audit note 2026-11-04, labels unchanged so earlier results stay valid), chosen by matched-filter
 beamforming gain |h @ w|^2 — the standard DeepMIMO beam-prediction labeling
 convention used across the literature (arXiv:1902.06435 and follow-ups).
 """
@@ -23,7 +25,7 @@ from torch.utils.data import Dataset
 
 
 def _build_dft_codebook(num_antennas: int, num_beams: int, spacing: float = 0.5) -> np.ndarray:
-    """DFT beam codebook: num_beams steering vectors spanning +/-60 degrees azimuth.
+    """Beam codebook: num_beams steering vectors at angles spaced uniformly over +/-60 degrees.
 
     `steering_vec`'s `array` argument is a panel-shape tuple (Mx, My), matching the
     same convention as ChannelParameters.bs_antenna.shape — not a list of positions.
