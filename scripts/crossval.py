@@ -51,7 +51,12 @@ def run(args):
 
     for horizon in args.horizons:
         dataset = DeepSense6GBeamDataset(
-            seq_len=args.seq_len, horizon=horizon, modalities=modalities, image_suffix=args.image_suffix
+            scenario_dir=args.scenario_dir,
+            csv_name=args.csv_name,
+            seq_len=args.seq_len,
+            horizon=horizon,
+            modalities=modalities,
+            image_suffix=args.image_suffix,
         )
         folds = kfold_indices(dataset, args.folds, seed=0)  # one fixed partition of the passes
 
@@ -167,6 +172,8 @@ def main():
     # results_v2.jsonl: every run re-scored with the 3GPP dB metrics by
     # scripts/rescore_crossval.py, plus everything trained since. results.jsonl is the
     # original file (2026-09-30), kept unchanged.
+    parser.add_argument("--scenario-dir", default="data/raw/deepsense6g/scenario9")
+    parser.add_argument("--csv-name", default="scenario9.csv")
     parser.add_argument("--results", default="outputs/crossval/results_v2.jsonl")
     parser.add_argument("--configs", nargs="+", default=list(CONFIGS), choices=list(CONFIGS))
     parser.add_argument("--horizons", nargs="+", type=int, default=[1, 5])
