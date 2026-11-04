@@ -322,3 +322,16 @@ The evening's results, already in `outputs/crossval/`, are not yet in the README
 - While a long GPU job runs, keep torch-importing side work to a minimum and watch committed memory against the 39.8 GB limit, not physical RAM.
 
 **New estimates:** fine-tunes about 01:45, OOF CV about 07:00, Scenario 31 about 15:00 (±1 h).
+
+## 11b. OOF camera features failed the leakage check (2026-11-05 02:13)
+
+- The OOF fine-tunes finished at 02:10 (OOF_FT_EXIT 0). The probe (`outputs/probe_oof.log`) shows the OOF 512-d features are **not usable**:
+  - Mean gap (B minus held-out): frozen -0.007, fine-tuned +0.255, OOF +0.165.
+  - OOF held-out probe accuracy is 0.28 to 0.40, well below frozen (about 0.53).
+- First OOF cross-validation rows agree: `lstm_image_oof`, fold 0, top-1 0.30 / 0.35 / 0.35, against frozen `lstm_image` 0.55 to 0.57.
+- **Cause (design flaw, mine):** training rows get embeddings from 4 different inner backbones (4 unaligned embedding spaces), and validation rows get embeddings from a fifth, the outer `_ft` backbone. The downstream model is trained on one feature distribution and tested on another. Cross-fitting works for **predictions** (logits share one meaning across models), not for raw embeddings.
+- **Action:** at 02:13 I stopped the OOF cross-validation (PIDs 5312 and 28512). The chain moved on to Scenario 31 (frozen features, then the 13-config CV). The 3 `lstm_image_oof` rows in `outputs/crossval/results.jsonl` are invalid; exclude them.
+- **Fix to build (CPU first, then a short GPU inference once S31 frees the GPU):**
+  1. Use the cross-fitted 64-way camera **probabilities** (`camlogits_oof`) as the camera input, not the 512-d embedding. These are already saved, and train and validation are on the same scale.
+  2. As a check, also try per-pass inner-backbone validation embeddings (validation pass p gets its embedding from inner backbone p mod 4), so train and validation come from the same mixture. Inner checkpoints are in `outputs/crossval/oof_ckpt/`.
+  3. Re-run the probe; it passes only if the gap is about 0 and held-out accuracy is at or above frozen.
