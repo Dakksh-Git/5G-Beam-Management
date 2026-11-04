@@ -1,0 +1,482 @@
+'use strict';
+// Demo dashboard: playback of an exported bundle (scripts/export_demo_bundle.py).
+// Raw-data panels only for now; see docs/DEMO_DASHBOARD_PLAN.md for the prediction layers.
+
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+const S = {
+  index: null, entry: null, manifest: null, base: '',
+  frames: [], k: 0, ra: null, rd: null, lidar: null, lidarOffsets: [], imgs: [],
+  playing: false, speed: 1, lastTick: 0, acc: 0,
+  beamDb: true, lidarScr: false,
+  view3d: { yaw: -Math.PI / 2, pitch: 0.95, zoom: 1 },
+};
+
+// ---------- colour map (viridis) ----------
+const VIRIDIS = ['#440154', '#482878', '#3e4989', '#31688e', '#26828e', '#1f9e89', '#35b779', '#6ece58', '#b5de2b', '#fde725'];
+const LUT = (() => {
+  const rgb = VIRIDIS.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const lut = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const t = (i / 255) * (rgb.length - 1);
+    const j = Math.min(Math.floor(t), rgb.length - 2);
+    const f = t - j;
+    for (let c = 0; c < 3; c++) lut[i * 3 + c] = rgb[j][c] + (rgb[j + 1][c] - rgb[j][c]) * f;
+  }
+  return lut;
+})();
+const lutColor = (i) => `rgb(${LUT[i * 3]},${LUT[i * 3 + 1]},${LUT[i * 3 + 2]})`;
+
+// ---------- canvas helpers ----------
+function fit(canvas) {
+  const r = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(r.width * dpr));
+  const h = Math.max(1, Math.round(r.height * dpr));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, r.width, r.height);
+  return { ctx, w: r.width, h: r.height };
+}
+
+function plotRect(w, h) {
+  const m = { l: 46, r: 8, t: 6, b: 36 };
+  return { x: m.l, y: m.t, w: Math.max(10, w - m.l - m.r), h: Math.max(10, h - m.t - m.b) };
+}
+
+function drawAxes(ctx, p, { xTicks = [], yTicks = [], xLabel = '', yLabel = '' }) {
+  ctx.save();
+  ctx.font = '11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.strokeStyle = css('--axis');
+  ctx.fillStyle = css('--muted');
+  ctx.lineWidth = 1;
+  ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (const t of xTicks) {
+    const x = Math.round(p.x + t.f * p.w) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x, p.y + p.h); ctx.lineTo(x, p.y + p.h + 4); ctx.stroke();
+    ctx.fillText(t.label, x, p.y + p.h + 6);
+  }
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (const t of yTicks) {
+    const y = Math.round(p.y + p.h - t.f * p.h) + 0.5;
+    ctx.beginPath(); ctx.moveTo(p.x - 4, y); ctx.lineTo(p.x, y); ctx.stroke();
+    ctx.fillText(t.label, p.x - 6, y);
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(xLabel, p.x + p.w / 2, p.y + p.h + 35);
+  ctx.translate(2, p.y + p.h / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textBaseline = 'top';
+  ctx.fillText(yLabel, 0, 0);
+  ctx.restore();
+}
+
+const offscreen = new Map();
+function heatmap(canvas, data, offset, rows, cols, shownRows, axes) {
+  const { ctx, w, h } = fit(canvas);
+  const p = plotRect(w, h);
+  let off = offscreen.get(canvas);
+  if (!off) { off = document.createElement('canvas'); offscreen.set(canvas, off); }
+  off.width = cols; off.height = shownRows;
+  const oc = off.getContext('2d');
+  const im = oc.createImageData(cols, shownRows);
+  for (let r = 0; r < shownRows; r++) {
+    const y = shownRows - 1 - r; // range 0 at the bottom
+    const src = offset + r * cols;
+    for (let c = 0; c < cols; c++) {
+      const v = data[src + c];
+      const o = (y * cols + c) * 4;
+      im.data[o] = LUT[v * 3]; im.data[o + 1] = LUT[v * 3 + 1]; im.data[o + 2] = LUT[v * 3 + 2]; im.data[o + 3] = 255;
+    }
+  }
+  oc.putImageData(im, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(off, p.x, p.y, p.w, p.h);
+  drawAxes(ctx, p, axes);
+}
+
+// ---------- data loading ----------
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return r.json();
+}
+async function getBin(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return r.arrayBuffer();
+}
+
+function showMessage(html) {
+  const m = $('message');
+  m.innerHTML = html;
+  m.hidden = false;
+}
+
+async function boot() {
+  initMap();
+  try {
+    S.index = await getJSON('data/index.json');
+  } catch (e) {
+    showMessage('No exported data found. From the project root run <code>python scripts/export_demo_bundle.py</code>, ' +
+      'then serve this folder with <code>python -m http.server 8000 -d demo</code> and open <code>http://localhost:8000</code>.');
+    return;
+  }
+  const sel = $('scenario');
+  sel.innerHTML = S.index.scenarios.map((s, i) => `<option value="${i}">${s.label}</option>`).join('');
+  await loadScenario(0);
+}
+
+async function loadScenario(i) {
+  S.entry = S.index.scenarios[i];
+  S.manifest = await getJSON(`data/${S.entry.manifest}`);
+  S.base = `data/${S.entry.scenario}/`;
+  const m = S.manifest;
+  $('pass').innerHTML = m.passes.map((p, j) => `<option value="${j}">${p.seq} · ${p.frames} frames</option>`).join('');
+  $('ranote').textContent = `Static clutter removed. Range: ${m.radar.range_note}.`;
+  $('rdnote').textContent = m.radar.doppler_mps_per_bin
+    ? `Zero-Doppler line = static scene. ${m.radar.doppler_mps_per_bin.toFixed(3)} m/s per bin.`
+    : 'Zero-Doppler line = static scene. Doppler in bins (chirp period not published).';
+  setupLidarTools();
+  await loadPass(0);
+}
+
+async function loadPass(j) {
+  pause();
+  const entry = S.manifest.passes[j];
+  const dir = `${S.base}${entry.dir}/`;
+  const [fj, ra, rd, li] = await Promise.all([
+    getJSON(`${dir}frames.json`), getBin(`${dir}ra.bin`), getBin(`${dir}rd.bin`), getBin(`${dir}lidar.bin`),
+  ]);
+  S.frames = fj.frames;
+  S.ra = new Uint8Array(ra);
+  S.rd = new Uint8Array(rd);
+  S.lidar = new Int16Array(li);
+  S.lidarOffsets = [];
+  let o = 0;
+  const per = S.manifest.lidar === '2d' ? 2 : 4;
+  for (const f of S.frames) {
+    const starts = [];
+    for (const n of f.lidar_counts) { starts.push([o, n]); o += n * per; }
+    S.lidarOffsets.push(starts);
+  }
+  S.imgs = S.frames.map((_, k) => { const im = new Image(); im.src = `${dir}img/${k}.jpg`; return im; });
+  $('frame').max = S.frames.length - 1;
+  mapPass();
+  setFrame(0);
+}
+
+// ---------- frame + playback ----------
+function setFrame(k) {
+  S.k = Math.max(0, Math.min(S.frames.length - 1, k));
+  $('frame').value = S.k;
+  const f = S.frames[S.k];
+  $('cam').src = S.imgs[S.k].src;
+  $('readout').textContent = `Frame ${S.k + 1} / ${S.frames.length} · sample ${f.index} · ${f.time}`;
+  $('camsub').textContent = `pass ${S.manifest.passes[$('pass').value].seq}`;
+  drawAll();
+}
+
+function play() {
+  if (S.k >= S.frames.length - 1) setFrame(0);
+  S.playing = true; S.lastTick = performance.now(); S.acc = 0;
+  $('play').textContent = 'Pause';
+  requestAnimationFrame(tick);
+}
+function pause() { S.playing = false; $('play').textContent = 'Play'; }
+function tick(now) {
+  if (!S.playing) return;
+  S.acc += now - S.lastTick; S.lastTick = now;
+  const step = (S.manifest.frame_interval_s * 1000) / S.speed;
+  if (S.acc >= step) {
+    S.acc -= step;
+    if (S.k >= S.frames.length - 1) { pause(); return; }
+    setFrame(S.k + 1);
+  }
+  requestAnimationFrame(tick);
+}
+
+function drawAll() {
+  if (!S.frames.length) return;
+  drawBeams(); drawLidar(); drawRA(); drawRD(); mapFrame();
+}
+
+// ---------- beam power ----------
+function drawBeams() {
+  const f = S.frames[S.k];
+  const n = f.power.length;
+  const peak = Math.max(...f.power) || 1;
+  const floor = -30;
+  const vals = f.power.map((v) => S.beamDb
+    ? (Math.max(floor, 10 * Math.log10(Math.max(v, 1e-12) / peak)) - floor) / -floor
+    : v / peak);
+  const { ctx, w, h } = fit($('beams'));
+  const p = plotRect(w, h);
+  const bw = p.w / n;
+  for (let i = 0; i < n; i++) {
+    const bh = vals[i] * p.h;
+    ctx.fillStyle = i === f.beam ? css('--accent') : css('--bar');
+    ctx.fillRect(p.x + i * bw + 0.5, p.y + p.h - bh, Math.max(1, bw - 1), bh);
+  }
+  const xTicks = [1, 16, 32, 48, 64].filter((b) => b <= n).map((b) => ({ f: (b - 0.5) / n, label: String(b) }));
+  const yTicks = S.beamDb
+    ? [-30, -20, -10, 0].map((d) => ({ f: (d - floor) / -floor, label: String(d) }))
+    : [0, 0.25, 0.5, 0.75, 1].map((v) => ({ f: v, label: String(v) }));
+  drawAxes(ctx, p, { xTicks, yTicks, xLabel: 'Beam index (1–64, as published)', yLabel: S.beamDb ? 'dB re. best beam' : 'Power / best' });
+  $('beamsub').textContent = `best beam ${f.beam + 1}` + (f.relabelled ? ' · label corrected (NaN row)' : '');
+}
+
+// ---------- LiDAR ----------
+function setupLidarTools() {
+  const tools = $('lidartools');
+  if (S.manifest.lidar === '2d') {
+    tools.innerHTML = '<button class="chip" id="lidarscr" aria-pressed="false">Overlay SCR scan</button>' +
+      '<span class="note">2D scan, top-down, sensor frame</span>';
+    $('lidarscr').onclick = (e) => {
+      S.lidarScr = !S.lidarScr; e.target.setAttribute('aria-pressed', String(S.lidarScr)); drawLidar();
+    };
+  } else {
+    tools.innerHTML = '<button class="chip" id="lidarreset">Reset view</button><span class="note">Drag to orbit, scroll to zoom · colour = height</span>';
+    $('lidarreset').onclick = () => { S.view3d = { yaw: -Math.PI / 2, pitch: 0.95, zoom: 1 }; drawLidar(); };
+  }
+}
+
+function drawLidar() { S.manifest.lidar === '2d' ? drawLidar2d() : drawLidar3d(); }
+
+function drawLidar2d() {
+  const { ctx, w, h } = fit($('lidar'));
+  const [[o, n], [os, ns]] = S.lidarOffsets[S.k];
+  const R = 16;
+  const s = (Math.min(w, h) / 2 / R) * 0.94;
+  const cx = w / 2, cy = h / 2;
+  ctx.fillStyle = css('--plot-bg'); ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#2a3440'; ctx.fillStyle = '#7d8a99'; ctx.lineWidth = 1;
+  ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  for (const r of [5, 10, 15]) {
+    ctx.beginPath(); ctx.arc(cx, cy, r * s, 0, 2 * Math.PI); ctx.stroke();
+    ctx.fillText(`${r} m`, cx + r * s * 0.71 + 3, cy - r * s * 0.71);
+  }
+  ctx.beginPath(); ctx.moveTo(cx - R * s, cy); ctx.lineTo(cx + R * s, cy); ctx.moveTo(cx, cy - R * s); ctx.lineTo(cx, cy + R * s); ctx.stroke();
+  const L = S.lidar;
+  for (let i = 0; i < n; i++) {
+    const x = L[o + 2 * i] / 100, y = L[o + 2 * i + 1] / 100;
+    const r = Math.hypot(x, y);
+    ctx.fillStyle = lutColor(Math.min(255, Math.round((r / R) * 255)));
+    ctx.fillRect(cx + x * s - 1.2, cy - y * s - 1.2, 2.4, 2.4);
+  }
+  if (S.lidarScr) {
+    ctx.fillStyle = css('--accent');
+    for (let i = 0; i < ns; i++) {
+      const x = L[os + 2 * i] / 100, y = L[os + 2 * i + 1] / 100;
+      ctx.beginPath(); ctx.arc(cx + x * s, cy - y * s, 2.4, 0, 2 * Math.PI); ctx.fill();
+    }
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, 2 * Math.PI); ctx.fill();
+  $('lidarsub').textContent = `${n} returns` + (S.lidarScr ? ` · ${ns} SCR` : '');
+}
+
+function drawLidar3d() {
+  const { ctx, w, h } = fit($('lidar'));
+  const [[o, n]] = S.lidarOffsets[S.k];
+  const v = S.view3d;
+  const cyw = Math.cos(v.yaw), syw = Math.sin(v.yaw), cp = Math.cos(v.pitch), sp = Math.sin(v.pitch);
+  const scale = (Math.min(w, h) / 2 / 45) * v.zoom;
+  const cx = w / 2, cy = h * 0.55;
+  const project = (x, y, z) => {
+    const xr = x * cyw - y * syw, yr = x * syw + y * cyw;
+    return [cx + xr * scale, cy - (z * cp + yr * sp) * scale];
+  };
+  ctx.fillStyle = css('--plot-bg'); ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#2a3440'; ctx.lineWidth = 1;
+  for (const r of [10, 20, 40, 60]) {
+    ctx.beginPath();
+    for (let a = 0; a <= 64; a++) {
+      const [px, py] = project(r * Math.cos((a / 64) * 2 * Math.PI), r * Math.sin((a / 64) * 2 * Math.PI), 0);
+      a ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.stroke();
+  }
+  // bucket points by colour so fillStyle changes 24 times, not 8000
+  const buckets = 24, zLo = -1.5, zHi = 6;
+  const groups = Array.from({ length: buckets }, () => []);
+  const L = S.lidar;
+  for (let i = 0; i < n; i++) {
+    const b = o + 4 * i;
+    const z = L[b + 2] / 100;
+    const t = Math.min(buckets - 1, Math.max(0, Math.floor(((z - zLo) / (zHi - zLo)) * buckets)));
+    groups[t].push(project(L[b] / 100, L[b + 1] / 100, z));
+  }
+  groups.forEach((pts, t) => {
+    ctx.fillStyle = lutColor(Math.round((t / (buckets - 1)) * 255));
+    for (const [px, py] of pts) ctx.fillRect(px - 0.8, py - 0.8, 1.6, 1.6);
+  });
+  const [ox, oy] = project(0, 0, 0);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(ox, oy, 3.5, 0, 2 * Math.PI); ctx.fill();
+  $('lidarsub').textContent = `${n.toLocaleString()} points shown (subsampled)`;
+}
+
+function bindOrbit() {
+  const c = $('lidar');
+  let drag = null;
+  c.addEventListener('pointerdown', (e) => {
+    if (S.manifest?.lidar !== '3d') return;
+    drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId);
+  });
+  c.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    S.view3d.yaw += (e.clientX - drag[0]) * 0.01;
+    S.view3d.pitch = Math.min(Math.PI / 2, Math.max(0.05, S.view3d.pitch + (e.clientY - drag[1]) * 0.01));
+    drag = [e.clientX, e.clientY];
+    drawLidar();
+  });
+  c.addEventListener('pointerup', () => { drag = null; });
+  c.addEventListener('wheel', (e) => {
+    if (S.manifest?.lidar !== '3d') return;
+    e.preventDefault();
+    S.view3d.zoom = Math.min(8, Math.max(0.3, S.view3d.zoom * Math.exp(-e.deltaY * 0.001)));
+    drawLidar();
+  }, { passive: false });
+}
+
+// ---------- radar ----------
+function shownRangeBins() {
+  const r = S.manifest.radar;
+  return r.display_max_range_m ? Math.min(r.range_bins, Math.round(r.display_max_range_m / r.range_m_per_bin)) : r.range_bins;
+}
+function rangeTicks(shown) {
+  const res = S.manifest.radar.range_m_per_bin;
+  const maxM = shown * res;
+  const step = maxM > 80 ? 25 : 10;
+  const ticks = [];
+  for (let m = 0; m <= maxM; m += step) ticks.push({ f: m / maxM, label: String(m) });
+  return ticks;
+}
+
+function drawRA() {
+  const r = S.manifest.radar;
+  const rows = r.range_bins, cols = r.angle_bins, shown = shownRangeBins();
+  const half = cols / 2;
+  const xTicks = [-60, -30, 0, 30, 60].map((deg) => ({
+    f: (half + half * Math.sin((deg * Math.PI) / 180) + 0.5) / cols, label: `${deg}°`,
+  }));
+  heatmap($('ra'), S.ra, S.k * rows * cols, rows, cols, shown, {
+    xTicks, yTicks: rangeTicks(shown), xLabel: 'Angle', yLabel: 'Range (m)',
+  });
+}
+
+function drawRD() {
+  const r = S.manifest.radar;
+  const rows = r.range_bins, cols = r.doppler_bins, shown = shownRangeBins();
+  const zero = cols / 2;
+  let xTicks, xLabel;
+  if (r.doppler_mps_per_bin) {
+    const vmax = zero * r.doppler_mps_per_bin;
+    xTicks = [-15, -10, -5, 0, 5, 10, 15].filter((v) => Math.abs(v) <= vmax)
+      .map((v) => ({ f: (zero + v / r.doppler_mps_per_bin + 0.5) / cols, label: String(v) }));
+    xLabel = 'Radial velocity (m/s)';
+  } else {
+    xTicks = [-100, -50, 0, 50, 100].filter((b) => Math.abs(b) < zero)
+      .map((b) => ({ f: (zero + b + 0.5) / cols, label: String(b) }));
+    xLabel = 'Doppler bin';
+  }
+  heatmap($('rd'), S.rd, S.k * rows * cols, rows, cols, shown, { xTicks, yTicks: rangeTicks(shown), xLabel, yLabel: 'Range (m)' });
+}
+
+// ---------- map ----------
+const M = { map: null, layers: null, ue: null, link: null, bs: null, canvas: null };
+function initMap() {
+  if (!window.L) {
+    $('map').innerHTML = '<canvas id="mapcanvas"></canvas>';
+    M.canvas = $('mapcanvas');
+    return;
+  }
+  M.map = L.map('map', { zoomControl: true, attributionControl: true });
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 21, maxNativeZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+  }).addTo(M.map);
+  M.layers = L.layerGroup().addTo(M.map);
+}
+
+function mapPass() {
+  const m = S.manifest;
+  M.bs = [m.bs.lat, m.bs.lon];
+  if (!M.map) return;
+  M.layers.clearLayers();
+  const pts = S.frames.map((f) => [f.lat, f.lon]);
+  L.polyline(pts, { color: css('--accent2'), weight: 2, dashArray: '4 5', opacity: 0.9 }).addTo(M.layers);
+  M.link = L.polyline([M.bs, pts[0]], { color: css('--accent'), weight: 2.5 }).addTo(M.layers);
+  L.circleMarker(M.bs, { radius: 7, color: '#ffffff', weight: 2, fillColor: '#111820', fillOpacity: 1 })
+    .bindTooltip('Base station (camera, radar, LiDAR, 60 GHz array)').addTo(M.layers);
+  M.ue = L.circleMarker(pts[0], { radius: 7, color: '#ffffff', weight: 2, fillColor: css('--accent'), fillOpacity: 1 })
+    .bindTooltip('User (vehicle)').addTo(M.layers);
+  M.map.invalidateSize();
+  M.map.fitBounds(L.latLngBounds([...pts, M.bs]).pad(0.3), { maxZoom: 20 });
+}
+
+function mapFrame() {
+  const f = S.frames[S.k];
+  $('mapsub').textContent = `user ${Math.hypot(f.east, f.north).toFixed(1)} m from base station`;
+  if (M.map) {
+    M.ue.setLatLng([f.lat, f.lon]);
+    M.link.setLatLngs([M.bs, [f.lat, f.lon]]);
+    return;
+  }
+  // offline fallback: metric plot, base station at the origin, north up
+  const { ctx, w, h } = fit(M.canvas);
+  ctx.fillStyle = css('--plot-bg'); ctx.fillRect(0, 0, w, h);
+  const xs = S.frames.map((g) => g.east).concat(0), ys = S.frames.map((g) => g.north).concat(0);
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 10) * 1.3;
+  const s = Math.min(w, h) / span;
+  const mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = (Math.max(...ys) + Math.min(...ys)) / 2;
+  const P = (e, n) => [w / 2 + (e - mx) * s, h / 2 - (n - my) * s];
+  ctx.strokeStyle = css('--accent2'); ctx.setLineDash([4, 5]); ctx.beginPath();
+  S.frames.forEach((g, i) => { const [x, y] = P(g.east, g.north); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.stroke(); ctx.setLineDash([]);
+  const [bx, by] = P(0, 0), [ux, uy] = P(f.east, f.north);
+  ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ux, uy); ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = css('--accent'); ctx.beginPath(); ctx.arc(ux, uy, 5, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = '#8a96a5'; ctx.font = '11px system-ui, sans-serif'; ctx.fillText('offline: metres from base station, north up', 8, h - 8);
+}
+
+// ---------- wiring ----------
+function applyTheme(t) {
+  if (t) document.documentElement.setAttribute('data-theme', t);
+  drawAll();
+}
+
+$('scenario').onchange = (e) => loadScenario(Number(e.target.value)).catch(report);
+$('pass').onchange = (e) => loadPass(Number(e.target.value)).catch(report);
+$('frame').oninput = (e) => { pause(); setFrame(Number(e.target.value)); };
+$('prev').onclick = () => { pause(); setFrame(S.k - 1); };
+$('next').onclick = () => { pause(); setFrame(S.k + 1); };
+$('play').onclick = () => (S.playing ? pause() : play());
+$('speed').onchange = (e) => { S.speed = Number(e.target.value); };
+$('beammode').onclick = (e) => {
+  S.beamDb = !S.beamDb;
+  e.target.textContent = S.beamDb ? 'Show linear' : 'Show dB';
+  drawBeams();
+};
+$('theme').onclick = () => {
+  const dark = getComputedStyle(document.documentElement).colorScheme.includes('dark');
+  applyTheme(dark ? 'light' : 'dark');
+};
+document.addEventListener('keydown', (e) => {
+  if (['SELECT', 'INPUT'].includes(e.target.tagName) || !S.frames.length) return;
+  if (e.key === ' ') { e.preventDefault(); S.playing ? pause() : play(); }
+  if (e.key === 'ArrowLeft') { pause(); setFrame(S.k - 1); }
+  if (e.key === 'ArrowRight') { pause(); setFrame(S.k + 1); }
+});
+new ResizeObserver(() => { drawAll(); M.map?.invalidateSize(); }).observe($('grid'));
+bindOrbit();
+
+function report(e) { console.error(e); showMessage(`Could not load data: ${e.message}`); }
+boot().catch(report);

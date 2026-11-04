@@ -26,10 +26,10 @@ That viewer shows raw data only. Ours must also show what the model decided and 
 | Camera image | `unit1/camera_data` in Scenario 9 and Scenario 31 | on disk |
 | Beam power (64 beams) | `unit1/mmWave_data`, loaded by `DeepSense6GBeamDataset.powers` | on disk |
 | Range-angle map | `data/processed/deepsense6g/scenario{9,31}_radar_ra64_r128.npy`; raw cubes in `unit1/radar_data` | computed (128 range × 64 angle) |
-| Range-Doppler map | the same raw radar cubes, with an FFT across chirps instead of antennas (`load_radar_cube` in `scripts/extract_radar_features.py`) | **to compute** |
-| LiDAR, Scenario 9 | `unit1/lidar_data/Lidar_data_*.mat` (5,964 files) plus `unit1/lidar_SCR_data` | on disk; format not yet inspected |
+| Range-Doppler map | the same raw radar cubes, `range_velocity_map` in `src/beammgmt/data/radar.py` (no clutter removal, so the static scene is the zero-Doppler line) | exported |
+| LiDAR, Scenario 9 | `unit1/lidar_data/Lidar_data_*.mat` (5,964 files): key `data`, rows of (range m, angle rad), a 360° 2D scan, 0 = no return; plus `unit1/lidar_SCR_data` (same format, fewer points, narrower angles; what "SCR" means is not yet confirmed from DeepSense's docs) | exported |
 | LiDAR, Scenario 31 | `unit1/lidar_data/*.ply` (ASCII, 3D) | on disk; render as a rotatable 3D point cloud |
-| Map | an open tile source with attribution, plus GPS from `unit1/GPS_data` (base station) and `unit2` (user) | to build |
+| Map | Leaflet 1.9.4 (cdnjs) with Esri World Imagery, plus GPS for the base station and the user; offline it falls back to a metric plot | built |
 
 Radar facts for axis labels:
 - Range per bin: 0.249 m in Scenario 9; about 0.51 m measured in Scenario 31 (0.453 m in theory).
@@ -92,3 +92,41 @@ Possible extras, if time allows:
 
 - `docs/demo_mockup.html`: the earlier mockup. The local radar/LiDAR variant was reverted on 2026-11-04 and a backup kept in `outputs/demo_mockup_local_radar_lidar_backup.html`. Treat it as a starting point only; this plan supersedes it.
 - `SESSION_HANDOFF_20261104.md`: the current project state.
+
+## Status and how to run (2026-11-05)
+
+**Stage 1 (raw-data panels) is built and checked in Chrome.** Files:
+- `scripts/export_demo_bundle.py` writes the bundle to `demo/data/` (gitignored). The default is 6 passes of Scenario 9 and 4 of Scenario 31: 113 MB, about 90 s on the CPU. Use `--scenarios` and `--passes` to choose others.
+- `demo/index.html`, `demo/style.css` and `demo/app.js` make up the page. There is no build step and no framework. Leaflet is the only external script.
+- `tests/test_demo_export.py` holds 4 tests: LiDAR polar to x/y, the `.ply` reader with crop and subsample, pass picking, and quantisation.
+
+To run it:
+
+```
+python scripts/export_demo_bundle.py
+python -m http.server 8791 --bind 127.0.0.1 -d demo   # open http://127.0.0.1:8791/
+```
+
+**Use port 8791, not 8765.** Another local project left a service worker on `127.0.0.1:8765` that hijacks requests, so the page silently loads that project's `app.js`. Leave that worker alone; it belongs to the other project.
+
+What is in the page now:
+- the camera;
+- a satellite map with the base station, the pass trail, the user, and the link line;
+- beam power in dB relative to the best beam, with a linear toggle and the best beam highlighted in its 1-based published index;
+- LiDAR: Scenario 9 as a top-down 2D view with an SCR overlay toggle, and Scenario 31 as a 3D orbit view (drag to orbit, scroll to zoom, colour = height, 8k points subsampled within 80 m);
+- the range-angle map, with angle ticks at sin θ = (k − 32)/32;
+- the range-Doppler map, in m/s for Scenario 9 and in bins for Scenario 31;
+- playback at 0.5× to 4×, and keyboard control (space, left and right arrows);
+- dark and light themes;
+- on screens at least 1101 px wide and 600 px tall, the whole page fits one view.
+
+Display ranges: 30 m for Scenario 9, where users are 9–15 m away; 90 m for Scenario 31, where users reach 85 m.
+
+Sanity checks seen in the viewer:
+- Scenario 9, pass 1: the radar range of the car matches its GPS distance (frame 1: radar about 14 m, GPS 13.3 m, at about −30°; frame 23: radar about 10 m, GPS 9.1 m, at about 0°).
+- Scenario 31, pass 2, frame 61: radar about 37 m, GPS 35.3 m. This is consistent with 0.51 m per bin.
+- The best beam moves from 2 (car at about −30°) to 37 (car at about 0°). The beam index runs across the field of view, which the beam-cone overlay will need. Fit the exact beam-to-angle mapping from the data before drawing cones.
+
+Not yet checked: the phone-width layout (`resize_window` does not work in this environment), and vendoring Leaflet for fully offline use in the viva.
+
+Stage 2 (prediction layers) is next, once the final cross-validation results land.

@@ -7,3 +7,4 @@ data/processed/
 outputs/
 *.egg-info/
 .ipynb_checkpoints/
+demo/data/
