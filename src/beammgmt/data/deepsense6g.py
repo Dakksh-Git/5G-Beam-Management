@@ -12,6 +12,13 @@ and every sample carries a `seq_index` naming the pass it belongs to, sampled at
 Beam labels are the measured ones from `scenario9.csv` (`unit1_beam_index`, the
 argmax of the 64-dim received power vector). The CSV is 1-based; everything exposed
 here is 0-based so it indexes an `nn.Embedding(num_beams)` directly.
+
+Other scenarios use slightly different CSV column names (Scenario 31: `unit1_beam`,
+`unit2_loc`); `_column` resolves the known aliases. Scenario 31 also has NaNs in
+~1% of its power vectors, and its published label for those rows is the position of
+the first NaN (an `argmax`-over-NaN artefact). Following the dataset's own
+instruction (treat NaN as 0), powers are NaN->0 and those rows' labels are recomputed
+from the powers; on every NaN-free row the published label must equal the argmax.
 """
 
 from pathlib import Path
@@ -20,6 +27,20 @@ import numpy as np
 import pandas as pd
 import torch
 from torch.utils.data import Dataset
+
+
+_COLUMN_ALIASES = {
+    "beam": ("unit1_beam_index", "unit1_beam"),
+    "ue_loc": ("unit2_loc_cal", "unit2_loc"),
+}
+
+
+def _column(df: pd.DataFrame, key: str) -> str:
+    """The CSV column holding `key`, whichever of its known aliases this scenario uses."""
+    for name in _COLUMN_ALIASES[key]:
+        if name in df.columns:
+            return name
+    raise KeyError(f"none of {_COLUMN_ALIASES[key]} in CSV columns {list(df.columns)}")
 
 
 def _load_columns(scenario_dir: Path, paths: pd.Series) -> np.ndarray:
@@ -97,7 +118,9 @@ class DeepSense6GBeamDataset(Dataset):
         df = pd.read_csv(scenario_dir / csv_name).sort_values("index", kind="stable").reset_index(drop=True)
 
         arrays = self._load_arrays(scenario_dir, df, cache_dir)
-        self.powers = arrays["powers"].astype(np.float32)  # (n_samples, num_beams)
+        raw_powers = arrays["powers"]
+        nan_rows = np.isnan(raw_powers).any(axis=1)
+        self.powers = np.nan_to_num(raw_powers, nan=0.0).astype(np.float32)  # (n_samples, num_beams)
         self.ue_positions = arrays["ue_positions"]  # (n_samples, 2) lat, lon — float64, RTK precision
         self.bs_position = arrays["bs_position"]  # (2,) lat, lon
         self.image_paths = [scenario_dir / p for p in df["unit1_rgb"]]
@@ -105,9 +128,11 @@ class DeepSense6GBeamDataset(Dataset):
         if self.powers.shape[1] != num_beams:
             raise ValueError(f"power vectors have {self.powers.shape[1]} beams, config says {num_beams}")
 
-        self.beams = df["unit1_beam_index"].to_numpy(dtype=np.int64) - 1
-        if not np.array_equal(self.beams, self.powers.argmax(axis=1)):
-            raise ValueError("unit1_beam_index disagrees with argmax of the power vectors")
+        published = df[_column(df, "beam")].to_numpy(dtype=np.int64) - 1
+        self.beams = self.powers.argmax(axis=1).astype(np.int64)
+        if not np.array_equal(published[~nan_rows], self.beams[~nan_rows]):
+            raise ValueError("published beam label disagrees with argmax of the NaN-free power vectors")
+        self.relabelled = np.flatnonzero(published != self.beams)  # only ever NaN rows
 
         self.seq_index = df["seq_index"].to_numpy(dtype=np.int64)
         self.window_starts = _build_windows(self.seq_index, seq_len + horizon - 1)
@@ -165,7 +190,7 @@ class DeepSense6GBeamDataset(Dataset):
 
         arrays = {
             "powers": _load_columns(scenario_dir, df["unit1_pwr_60ghz"]),
-            "ue_positions": _load_columns(scenario_dir, df["unit2_loc_cal"]),
+            "ue_positions": _load_columns(scenario_dir, df[_column(df, "ue_loc")]),
             "bs_position": np.loadtxt(scenario_dir / df["unit1_loc"].iloc[0], dtype=np.float64),
         }
         if cache_path is not None:

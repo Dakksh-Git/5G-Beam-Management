@@ -107,6 +107,30 @@ def test_mismatched_label_is_rejected(tmp_path):
         DeepSense6GBeamDataset(scenario_dir=str(tmp_path), num_beams=NUM_BEAMS, seq_len=4, cache_dir=None)
 
 
+def test_scenario31_column_names_and_nan_rows(tmp_path):
+    """Scenario 31 layout: `unit1_beam` / `unit2_loc` columns, and NaNs in some power
+    vectors whose published label is the first NaN's position (argmax-over-NaN)."""
+    beams = _write_scenario(tmp_path, [10], np.random.default_rng(3))
+    df = pd.read_csv(tmp_path / "scenario9.csv").rename(
+        columns={"unit1_beam_index": "unit1_beam", "unit2_loc_cal": "unit2_loc"}
+    )
+    power_file = tmp_path / df.loc[2, "unit1_pwr_60ghz"]
+    power = np.loadtxt(power_file)
+    nan_at = (beams[2] + 1) % NUM_BEAMS
+    power[nan_at] = np.nan
+    np.savetxt(power_file, power)
+    df.loc[2, "unit1_beam"] = nan_at + 1  # what argmax over NaN publishes
+    df.to_csv(tmp_path / "scenario31_dev.csv", index=False)
+
+    dataset = DeepSense6GBeamDataset(
+        scenario_dir=str(tmp_path), csv_name="scenario31_dev.csv", num_beams=NUM_BEAMS, seq_len=4, cache_dir=None
+    )
+    assert not np.isnan(dataset.powers).any()
+    assert dataset.powers[2, nan_at] == 0.0
+    assert np.array_equal(dataset.beams, beams)  # row 2 relabelled to the true strongest beam
+    assert dataset.relabelled.tolist() == [2]
+
+
 def test_horizon_moves_the_target_further_ahead(tmp_path):
     beams = _write_scenario(tmp_path, [12, 5], np.random.default_rng(2))
     dataset = DeepSense6GBeamDataset(
