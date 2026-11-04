@@ -100,8 +100,8 @@ def run(args):
                         device=device,
                         lr=args.lr,
                         weight_decay=args.weight_decay,
-                        log_dir="outputs/crossval/logs",
-                        checkpoint_dir="outputs/crossval/checkpoints",
+                        log_dir=args.log_dir,
+                        checkpoint_dir=args.checkpoint_dir,
                         run_name=f"{label}_h{horizon}_f{fold}_s{seed}",
                         verbose=False,
                     )
@@ -175,6 +175,12 @@ def main():
     parser.add_argument("--scenario-dir", default="data/raw/deepsense6g/scenario9")
     parser.add_argument("--csv-name", default="scenario9.csv")
     parser.add_argument("--results", default="outputs/crossval/results_v2.jsonl")
+    parser.add_argument(
+        "--checkpoint-dir",
+        default="outputs/crossval/checkpoints",
+        help="runs are named <config>_h<h>_f<fold>_s<seed>: use a separate dir per scenario/experiment",
+    )
+    parser.add_argument("--log-dir", default="outputs/crossval/logs")
     parser.add_argument("--configs", nargs="+", default=list(CONFIGS), choices=list(CONFIGS))
     parser.add_argument("--horizons", nargs="+", type=int, default=[1, 5])
     parser.add_argument("--folds", type=int, default=5)
