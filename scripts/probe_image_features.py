@@ -19,6 +19,10 @@ here: 8192 dimensions memorise ~4,700 frames, 100% train accuracy for both featu
 types.)
 
     python scripts/probe_image_features.py --folds 0 1 2 3 4
+    python scripts/probe_image_features.py --variants _ft_fold _oof_fold   # after the OOF run
+
+For the cross-fitted (`_oof_fold`) features, half B's features also come from
+backbones that never saw those frames, so the gap should be ~0 like frozen.
 """
 
 import argparse
@@ -54,6 +58,12 @@ def probe(features: np.ndarray, beams: np.ndarray, train_frames: np.ndarray, eva
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--folds", nargs="+", type=int, default=[0, 1, 2, 3, 4])
+    parser.add_argument(
+        "--variants",
+        nargs="+",
+        default=["_ft_fold"],
+        help="per-fold feature suffixes to probe besides frozen, e.g. _ft_fold _oof_fold (cross-fitted)",
+    )
     args = parser.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -63,7 +73,8 @@ def main():
     frozen = np.load(image_feature_path(scenario_dir, cache_dir, bins))
 
     print(f"{'fold':>4} {'features':>10} {'B (bb-seen)':>12} {'held-out':>10} {'B - held':>9}")
-    gaps = {"frozen": [], "finetuned": []}
+    names = {"_ft_fold": "finetuned", "_oof_fold": "oof"}
+    gaps = {"frozen": [], **{names.get(v, v): [] for v in args.variants}}
     rng = np.random.default_rng(0)
     for fold in args.folds:
         train_idx, _ = folds[fold]
@@ -72,8 +83,11 @@ def main():
         frames_a = np.flatnonzero(np.isin(ds.seq_index, half_a))
         frames_b = np.flatnonzero(np.isin(ds.seq_index, half_b))
         held_out = np.flatnonzero(~np.isin(ds.seq_index, train_passes))
-        finetuned = np.load(image_feature_path(scenario_dir, cache_dir, bins, f"_ft_fold{fold}"))
-        for label, feats in (("frozen", frozen), ("finetuned", finetuned)):
+        variants = [("frozen", frozen)] + [
+            (names.get(v, v), np.load(image_feature_path(scenario_dir, cache_dir, bins, f"{v}{fold}")))
+            for v in args.variants
+        ]
+        for label, feats in variants:
             acc_b, acc_held = probe(feats, ds.beams, frames_a, [frames_b, held_out], device)
             gaps[label].append(acc_b - acc_held)
             print(f"{fold:>4} {label:>10} {acc_b:>12.4f} {acc_held:>10.4f} {acc_b - acc_held:>+9.4f}", flush=True)

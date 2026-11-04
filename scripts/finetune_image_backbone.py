@@ -50,6 +50,57 @@ class FrameBeamClassifier(nn.Module):
         return self.head(self.backbone(frames))
 
 
+def fine_tune(dataset, paths, train_idx, args, device, log_prefix: str = "", seed: int = 0) -> FrameBeamClassifier:
+    """Fine-tune backbone + head on the single-frame task, using only frames `train_idx`."""
+    set_seed(seed)
+    model = FrameBeamClassifier(dataset.num_beams, args.width_bins).to(device).to(memory_format=torch.channels_last)
+    optimizer = torch.optim.AdamW(
+        [
+            {"params": model.backbone.parameters(), "lr": args.backbone_lr},
+            {"params": model.head.parameters(), "lr": args.head_lr},
+        ],
+        weight_decay=args.weight_decay,
+    )
+    train_loader = DataLoader(
+        FrameDataset(paths[train_idx], dataset.beams[train_idx], augment=True),
+        batch_size=args.batch_size,
+        shuffle=True,
+        num_workers=args.num_workers,
+        drop_last=True,
+        persistent_workers=True,
+    )
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs * len(train_loader))
+    scaler = torch.amp.GradScaler()
+    criterion = nn.CrossEntropyLoss()
+
+    start = time.time()
+    for epoch in range(1, args.epochs + 1):
+        model.train()
+        total = 0.0
+        for frames, labels in train_loader:
+            frames = frames.to(device, non_blocking=True).to(memory_format=torch.channels_last)
+            labels = labels.to(device, non_blocking=True)
+            optimizer.zero_grad()
+            with torch.autocast(device_type="cuda", dtype=torch.float16):
+                loss = criterion(model(frames), labels)
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
+            scheduler.step()
+            total += loss.item()
+        print(f"{log_prefix} epoch {epoch} | train_loss {total / len(train_loader):.4f} | {time.time() - start:.0f}s", flush=True)
+    del optimizer, train_loader
+    return model
+
+
+@torch.no_grad()
+def predict_logits(model: FrameBeamClassifier, frame_paths, device, num_workers: int) -> torch.Tensor:
+    """Single-frame beam logits (float32, on `device`) for the given frames."""
+    model.eval()
+    loader = DataLoader(FrameDataset(frame_paths), batch_size=32, num_workers=num_workers)
+    return torch.cat([model(frames.to(device).to(memory_format=torch.channels_last)).float() for frames in loader])
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--scenario-dir", default="data/raw/deepsense6g/scenario9")
@@ -82,53 +133,9 @@ def main():
         is_val = np.isin(dataset.seq_index, val_passes)  # per camera frame
         train_idx, val_idx = np.where(~is_val)[0], np.where(is_val)[0]
 
-        set_seed(0)
-        model = FrameBeamClassifier(dataset.num_beams, args.width_bins).to(device).to(memory_format=torch.channels_last)
-        optimizer = torch.optim.AdamW(
-            [
-                {"params": model.backbone.parameters(), "lr": args.backbone_lr},
-                {"params": model.head.parameters(), "lr": args.head_lr},
-            ],
-            weight_decay=args.weight_decay,
-        )
-        train_loader = DataLoader(
-            FrameDataset(paths[train_idx], dataset.beams[train_idx], augment=True),
-            batch_size=args.batch_size,
-            shuffle=True,
-            num_workers=args.num_workers,
-            drop_last=True,
-            persistent_workers=True,
-        )
-        val_loader = DataLoader(
-            FrameDataset(paths[val_idx], dataset.beams[val_idx]), batch_size=32, num_workers=args.num_workers
-        )
-        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs * len(train_loader))
-        scaler = torch.amp.GradScaler()
-        criterion = nn.CrossEntropyLoss()
+        model = fine_tune(dataset, paths, train_idx, args, device, log_prefix=f"fold {fold}")
 
-        start = time.time()
-        for epoch in range(1, args.epochs + 1):
-            model.train()
-            total = 0.0
-            for frames, labels in train_loader:
-                frames = frames.to(device, non_blocking=True).to(memory_format=torch.channels_last)
-                labels = labels.to(device, non_blocking=True)
-                optimizer.zero_grad()
-                with torch.autocast(device_type="cuda", dtype=torch.float16):
-                    loss = criterion(model(frames), labels)
-                scaler.scale(loss).backward()
-                scaler.step(optimizer)
-                scaler.update()
-                scheduler.step()
-                total += loss.item()
-            print(f"fold {fold} epoch {epoch} | train_loss {total / len(train_loader):.4f} | {time.time() - start:.0f}s", flush=True)
-
-        model.eval()
-        logits = []
-        with torch.no_grad():
-            for frames, _ in val_loader:
-                logits.append(model(frames.to(device).to(memory_format=torch.channels_last)).float())
-        logits = torch.cat(logits)
+        logits = predict_logits(model, paths[val_idx], device, args.num_workers)
         targets = torch.from_numpy(dataset.beams[val_idx]).to(device)
         acc = topk_accuracy(logits, targets, ks=(1, 3, 5))
         record = {
@@ -148,7 +155,7 @@ def main():
         features = extract_strip_features(model.backbone.float(), paths, device, 32, args.num_workers)
         np.save(out_path, features)
         print(f"fold {fold}: saved {features.shape} -> {out_path}", flush=True)
-        del model, optimizer, train_loader, val_loader
+        del model
         torch.cuda.empty_cache()
 
 
