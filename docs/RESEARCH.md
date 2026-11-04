@@ -131,3 +131,48 @@ metric and seen/unseen, day/night generalization splits.
   they're likely primary citations.
 - ITU AI/ML 5G Challenge's current-year status/deadline unconfirmed — check
   aiforgood.itu.int directly if considering entering.
+
+## 8. Added 2026-11-04 (audit session)
+
+Read from the primary text this time (PDFs fetched from arXiv, text extracted with
+pdftotext):
+
+- **Radar aided beam prediction on Scenario 9 itself** — Demirhan & Alkhateeb,
+  arXiv:2111.09676. Uses our exact data (TI AWR2243, 1 Tx / 4 Rx, B = 750 MHz,
+  slope 15 MHz/us, 256 samples x 128 chirps; max range 45 m, max speed 56 km/h).
+  Preprocessing (eqs. 12-14): range FFT over samples; optional clutter removal =
+  subtract the mean over chirps; angle FFT over antennas zero-padded to 64; |.| summed
+  over chirps (range-angle). Range-velocity: range + Doppler FFT, summed over
+  antennas. Standardised, into a ~175k-parameter 5-conv + 3-FC CNN, cross-entropy on
+  the one-hot best beam, Adam 1e-3, 40 epochs. **Protocol caveats**: single frame,
+  current beam (not prediction); 70/30 split of 6319 samples (no mention of grouping
+  by pass, so neighbouring frames of one pass sit on both sides); checkpoint chosen on
+  best validation top-1 and reported on that same split. Reported: range-angle-64
+  top-3 79.7%, top-5 93.5%; lookup-table baseline top-1 33%, DL at least 8 points
+  more (~41%+). Implemented here as `src/beammgmt/data/radar.py`.
+- **Knowledge distillation for sensing-assisted long-term beam tracking**, Ma et al.,
+  arXiv:2509.11419. Also Scenario 9 (camera, L = 8 past frames, current + 6 future
+  slots). Focal loss for the task, KL to a teacher's temperature-softened outputs for
+  distillation. Teacher averages over 7 slots: top-1 42.9-44.9%, top-5 93.4-94.6%;
+  a YOLO-aided reference reaches 50.2% / 96.8%. **Protocol caveats**: random 80/20
+  split of windows (overlapping windows of one pass on both sides), best-validation-
+  loss checkpoint, and "the validation dataset is also used at the inference stage".
+  Our grouped 5-fold numbers (camera transformer 53.9% at 1 step, 44.9% at 5 steps,
+  no leakage, last epoch) are therefore not directly comparable but are at least
+  competitive; say so in the report, don't claim a ranking.
+- **3GPP TR 38.843 BM-Case2 evaluation** (via the itecspec.com mirror of sections
+  6.3.1 and 6.3.2.x — unofficial copy, confirm against the 3GPP document before
+  citing): inputs considered are L1-RSRP of Set B alone, plus assistance information,
+  or plus beam IDs; Set B may differ from, be a subset of, or equal Set A; BM-Case2
+  results with Set B = Set A assume ideal measurements (no measurement error, no
+  quantisation). KPIs: top-1 accuracy, top-1 with 1 dB margin, average L1-RSRP
+  difference vs the genie beam. Example single-source results: 86.4% / 83.5% at
+  40 / 160 ms with 32 Tx beams; >80% RS-overhead reduction claimed at 80-160 ms.
+  Our `rsrp_difference_db` / `within_db_rate` / `beammgmt.eval.overhead` follow these
+  definitions (measured powers, so the noise floor is included as in a real report).
+- **Soft (power-derived) training targets**: no source found that builds soft labels
+  from the measured power vector for this task; the nearest is the KD paper's
+  temperature-softened teacher outputs, and a MILCOM 2024 paper (lcwnlab.eecs.ucf.edu)
+  that motivates power-aware metrics because near-equal beams make top-1 misleading.
+  `power_soft_targets` (softmax of power in dB / tau) is therefore this project's own
+  design; describe it as such.
