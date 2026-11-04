@@ -189,3 +189,63 @@ ask the user.**
 Completion estimate: was ~40-45%; this session adds the 3GPP evaluation layer, a
 fourth modality and report figures — roughly **~50%** (evaluation and results moved
 most).
+
+---
+
+## 9. Addendum — same day, afternoon (user granted full autonomy)
+
+User decisions (2026-11-04): camera is a headline -> **option 1 (out-of-fold features)**;
+Claude may **commit by itself**; revert the mockup; delete `scenario9_dev.zip` if
+redundant; download DeepSense data via Chrome.
+
+Done:
+- Commits `0915e5a`, `b88e482`, `998fd4c` (the morning's work), `47b652d` (OOF camera
+  features), `06b10b5` (BM-Case1).
+- Mockup reverted to published v3 (local radar/LiDAR version backed up in
+  `outputs/demo_mockup_local_radar_lidar_backup.html`).
+- `scenario9_dev.zip` deleted after a file-by-file check (48,230 files, sizes equal).
+- **OOF camera features** `scripts/finetune_image_backbone_oof.py`: per outer fold, 4
+  inner fine-tunes (passes of the outer training set split in 4, seed 1000+fold); each
+  training frame's feature from the inner backbone that did not see it; validation
+  frames keep `_ft_fold<k>` (outer backbone, never saw them). Also OOF beam
+  log-probabilities `scenario9_camlogits_oof_fold<k>.npy` (val = mean of inner
+  models' probabilities). Assembly checked by a stubbed dry run. Inner checkpoints and
+  parts in `outputs/crossval/oof_ckpt/` (resumable).
+- **BM-Case1** (`scripts/crossval_spatial.py`, `src/beammgmt/eval/spatial.py`): README
+  table. MLP beats best non-AI baseline in 5/5 folds on dB at Set B 4/8/16.
+- **DeepVerse DT31** (public Dropbox, no account): wireless (7,012 scenes) + params at
+  `data/raw/deepverse/scenarios/DT31/` in the layout `deepverse` expects
+  (`param/scenario.yaml`, `param/trajectory.mat`, `wireless/params.mat`,
+  `wireless/scene_*`), config at `data/raw/deepverse/config/config.m` (read: plain
+  assignments; note `deepverse`'s .m loader uses `eval`, so read any new config first).
+  Loads: `Dataset(ParameterManager(cfg)).get_sample('comm-ue', index=t, ue_idx=0, bs_idx=0)`
+  -> OFDMChannel; `'loc-ue'` -> position. BS array 16x1 at 60 GHz, matching the real
+  testbed. RGB_images.zip and lidar.zip were still downloading to
+  `C:\Users\dakks_37ll4de\Downloads` (as "Unconfirmed *.crdownload", >4.5 GB each at
+  12:19); when they finish, extract to `scenarios/DT31/RGB_images` and `/lidar`
+  (Dropbox zips contain a bare "/" entry: skip it, check paths).
+
+### GPU queue (detached, one job at a time, all resumable)
+1. radar CV -> `outputs/crossval_radar_run.log` (`RADAR_CV_EXIT`)
+2. soft-label CV -> `outputs/crossval_soft_run.log` (`SOFT_CV_EXIT`)
+3. `outputs/run_oof_chain.ps1` -> `outputs/oof_chain.log`: OOF fine-tunes (20 x ~21 min,
+   `OOF_FT_EXIT`), probe (`outputs/probe_oof.log`, expect OOF gap ~0 like frozen),
+   then CV `--image-suffix-per-fold _oof_fold --label-suffix _oof` on lstm_image tf_image
+   tf_beam_image lstm_all tf_all lstm_all_radar tf_all_radar (`OOF_CV_EXIT`, ~04:00 next day).
+
+Then: `python scripts/crossval.py --summarize --pairs tf_image_oof:tf_image tf_all_oof:tf_all
+lstm_all_oof:lstm_all ...` and compare `_oof` vs frozen vs `_ft`.
+
+### Blocked on the user
+- **DeepSense Scenario 31**: Chrome is NOT signed in to deepsense6g.net (download goes to
+  /login). Claude must not sign in; the user signs in, then Claude downloads
+  (`/scenarios/Scenarios%2030-39/scenario-31`, 7,012 samples, camera + 64-beam power +
+  GPS + 3D LiDAR + radar).
+
+### Next (after the queue)
+1. Summaries + README/figures for radar, soft labels, OOF camera; commit.
+2. Scenario 31 (once downloaded): loader (3D LiDAR, radar), unseen-scenario test
+   (standardisation stats from the training scenario only, A10).
+3. DT31 sim-to-real: build 64-beam power vectors from DT31 channels with a codebook
+   matching the testbed (16-element ULA, 64 over-sampled beams), compare with S31.
+4. BM-Case1 + sensing (Set B + camera/radar), DeepMIMO harder variants, demo, report.
