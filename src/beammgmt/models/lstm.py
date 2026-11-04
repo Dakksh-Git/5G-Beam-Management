@@ -1,6 +1,8 @@
 import torch
 from torch import nn
 
+from beammgmt.models.layers import RadarEncoder
+
 
 class BeamLSTM(nn.Module):
     """Baseline: predicts the next beam index from a history of past beam indices.
@@ -59,6 +61,9 @@ class MultimodalBeamLSTM(nn.Module):
         image_feature_dim: int = 512,
         image_width_bins: int = 16,
         strip_dim: int = 16,
+        radar_range_bins: int = 128,
+        radar_angle_fft: int = 64,
+        radar_angle_bins: int = 16,
     ):
         super().__init__()
         self.modalities = tuple(modalities)
@@ -71,6 +76,10 @@ class MultimodalBeamLSTM(nn.Module):
                 nn.LayerNorm(image_feature_dim), nn.Dropout(dropout), nn.Linear(image_feature_dim, strip_dim)
             )
             self.frame_encoder = nn.Sequential(nn.GELU(), nn.Linear(image_width_bins * strip_dim, embed_dim))
+        if "radar" in self.modalities:
+            # same conv encoder as the transformer's, its angle columns concatenated like the camera strips
+            self.radar_encoder = RadarEncoder(strip_dim, radar_range_bins, radar_angle_fft, radar_angle_bins)
+            self.radar_frame_encoder = nn.Sequential(nn.GELU(), nn.Linear(radar_angle_bins * strip_dim, embed_dim))
 
         self.lstm = nn.LSTM(
             input_size=embed_dim * len(self.modalities),
@@ -94,6 +103,8 @@ class MultimodalBeamLSTM(nn.Module):
         if "image" in self.modalities:
             strips = self.strip_encoder(inputs["image"])  # (B, T, W, strip_dim)
             parts.append(self.frame_encoder(strips.flatten(2)))
+        if "radar" in self.modalities:
+            parts.append(self.radar_frame_encoder(self.radar_encoder(inputs["radar"]).flatten(2)))
 
         _, (h_n, _) = self.lstm(torch.cat(parts, dim=-1))
         return self.head(h_n[-1])

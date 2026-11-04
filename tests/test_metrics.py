@@ -1,7 +1,36 @@
 import pytest
 import torch
 
-from beammgmt.eval.metrics import distance_based_accuracy, persistence_logits, topk_accuracy
+from beammgmt.eval.metrics import (
+    distance_based_accuracy,
+    linear_extrapolation_logits,
+    persistence_logits,
+    rsrp_difference_db,
+    topk_accuracy,
+    within_db_rate,
+)
+
+
+def test_linear_extrapolation_follows_a_steady_sweep():
+    history = torch.tensor([[10, 12, 14, 16], [5, 5, 5, 5], [60, 61, 62, 63]])
+    logits = linear_extrapolation_logits(history, num_beams=64, horizon=3, fit_steps=4)
+    assert logits.argmax(dim=1).tolist() == [22, 5, 63]  # 16 + 3*2; constant; clamped at the edge
+
+
+def test_linear_extrapolation_with_one_step_is_persistence():
+    history = torch.tensor([[3, 4, 7], [0, 9, 1]])
+    a = linear_extrapolation_logits(history, num_beams=16, horizon=5, fit_steps=1)
+    b = persistence_logits(history, num_beams=16)
+    assert torch.equal(a.topk(3, dim=1).indices, b.topk(3, dim=1).indices)
+
+
+def test_rsrp_difference_and_within_db():
+    powers = torch.tensor([[1.0, 0.5, 0.1], [0.2, 1.0, 0.9]])
+    logits = torch.tensor([[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])  # picks beam 1 (-3.01 dB), beam 2 (-0.46 dB)
+    diff = rsrp_difference_db(logits, powers)
+    assert diff.tolist() == pytest.approx([3.0103, 0.4576], abs=1e-3)
+    assert within_db_rate(logits, powers, margin_db=1.0) == pytest.approx(0.5)
+    assert rsrp_difference_db(powers, powers).abs().max().item() == 0.0  # picking the best costs nothing
 
 
 def test_topk_accuracy_perfect():

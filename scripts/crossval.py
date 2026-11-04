@@ -6,7 +6,12 @@ the same seeds, so configurations can be compared pairwise run by run. Reports
 last-epoch metrics (no best-epoch picking on the val fold). One JSON line per finished
 run is appended to the results file, and finished runs are skipped on restart.
 
+Two non-learned baselines are scored on every fold: persistence ("repeat the last
+beam") and constant-velocity extrapolation of the beam history ("linear", its fit
+length chosen on the training windows of that fold).
+
     python scripts/crossval.py                       # run everything still missing
+    python scripts/crossval.py --configs tf_radar lstm_radar
     python scripts/crossval.py --summarize           # print the tables only
 """
 
@@ -19,41 +24,17 @@ import torch
 
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches
 from beammgmt.data.splitting import kfold_indices
-from beammgmt.eval.metrics import distance_based_accuracy, persistence_logits, power_ratio, topk_accuracy
-from beammgmt.models.lstm import MultimodalBeamLSTM
-from beammgmt.models.multimodal import MultimodalBeamTransformer
+from beammgmt.eval.metrics import linear_extrapolation_logits, persistence_logits
+from beammgmt.eval.protocol import CONFIGS, METRICS, build_model, fit_linear_baseline, score
 from beammgmt.train.trainer import Trainer
 from beammgmt.utils.seed import set_seed
 
-# name -> (sequence model, input modalities)
-CONFIGS = {
-    "lstm_beam": ("lstm", ("beam",)),
-    "tf_beam": ("transformer", ("beam",)),
-    "tf_gps": ("transformer", ("gps",)),
-    "lstm_image": ("lstm", ("image",)),
-    "tf_image": ("transformer", ("image",)),
-    "tf_beam_image": ("transformer", ("beam", "image")),
-    "lstm_all": ("lstm", ("beam", "gps", "image")),
-    "tf_all": ("transformer", ("beam", "gps", "image")),
-}
-METRICS = ("top1", "top3", "top5", "dba", "power_ratio")
+LOWER_IS_BETTER = {"rsrp_diff_db"}
 
 
-def build_model(kind: str, modalities: tuple[str, ...], num_beams: int, seq_len: int):
-    if kind == "lstm":
-        return MultimodalBeamLSTM(num_beams=num_beams, modalities=modalities)
-    return MultimodalBeamTransformer(num_beams=num_beams, modalities=modalities, max_seq_len=seq_len)
-
-
-def score(logits: torch.Tensor, targets: torch.Tensor, powers: torch.Tensor) -> dict:
-    acc = topk_accuracy(logits, targets, ks=(1, 3, 5))
-    return {
-        "top1": acc[1],
-        "top3": acc[3],
-        "top5": acc[5],
-        "dba": distance_based_accuracy(logits, targets),
-        "power_ratio": power_ratio(logits, powers),
-    }
+def write_record(path: Path, record: dict) -> None:
+    with path.open("a") as f:
+        f.write(json.dumps(record) + "\n")
 
 
 def run(args):
@@ -64,14 +45,18 @@ def run(args):
     if results_path.exists():
         done = {(r["config"], r["horizon"], r["fold"], r["seed"]) for r in map(json.loads, results_path.open())}
 
+    # beam history is always loaded: the baselines need it
+    needed = {"beam"} | {m for name in args.configs for m in CONFIGS[name][1]}
+    modalities = tuple(m for m in ("beam", "gps", "image", "radar") if m in needed)
+
     for horizon in args.horizons:
         dataset = DeepSense6GBeamDataset(
-            seq_len=args.seq_len, horizon=horizon, modalities=("beam", "gps", "image"), image_suffix=args.image_suffix
+            seq_len=args.seq_len, horizon=horizon, modalities=modalities, image_suffix=args.image_suffix
         )
         folds = kfold_indices(dataset, args.folds, seed=0)  # one fixed partition of the passes
 
         for fold, (train_idx, val_idx) in enumerate(folds):
-            if args.image_suffix_per_fold:
+            if args.image_suffix_per_fold and "image" in modalities:
                 dataset.load_image_features(f"{args.image_suffix_per_fold}{fold}")
             val_loader = WindowBatches(dataset, val_idx, args.batch_size, shuffle=False, device=device)
             powers = torch.from_numpy(dataset.powers[dataset.target_index[val_idx]]).to(device)
@@ -80,18 +65,29 @@ def run(args):
                 logits = persistence_logits(val_loader.history, dataset.num_beams)
                 record = {"config": "persistence", "horizon": horizon, "fold": fold, "seed": 0, "n_val": len(val_idx)}
                 record.update(score(logits, val_loader.targets, powers))
-                with results_path.open("a") as f:
-                    f.write(json.dumps(record) + "\n")
+                write_record(results_path, record)
+
+            if ("linear", horizon, fold, 0) not in done:
+                train_hist = torch.from_numpy(dataset.sequences[train_idx, :-1]).to(device)
+                train_tgt = torch.from_numpy(dataset.sequences[train_idx, -1]).to(device)
+                k = fit_linear_baseline(train_hist, train_tgt, dataset.num_beams, horizon)
+                logits = linear_extrapolation_logits(val_loader.history, dataset.num_beams, horizon, k)
+                record = {"config": "linear", "horizon": horizon, "fold": fold, "seed": 0, "n_val": len(val_idx)}
+                record["fit_steps"] = k
+                record.update(score(logits, val_loader.targets, powers))
+                write_record(results_path, record)
 
             for name in args.configs:
-                kind, modalities = CONFIGS[name]
+                kind, config_modalities = CONFIGS[name]
                 label = name + args.label_suffix
                 for seed in range(args.seeds):
                     if (label, horizon, fold, seed) in done:
                         continue
                     set_seed(seed)
-                    model = build_model(kind, modalities, dataset.num_beams, args.seq_len)
-                    train_loader = WindowBatches(dataset, train_idx, args.batch_size, shuffle=True, device=device, seed=seed)
+                    model = build_model(kind, config_modalities, dataset.num_beams, args.seq_len)
+                    train_loader = WindowBatches(
+                        dataset, train_idx, args.batch_size, shuffle=True, device=device, seed=seed, soft_tau_db=args.soft_tau_db
+                    )
                     trainer = Trainer(
                         model=model,
                         train_loader=train_loader,
@@ -116,11 +112,11 @@ def run(args):
                         "n_params": sum(p.numel() for p in model.parameters()),
                     }
                     record.update(score(logits, targets, powers))
-                    with results_path.open("a") as f:
-                        f.write(json.dumps(record) + "\n")
+                    write_record(results_path, record)
                     print(
                         f"h{horizon} fold {fold} seed {seed} {label:>16} | top1 {record['top1']:.4f} "
-                        f"| top3 {record['top3']:.4f} | dba {record['dba']:.4f} | pwr {record['power_ratio']:.4f}",
+                        f"| top3 {record['top3']:.4f} | pwr {record['power_ratio']:.4f} "
+                        f"| dB {record['rsrp_diff_db']:.3f} | <=1dB {record['within_1db']:.4f}",
                         flush=True,
                     )
 
@@ -135,30 +131,43 @@ def summarize(args):
         for name in names:
             mine = [r for r in rows if r["config"] == name]
             cells = " ".join(
-                f"{np.mean([r[m] for r in mine]):>7.4f}+/-{np.std([r[m] for r in mine]):.4f}" for m in METRICS
+                f"{np.mean([r[m] for r in mine]):>7.4f}+/-{np.std([r[m] for r in mine]):.4f}"
+                if all(m in r for r in mine)
+                else f"{'-':>15}"
+                for m in METRICS
             )
             print(f"{name:>22} {len(mine):>4} {mine[0].get('n_params', 0):>8} {cells}")
 
         for a, b in args.pairs:
             by_run = lambda n: {(r["fold"], r["seed"]): r for r in rows if r["config"] == n}  # noqa: E731
             runs_a, runs_b = by_run(a), by_run(b)
+            if not runs_a or not runs_b:
+                continue
+            # A deterministic baseline has one record per fold (seed 0): pair it with every seed.
+            if all(k[1] == 0 for k in runs_b) and len({k[1] for k in runs_a}) > 1:
+                runs_b = {k: runs_b[(k[0], 0)] for k in runs_a if (k[0], 0) in runs_b}
             shared = sorted(set(runs_a) & set(runs_b))
             if not shared:
                 continue
             print(f"  {a} minus {b}, paired over {len(shared)} runs:")
-            for m in ("top1", "top3", "dba", "power_ratio"):
+            for m in ("top1", "top3", "dba", "power_ratio", "rsrp_diff_db", "within_1db"):
+                if not all(m in runs_a[k] and m in runs_b[k] for k in shared):
+                    continue
                 diff = np.array([runs_a[k][m] - runs_b[k][m] for k in shared])
                 # seeds within a fold share a val set, so average seeds first and
                 # take the spread across folds: n_folds independent-ish differences
                 per_fold = np.array([diff[[k[0] == f for k in shared]].mean() for f in sorted({k[0] for k in shared})])
                 sem = per_fold.std(ddof=1) / np.sqrt(len(per_fold)) if len(per_fold) > 1 else float("nan")
-                wins = int((per_fold > 0).sum())
-                print(f"    {m:>12}: {diff.mean():+.4f}  (fold-level s.e. {sem:.4f}, ahead in {wins}/{len(per_fold)} folds)")
+                wins = int((per_fold < 0).sum() if m in LOWER_IS_BETTER else (per_fold > 0).sum())
+                print(f"    {m:>12}: {diff.mean():+.4f}  (fold-level s.e. {sem:.4f}, better in {wins}/{len(per_fold)} folds)")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--results", default="outputs/crossval/results.jsonl")
+    # results_v2.jsonl: every run re-scored with the 3GPP dB metrics by
+    # scripts/rescore_crossval.py, plus everything trained since. results.jsonl is the
+    # original file (2026-09-30), kept unchanged.
+    parser.add_argument("--results", default="outputs/crossval/results_v2.jsonl")
     parser.add_argument("--configs", nargs="+", default=list(CONFIGS), choices=list(CONFIGS))
     parser.add_argument("--horizons", nargs="+", type=int, default=[1, 5])
     parser.add_argument("--folds", type=int, default=5)
@@ -171,11 +180,27 @@ def main():
     parser.add_argument("--image-suffix", default="", help="read <scenario>_resnet18_w16<suffix>.npy for every fold")
     parser.add_argument("--image-suffix-per-fold", default="", help="read ...<suffix><fold>.npy, one file per fold")
     parser.add_argument("--label-suffix", default="", help="appended to config names in the results file")
+    parser.add_argument(
+        "--soft-tau-db", type=float, default=None, help="train on power-derived soft targets (see power_soft_targets)"
+    )
     parser.add_argument("--summarize", action="store_true")
     parser.add_argument(
         "--pairs",
         nargs="*",
-        default=["tf_image:lstm_image", "tf_all:lstm_all", "tf_beam:lstm_beam", "tf_image:tf_beam", "tf_all:tf_image"],
+        default=[
+            "tf_image:lstm_image",
+            "tf_all:lstm_all",
+            "tf_beam:lstm_beam",
+            "tf_image:tf_beam",
+            "tf_all:tf_image",
+            "tf_beam:linear",
+            "tf_radar:lstm_radar",
+            "tf_radar:tf_image",
+            "tf_beam_radar:tf_beam",
+            "tf_image_radar:tf_image",
+            "tf_all_radar:tf_all",
+            "lstm_all_radar:lstm_all",
+        ],
     )
     args = parser.parse_args()
     args.pairs = [tuple(p.split(":")) for p in args.pairs]
