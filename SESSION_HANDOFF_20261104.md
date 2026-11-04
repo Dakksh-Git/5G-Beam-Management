@@ -302,3 +302,23 @@ The evening's results, already in `outputs/crossval/`, are not yet in the README
   - For `tf_beam` 1 step ahead: top-1 +1.6 pts, -0.025 dB, within 1 dB +1.2 pts.
   - For `tf_all` 5 steps ahead: -0.10 dB, within 1 dB +3.0 pts.
   - The cost is top-3, which drops by 0.6 to 2 points.
+
+### 11a. Hang at 23:02, and the resume (2026-11-05 00:15)
+
+**What happened.** The OOF fine-tune hung at 23:02 at the end of fold 4, inner run 1.
+- A new DataLoader worker could not load CUDA: `WinError 1455`, the paging file is too small. The machine's commit limit was hit.
+- Windows' low-memory event names the biggest users: Chrome at 13.1 GB, the fine-tune at 6.7 GB, and a worker at 1.1 GB.
+- The CPU-side Python checks for the demo also load torch. They may have overlapped and cannot be ruled out as a contributor.
+- The main process waited on the dead worker, so no exit marker was written. About 70 minutes were lost.
+
+**Recovery.**
+- Both queue scripts were stopped first, so the Scenario 31 job would not start on the failure.
+- The hung processes were then killed.
+- `outputs/run_resume_chain.ps1` now runs everything in sequence: the OOF fine-tune (resumes, skipping finished inner runs, with `--num-workers 4` instead of 6) → probe → OOF CV → Scenario 31 image features → Scenario 31 CV. It writes the same markers to `outputs/oof_chain.log` and `outputs/s31_chain.log`.
+- The old `run_oof_chain.ps1` and `run_s31_chain.ps1` are superseded.
+
+**Lessons.**
+- `predict_logits` and `extract_strip_features` spawn fresh workers on top of the persistent training workers. Each one costs about 1 GB of commit.
+- While a long GPU job runs, keep torch-importing side work to a minimum and watch committed memory against the 39.8 GB limit, not physical RAM.
+
+**New estimates:** fine-tunes about 01:45, OOF CV about 07:00, Scenario 31 about 15:00 (±1 h).
