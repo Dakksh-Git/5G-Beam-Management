@@ -391,3 +391,29 @@ camprob_a (4 configs) and camprobm (3 configs) are done; camprob_b (tf_all, lstm
 - **The camera is now a real contributor**, the headline the user wanted. The leak-free fine-tuned camera beats frozen and beam-only, and helps most at the longer horizon.
 - Beam history adds nothing over camera probabilities at h1 (0.575 vs 0.575).
 - The `_ft` rows are partial (3 to 6 runs), so only the frozen comparison is full-strength.
+
+## 11f. Scenario 31 rescored per frame (2026-11-05 12:25)
+
+- `scripts/rescore_checkpoints.py` reloads each `_last.pt` and re-predicts. All 390 S31 runs reproduce the reported top-1 exactly at batch 128; batch 512 flipped one near-tie frame once.
+- Outputs:
+  - `outputs/crossval_s31/rescored.jsonl`: per run and stratum;
+  - `rescored_frames.npz`: per-frame top-5 beams and probabilities from the validation fold, for the demo;
+  - `rescored.log`: the tables.
+- Noise floor 0.137 (median per-frame 10th percentile). Link-present (peak >= floor + 3 dB) = 19.4% of frames.
+- dB loss: a pick on an unmeasured (NaN to 0) beam counts as the worst measured beam. All learned configs now have finite means of 0.07 to 0.56 dB.
+
+| config | h1 top-1 all / link | h1 dB mean link | h5 top-1 all / link |
+|---|---|---|---|
+| tf_all | 0.475 / **0.565** | 0.086 | 0.439 / **0.554** |
+| tf_gps | **0.494** / 0.550 | 0.109 | **0.476** / 0.543 |
+| tf_beam_image | 0.453 / 0.556 | 0.098 | 0.423 / 0.532 |
+| tf_beam | 0.448 / 0.553 | 0.101 | 0.414 / 0.544 |
+| tf_all_radar | 0.453 / 0.528 | 0.165 | 0.424 / 0.486 |
+| tf_image (frozen) | 0.411 / 0.510 | 0.185 | 0.387 / 0.471 |
+| tf_radar | 0.260 / 0.298 | 1.261 | 0.263 / 0.294 |
+
+- Reading:
+  - GPS's lead over all frames shrinks on link-present frames, where tf_all leads. Much of GPS's edge is on low-SNR frames, where the "best beam" is close to noise.
+  - "Within 1 dB" is about 0.99 on all frames, so it is not informative on S31; quote top-1 and dB on link-present frames.
+  - Radar hurts on link frames too (dB mean doubles).
+- S31 camera is still the frozen features. The S9 fix (camprob) needs S31 inner fine-tunes (hours of GPU) before it can apply here.
