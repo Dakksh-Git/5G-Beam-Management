@@ -103,7 +103,7 @@ def main():
     names = [n for n in names if n in CONFIGS]
     horizons = sorted({r["horizon"] for r in records})
     needed = {"beam"} | {m for n in names for m in CONFIGS[n][1]}
-    modalities = tuple(m for m in ("beam", "gps", "image", "radar") if m in needed)
+    modalities = tuple(m for m in ("beam", "gps", "image", "radar", "lidar") if m in needed)
     ckpt = Path(args.checkpoint_dir)
     out_jsonl = Path(f"{args.out}.jsonl")
     out_jsonl.parent.mkdir(parents=True, exist_ok=True)

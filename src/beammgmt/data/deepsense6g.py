@@ -71,6 +71,11 @@ def radar_feature_path(scenario_dir: Path, cache_dir: str, angle_fft: int = 64, 
     return Path(cache_dir) / f"{Path(scenario_dir).name}_radar_ra{angle_fft}_r{range_bins}.npy"
 
 
+def lidar_feature_path(scenario_dir: Path, cache_dir: str, angle_bins: int = 128, range_bins: int = 64) -> Path:
+    """Where scripts/extract_lidar_features.py writes, and the dataset reads, polar BEV LiDAR maps."""
+    return Path(cache_dir) / f"{Path(scenario_dir).name}_lidar_pa{angle_bins}_r{range_bins}.npy"
+
+
 def _relative_position_m(ue_positions: np.ndarray, bs_position: np.ndarray) -> np.ndarray:
     """(n, 2) lat/lon -> (n, 2) metres east/north of the BS (flat-earth, fine over tens of metres)."""
     earth_radius = 6_371_000.0
@@ -90,7 +95,10 @@ class DeepSense6GBeamDataset(Dataset):
     it; `gps` (seq_len, 2) UE position in metres east/north of the BS, standardised;
     `image` (seq_len, width_bins, 512) cached frozen-ResNet features; `radar`
     (seq_len, range_bins, angle_fft) range-angle maps (log magnitude, standardised by
-    one global mean/std; scripts/extract_radar_features.py).
+    one global mean/std; scripts/extract_radar_features.py); `lidar` (seq_len,
+    range_bins, angle_bins) polar bird's-eye-view maps over the full circle (signed log
+    point-count residual against the static scene, standardised the same way;
+    scripts/extract_lidar_features.py).
 
     `horizon` is how many steps past the last observed one the target lies (1 = the
     next sample, ~0.11 s ahead in Scenario 9).
@@ -113,6 +121,8 @@ class DeepSense6GBeamDataset(Dataset):
         cache_dir: str | None = "data/processed/deepsense6g",
         radar_angle_fft: int = 64,
         radar_range_bins: int = 128,
+        lidar_angle_bins: int = 128,
+        lidar_range_bins: int = 64,
     ):
         scenario_dir = Path(scenario_dir)
         df = pd.read_csv(scenario_dir / csv_name).sort_values("index", kind="stable").reset_index(drop=True)
@@ -145,7 +155,7 @@ class DeepSense6GBeamDataset(Dataset):
         self.horizon = horizon
         self.modalities = tuple(modalities)
 
-        unknown = set(self.modalities) - {"beam", "gps", "image", "radar"}
+        unknown = set(self.modalities) - {"beam", "gps", "image", "radar", "lidar"}
         if unknown:
             raise ValueError(f"unknown modalities {sorted(unknown)}")
 
@@ -167,6 +177,14 @@ class DeepSense6GBeamDataset(Dataset):
             # One scalar mean/std over every map: no labels involved, and per-pixel
             # statistics would erase where in the map the reflection is.
             self.radar_features = ((maps - maps.mean()) / maps.std()).astype(np.float16)
+        if "lidar" in self.modalities:
+            lidar_path = lidar_feature_path(scenario_dir, cache_dir, lidar_angle_bins, lidar_range_bins)
+            if not lidar_path.exists():
+                raise FileNotFoundError(f"{lidar_path} missing -- run scripts/extract_lidar_features.py first")
+            maps = np.load(lidar_path).astype(np.float32)
+            if len(maps) != len(self.beams):
+                raise ValueError(f"{lidar_path} has {len(maps)} rows, CSV has {len(self.beams)}")
+            self.lidar_features = ((maps - maps.mean()) / maps.std()).astype(np.float16)  # one scalar, as radar
 
     def load_image_features(self, suffix: str = "") -> None:
         """(Re)load cached image features; `suffix` picks the backbone variant."""
@@ -216,6 +234,8 @@ class DeepSense6GBeamDataset(Dataset):
             inputs["image"] = torch.from_numpy(self.image_features[steps].astype(np.float32))
         if "radar" in self.modalities:
             inputs["radar"] = torch.from_numpy(self.radar_features[steps].astype(np.float32))
+        if "lidar" in self.modalities:
+            inputs["lidar"] = torch.from_numpy(self.lidar_features[steps].astype(np.float32))
         return inputs, target
 
 
@@ -276,6 +296,8 @@ class WindowBatches:
             self.image = torch.from_numpy(dataset.image_features).to(device)  # stays float16 until batched
         if "radar" in self.modalities:
             self.radar = torch.from_numpy(dataset.radar_features).to(device)
+        if "lidar" in self.modalities:
+            self.lidar = torch.from_numpy(dataset.lidar_features).to(device)
 
     def __len__(self) -> int:
         return -(-len(self.targets) // self.batch_size)
@@ -296,4 +318,6 @@ class WindowBatches:
                 inputs["image"] = self.image[self.steps[batch]].float()
             if "radar" in self.modalities:
                 inputs["radar"] = self.radar[self.steps[batch]].float()
+            if "lidar" in self.modalities:
+                inputs["lidar"] = self.lidar[self.steps[batch]].float()
             yield inputs, self.targets[batch]

@@ -47,7 +47,7 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     needed = {"beam"} | {m for name in args.configs for m in CONFIGS[name][1]}
-    modalities = tuple(m for m in ("beam", "gps", "image", "radar") if m in needed)
+    modalities = tuple(m for m in ("beam", "gps", "image", "radar", "lidar") if m in needed)
     results = {}
     for horizon in args.horizons:
         dataset = DeepSense6GBeamDataset(seq_len=args.seq_len, horizon=horizon, modalities=modalities)

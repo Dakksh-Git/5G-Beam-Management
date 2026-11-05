@@ -64,6 +64,9 @@ class MultimodalBeamLSTM(nn.Module):
         radar_range_bins: int = 128,
         radar_angle_fft: int = 64,
         radar_angle_bins: int = 16,
+        lidar_range_bins: int = 64,
+        lidar_angle_bins_in: int = 128,
+        lidar_angle_tokens: int = 32,
     ):
         super().__init__()
         self.modalities = tuple(modalities)
@@ -80,6 +83,9 @@ class MultimodalBeamLSTM(nn.Module):
             # same conv encoder as the transformer's, its angle columns concatenated like the camera strips
             self.radar_encoder = RadarEncoder(strip_dim, radar_range_bins, radar_angle_fft, radar_angle_bins)
             self.radar_frame_encoder = nn.Sequential(nn.GELU(), nn.Linear(radar_angle_bins * strip_dim, embed_dim))
+        if "lidar" in self.modalities:
+            self.lidar_encoder = RadarEncoder(strip_dim, lidar_range_bins, lidar_angle_bins_in, lidar_angle_tokens)
+            self.lidar_frame_encoder = nn.Sequential(nn.GELU(), nn.Linear(lidar_angle_tokens * strip_dim, embed_dim))
 
         self.lstm = nn.LSTM(
             input_size=embed_dim * len(self.modalities),
@@ -105,6 +111,8 @@ class MultimodalBeamLSTM(nn.Module):
             parts.append(self.frame_encoder(strips.flatten(2)))
         if "radar" in self.modalities:
             parts.append(self.radar_frame_encoder(self.radar_encoder(inputs["radar"]).flatten(2)))
+        if "lidar" in self.modalities:
+            parts.append(self.lidar_frame_encoder(self.lidar_encoder(inputs["lidar"]).flatten(2)))
 
         _, (h_n, _) = self.lstm(torch.cat(parts, dim=-1))
         return self.head(h_n[-1])
