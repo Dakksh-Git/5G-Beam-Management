@@ -67,6 +67,8 @@ frozen backbone -0.7 pts).
 | **All inputs, cross-fitted camera** | **57.4%** | **0.165** | **49.7%** | **0.314** |
 | Camera only, cross-fitted | 57.5% | 0.166 | 50.4% | 0.294 |
 
+![Scenario 9 camera results](docs/figures/camera_crossfit.png)
+
 - **Cross-fitted vs frozen camera, all inputs:** +2.9 pts top-1 at 1 step and +5.7 pts at 5 steps. Better in 5 of 5 folds both times. At 5 steps the dB loss drops by 0.19.
 - **Once the camera is cross-fitted, beam history and GPS add nothing** (57.4% against 57.5%).
 - **The variant used for validation features does not matter.** Using one inner backbone per validation pass instead of the mean gives results within 0.5 pts.
@@ -102,6 +104,8 @@ Scenario 31 has 7,012 samples in 52 passes, with users 11 to 85 m away (Scenario
 | All inputs (frozen camera) | 47.5% / **56.5%** | **0.086** | 43.9% / **55.4%** |
 | All inputs + radar | 45.3% / 52.8% | 0.165 | 42.4% / 48.6% |
 | Radar only | 26.0% / 29.8% | 1.261 | 26.3% / 29.4% |
+
+![Scenario 31 top-1 on all and link-present frames](docs/figures/s31_link_strata.png)
 
 - **GPS alone beats beam history** over all frames, because the users are far away and position predicts the beam; the beam history is noisy at low SNR. On link-present frames, beam history, GPS and all inputs are close (55.0 to 56.5%), with all inputs ahead.
 - The Scenario 31 camera numbers are still for the frozen backbone. The cross-fitted camera fine-tunes for Scenario 31 are running (`outputs/run_s31_camera_chain.ps1`).
