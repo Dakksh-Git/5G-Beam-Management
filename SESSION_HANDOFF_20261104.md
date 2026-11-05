@@ -497,3 +497,25 @@ Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-Ex
   - Full grid: Set B 4/8/16, history 1/4, 3 seeds, 150 epochs.
   - CPU with 4 threads and CUDA hidden, so it does not touch the GPU fine-tunes.
 - S31 camera chain: fold 0 inner 0 to 2 done (held top-1 vs outer-val: 0.461/0.453, 0.448/0.473, 0.456/0.450; consistent). Fine-tunes still due about 23:30.
+
+## 11m. S31 BM-Case1 results; my CPU job slowed the camera fine-tunes (2026-11-05 20:20)
+
+**S31 BM-Case1** (EXIT 0 at 18:51, 150 records). Link-present frames: 265 to 272 per fold.
+
+| Set B | model | top-1 all / link | dB all / link | served dB, Set B + 2, link |
+|---|---|---|---|---|
+| 4 | strongest of B | 1.8% / 1.9% | 0.94 / 2.07 | 1.60 |
+| 4 | MLP, 4 snapshots | 31.3% / 41.4% | 0.36 / 0.67 | 0.28 |
+| 8 | strongest of B | 14.1% / 14.9% | 0.36 / 0.66 | 0.30 |
+| 8 | MLP, 1 snapshot | 38.8% / 58.0% | 0.16 / 0.15 | 0.03 |
+| 16 | parabolic | 40.1% / 49.8% | 0.07 / 0.08 | 0.006 |
+| 16 | MLP, 1 snapshot | 52.7% / 66.2% | 0.06 / 0.05 | 0.004 |
+
+- The MLP beats parabolic in 5/5 folds on dB at every size (+12.6 to +26.4 pts top-1).
+- History helps only at Set B 4 (0.54 to 0.36 dB). This is the same pattern as S9.
+
+**Slowdown:** the S31 camera fine-tune is CPU-bound in its JPEG DataLoader, and the 4-thread BM-Case1 CPU job competed with it.
+- Per-inner run times: 1382, 1445, 1578 s before the job; 2822, 2739, **4751** s during it (16:08 to 18:51); 2113 s after, and about 2300 s for the run now in progress.
+- No memory pressure (RAM 11 of 24 GB free, 29 of 39.8 GB committed). The machine is on AC. CPU performance is 85% and the GPU is 67 C at 2.6 GHz, so the remaining slowdown is probably laptop heat.
+- New ETA: 12 inner runs after fold 1 inner 3, at about 2100 to 2300 s each, so fine-tunes finish about 03:30 to 04:00, and probe plus CV about 06:00 to 07:00 on 2026-11-06.
+- **Lesson:** do not run CPU jobs beside the camera fine-tune. Its DataLoader workers need the cores.
