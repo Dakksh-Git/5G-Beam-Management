@@ -91,7 +91,7 @@ def main():
     parser.add_argument("--label-suffix", default="")
     parser.add_argument("--seq-len", type=int, default=8)
     parser.add_argument("--folds", type=int, default=5)
-    parser.add_argument("--batch-size", type=int, default=512)
+    parser.add_argument("--batch-size", type=int, default=128, help="crossval.py's; a different size can flip near-ties")
     parser.add_argument("--link-db", type=float, default=3.0)
     args = parser.parse_args()
 
@@ -152,9 +152,11 @@ def main():
                         raise SystemExit("loader targets differ from dataset.beams[target_index]")
                     m = frame_metrics(logits, targets, powers)
                     orig = reported[key]["top1"]
-                    if abs(m["correct"].mean() - orig) > 1e-6:
+                    flipped = abs(m["correct"].mean() - orig) * len(targets)
+                    if flipped > 1.5:  # one frame may flip on a numerical near-tie; more means wrong data or weights
                         raise SystemExit(f"{path.name}: top1 {m['correct'].mean():.6f} != reported {orig:.6f}; wrong data or weights")
-                    rec = {"config": label, "horizon": horizon, "fold": fold, "seed": seed, "floor": floor}
+                    rec = {"config": label, "horizon": horizon, "fold": fold, "seed": seed, "floor": floor,
+                           "top1_frames_off_vs_reported": int(round(flipped))}
                     rec.update({s: summarise(m, mask) for s, mask in strata.items()})
                     with out_jsonl.open("a") as fh:
                         fh.write(json.dumps(rec) + "\n")
