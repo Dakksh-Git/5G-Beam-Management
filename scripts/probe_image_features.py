@@ -64,12 +64,14 @@ def main():
         default=["_ft_fold"],
         help="per-fold feature suffixes to probe besides frozen, e.g. _ft_fold _oof_fold (cross-fitted)",
     )
+    parser.add_argument("--scenario-dir", default="data/raw/deepsense6g/scenario9")
+    parser.add_argument("--csv-name", default="scenario9.csv")
     args = parser.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    ds = DeepSense6GBeamDataset(seq_len=8, horizon=1)
+    ds = DeepSense6GBeamDataset(args.scenario_dir, args.csv_name, seq_len=8, horizon=1)
     folds = kfold_indices(ds, 5, seed=0)
-    scenario_dir, cache_dir, bins = "data/raw/deepsense6g/scenario9", "data/processed/deepsense6g", 16
+    scenario_dir, cache_dir, bins = args.scenario_dir, "data/processed/deepsense6g", 16
     frozen = np.load(image_feature_path(scenario_dir, cache_dir, bins))
 
     print(f"{'fold':>4} {'features':>10} {'B (bb-seen)':>12} {'held-out':>10} {'B - held':>9}")

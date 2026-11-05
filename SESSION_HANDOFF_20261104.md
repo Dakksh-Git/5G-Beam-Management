@@ -417,3 +417,20 @@ camprob_a (4 configs) and camprobm (3 configs) are done; camprob_b (tf_all, lstm
   - "Within 1 dB" is about 0.99 on all frames, so it is not informative on S31; quote top-1 and dB on link-present frames.
   - Radar hurts on link frames too (dB mean doubles).
 - S31 camera is still the frozen features. The S9 fix (camprob) needs S31 inner fine-tunes (hours of GPU) before it can apply here.
+
+## 11g. Scenario 9 camera comparison complete; Scenario 31 camera fix started (2026-11-05 14:10)
+
+- camprob_b finished at 13:18 (EXIT 0). Full S9, h1 / h5 top-1 and dB:
+  - tf_all_camprob 0.574 / 0.497 (dB 0.165 / 0.314), against tf_all 0.545 / 0.440 (0.199 / 0.505).
+  - Paired: +2.9 pts h1, +5.7 pts h5, 5/5 folds; dB -0.034 h1, -0.191 h5.
+  - tf_all_radar_camprob 0.559 / 0.486. Radar still costs 1.2 to 2.0 pts with the fixed camera (0/5 folds better).
+  - tf_all_camprob vs tf_image_camprob: -0.07 pts h1, -0.7 pts h5. Beam and GPS add nothing once the fixed camera is in.
+  - camprob vs camprobm: within 0.05 pts.
+- The GPU sat idle 13:19 to 14:09 (I had not queued a follow-up job).
+- **S31 camera fix running:** `outputs/run_s31_camera_chain.ps1`, log `outputs/s31_camera_chain.log`.
+  1. `finetune_image_backbone_oof.py --logits-only` (new flag: no outer `_ft` backbone or 512-d file needed), 20 inner runs, ckpt `outputs/crossval_s31/oof_ckpt` (kept apart from S9's).
+  2. `make_camprob_features.py`.
+  3. Probe (`probe_image_features.py` now takes `--scenario-dir/--csv-name`), output `outputs/probe_s31_camprob.log`. **Check it before trusting the CV.**
+  4. S31 CV of 6 camera configs, into `outputs/crossval_s31/results_camprob.jsonl`.
+  - ETA: fine-tunes 13 to 18 h (S9 was about 40 min per inner run), so about 04:00 to 08:00 on 2026-11-06, then about 2 to 3 h of CV.
+- Then rescore with `rescore_checkpoints.py --results outputs/crossval_s31/results_camprob.jsonl --image-suffix-per-fold _camprob_oof_fold --label-suffix _camprob` to get link-present numbers.
