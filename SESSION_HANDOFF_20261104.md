@@ -365,3 +365,29 @@ The evening's results, already in `outputs/crossval/`, are not yet in the README
   - `run_camprob_b.ps1`: camprob tf_all, lstm_all_radar, tf_all_radar, `results_camprob_b.jsonl`; starts when camprobm exits.
   - `run_camprob_chain.ps1` is superseded (killed before it started anything).
   - Concatenate results_camprob_a/b (plus the S9 baseline file) before `--summarize --pairs`.
+
+## 11e. Camera fix results, Scenario 9 (2026-11-05 12:30)
+
+camprob_a (4 configs) and camprobm (3 configs) are done; camprob_b (tf_all, lstm_all_radar, tf_all_radar) is still running. Summary built from results_v2 (the `_oof` rows dropped) plus results_camprob_a and results_camprobm.
+
+| config (h1) | top-1 | dB loss | <=1 dB |
+|---|---|---|---|
+| tf_beam (no camera) | 0.536 | 0.224 | 0.940 |
+| tf_beam_image, frozen camera | 0.545 | 0.200 | 0.953 |
+| tf_beam_image_ft (leaky) | 0.509 | 0.259 | 0.934 |
+| **tf_image_camprob** | **0.575** | **0.166** | **0.965** |
+| **tf_beam_image_camprob** | **0.575** | **0.164** | **0.963** |
+| lstm_image_camprob | 0.561 | 0.184 | 0.960 |
+| lstm_all_camprob | 0.556 | 0.197 | 0.954 |
+| tf_image_camprobm (check) | 0.571 | 0.175 | 0.961 |
+
+- Paired, h1, all 5/5 folds better:
+  - camprob vs frozen: +3.0 to +3.6 pts top-1, -0.04 to -0.06 dB.
+  - tf_beam_image_camprob vs tf_beam: +3.9 pts (s.e. 0.1).
+- h5:
+  - tf_image_camprob 0.504 / 0.29 dB; tf_beam 0.449 / 0.48 dB; frozen tf_beam_image 0.449 / 0.48 dB.
+  - tf_beam_image_camprob vs tf_beam: +5.0 pts, 5/5 folds.
+- camprob vs camprobm: +0.4 pts top-1 (3/5 folds), -0.009 dB (5/5). Small, so the result does not depend on the variant.
+- **The camera is now a real contributor**, the headline the user wanted. The leak-free fine-tuned camera beats frozen and beam-only, and helps most at the longer horizon.
+- Beam history adds nothing over camera probabilities at h1 (0.575 vs 0.575).
+- The `_ft` rows are partial (3 to 6 runs), so only the frozen comparison is full-strength.
