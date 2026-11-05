@@ -8,6 +8,10 @@ Figures:
   beamwidth  how much power a beam k positions off the best one loses (power vectors)
   radar      one frame: camera, range-angle and range-velocity maps; plus the radar
              peak angle vs measured best beam over 400 random frames
+  camera     Scenario 9: top-1 and dB loss at 1 and 5 steps, cross-fitted camera vs frozen
+             camera vs beam history (results_v2 + results_camprob_*.jsonl)
+  s31        Scenario 31: top-1 on all frames vs link-present frames (SNR >= 3 dB), from
+             outputs/crossval_s31/rescored.jsonl
 
 Colours: reference palette slots 1-3 (blue, orange, aqua; validated all-pairs, light
 mode) for models, neutral greys for the non-learned baselines; every line is labelled
@@ -178,8 +182,86 @@ def radar():
     save(fig, "radar_input")
 
 
+def _runs(paths, label, horizon, key="top1"):
+    vals = []
+    for path in paths:
+        for line in Path(path).open():
+            r = json.loads(line)
+            if r["config"] == label and r["horizon"] == horizon:
+                vals.append(r[key])
+    return np.array(vals)
+
+
+def camera():
+    files = ["outputs/crossval/results_v2.jsonl", "outputs/crossval/results_camprob_a.jsonl",
+             "outputs/crossval/results_camprob_b.jsonl"]
+    models = [  # (label, config, colour): blue = the cross-fitted camera, greys = references
+        ("Beam history only", "tf_beam", BASE_2),
+        ("All inputs, frozen camera", "tf_all", BASE_1),
+        ("All inputs, cross-fitted camera", "tf_all_camprob", BLUE),
+        ("Camera only, cross-fitted", "tf_image_camprob", BLUE),
+    ]
+    fig, axes = plt.subplots(2, 2, figsize=(9.2, 5.4), sharey=True)
+    for col, horizon in enumerate((1, 5)):
+        for row, (key, xlabel, scale) in enumerate((("top1", "top-1 accuracy (%)", 100), ("rsrp_diff_db", "L1-RSRP difference (dB), lower is better", 1))):
+            ax = axes[row, col]
+            for i, (name, cfg, colour) in enumerate(models):
+                v = _runs(files, cfg, horizon, key) * scale
+                assert len(v) == 15, (cfg, horizon, len(v))
+                y = len(models) - 1 - i
+                # dot + whisker: an axis that does not start at zero is honest for points, not for bars
+                ax.errorbar(v.mean(), y, xerr=v.std(), color=INK_2, linewidth=1, capsize=3, zorder=2)
+                ax.plot(v.mean(), y, "o", markersize=9, color=colour, markeredgecolor=SURFACE, markeredgewidth=2, zorder=3)
+                ax.text(v.mean() + v.std() + (0.6 if scale == 100 else 0.012), y,
+                        f"{v.mean():.1f}" if scale == 100 else f"{v.mean():.2f}", va="center", fontsize=8.5, color=INK)
+            ax.set_yticks(range(len(models)), [m[0] for m in reversed(models)])
+            ax.grid(axis="y", visible=False)
+            ax.set_xlabel(xlabel, fontsize=9)
+            ax.set_axisbelow(True)
+            ax.set_ylim(-0.6, len(models) - 0.4)
+            ax.set_xlim((40, 62) if scale == 100 else (0.1, 0.68))
+            if row == 0:
+                ax.set_title(f"{horizon} step{'s' if horizon > 1 else ''} ahead")
+    fig.suptitle("Scenario 9: the leak-free (cross-fitted) camera is the strongest input",
+                 x=0.01, ha="left", fontsize=12, fontweight="semibold")
+    fig.text(0.01, -0.02, "Transformer, 5-fold cross-validation by pass x 3 seeds (15 runs per point; whisker = 1 s.d.). "
+             "Cross-fitted vs frozen camera, all inputs: +2.9 / +5.7 pts top-1, better in 5/5 folds.",
+             fontsize=8, color=INK_2)
+    fig.tight_layout()
+    save(fig, "camera_crossfit")
+
+
+def s31():
+    rows = [json.loads(line) for line in Path("outputs/crossval_s31/rescored.jsonl").open()]
+    models = [("Beam history", "tf_beam"), ("GPS only", "tf_gps"), ("All inputs", "tf_all"),
+              ("All inputs + radar", "tf_all_radar"), ("Camera only (frozen)", "tf_image"), ("Radar only", "tf_radar")]
+    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.6), sharey=True)
+    for ax, horizon in zip(axes, (1, 5)):
+        for i, (name, cfg) in enumerate(models):
+            y = len(models) - 1 - i
+            for off, stratum, colour in ((0.19, "all", BLUE), (-0.19, "link", ORANGE)):
+                v = np.array([r[stratum]["top1"] for r in rows if r["config"] == cfg and r["horizon"] == horizon]) * 100
+                assert len(v) == 15, (cfg, horizon, stratum, len(v))
+                ax.barh(y + off, v.mean(), height=0.36, color=colour, edgecolor=SURFACE, linewidth=2,
+                        label={"all": "all frames", "link": "link-present frames (SNR >= 3 dB, 19%)"}[stratum] if i == 0 and horizon == 1 else None)
+                ax.text(v.mean() + 0.8, y + off, f"{v.mean():.1f}", va="center", fontsize=8, color=INK)
+        ax.set_yticks(range(len(models)), [m[0] for m in reversed(models)])
+        ax.grid(axis="y", visible=False)
+        ax.set_xlim(0, 66)
+        ax.set_axisbelow(True)
+        ax.set_xlabel("top-1 accuracy (%)", fontsize=9)
+        ax.set_title(f"{horizon} step{'s' if horizon > 1 else ''} ahead")
+    fig.legend(loc="upper left", bbox_to_anchor=(0.01, 0.93), ncol=2, fontsize=8.5, frameon=False)
+    fig.suptitle("Scenario 31 (low SNR): GPS leads on all frames; all inputs lead where the link is present",
+                 x=0.01, ha="left", fontsize=12, fontweight="semibold")
+    fig.text(0.01, -0.03, "Transformer, 5-fold cross-validation by pass x 3 seeds, mean of 15 runs, rescored per frame "
+             "from the saved checkpoints (scripts/rescore_checkpoints.py).", fontsize=8, color=INK_2)
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    save(fig, "s31_link_strata")
+
+
 def main():
-    figures = {"overhead": overhead, "beamwidth": beamwidth, "radar": radar}
+    figures = {"overhead": overhead, "beamwidth": beamwidth, "radar": radar, "camera": camera, "s31": s31}
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", nargs="+", choices=list(figures), default=list(figures))
     for name in parser.parse_args().only:
