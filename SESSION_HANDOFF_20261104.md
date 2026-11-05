@@ -546,3 +546,24 @@ The user said to use more of the machine. State at 03:00:
   now waits for `S31_OOF_FT_EXIT`, then runs (resumes; skips the 3 done runs). Results
   `outputs/crossval_s31/results_lidar.jsonl`, log `outputs/s31_lidar.log`. It will co-run with the
   camprob CV. Later: a camprob + LiDAR config (tf_all_lidar with `--image-suffix-per-fold`).
+
+### 11n addendum (03:00): overnight safety
+
+- **Incident:** the first queued LiDAR waiter had a mangled path (`outputss31_...`). Select-String
+  threw a terminating error inside the `while` condition, which in PowerShell leaves the loop, so the
+  LiDAR CV started at ~02:49 beside the fine-tune. It was killed at 02:58; `results_lidar.jsonl` still
+  holds the 3 finished runs, which the resume will skip. The waiter in `run_s31_lidar.ps1` now reads the log in
+  try/catch with an explicit flag, so a read error can't end the wait early.
+- **`outputs/supervise_s31_night.ps1`** (log `outputs/supervise_s31_night.log`) runs detached.
+  It holds an ES_SYSTEM_REQUIRED power request, so the plan's 3 h idle hibernate (AC and DC
+  0x2a30 s) can't fire; sleep on AC is already "never", and no settings were changed. Every 2 min
+  it checks camera / soft / lidar. If a job's powershell is gone without its final EXIT line
+  (S31_CAMPROB_CV_EXIT, S31_SOFT_CV_EXIT, S31_LIDAR_CV_EXIT), it relaunches that job's script, at
+  most 3 times; all three resume. It exits after the last EXIT line.
+- **Not covered:**
+  - Closing the lid (its action is a hidden setting and couldn't be read).
+  - A forced Windows Update restart (none was pending at 03:00).
+  - Unplugging: battery at 76%.
+- **Process tree:** the chain powershells have no live parent and aren't in a job object, so they don't
+  depend on the Claude Code session. The python children sit in the venv launcher's own job, which
+  is normal.
