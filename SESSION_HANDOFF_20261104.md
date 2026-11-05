@@ -335,3 +335,18 @@ The evening's results, already in `outputs/crossval/`, are not yet in the README
   1. Use the cross-fitted 64-way camera **probabilities** (`camlogits_oof`) as the camera input, not the 512-d embedding. These are already saved, and train and validation are on the same scale.
   2. As a check, also try per-pass inner-backbone validation embeddings (validation pass p gets its embedding from inner backbone p mod 4), so train and validation come from the same mixture. Inner checkpoints are in `outputs/crossval/oof_ckpt/`.
   3. Re-run the probe; it passes only if the gap is about 0 and held-out accuracy is at or above frozen.
+
+## 11c. Camera fix: cross-fitted camera probabilities pass the probe (2026-11-05 10:05)
+
+- `scripts/make_camprob_features.py` (CPU, about 1 minute) turns the saved inner-backbone logits into a (n, 1, 64) camera input per outer fold, in two variants:
+  - `_camprob_oof`: validation = mean probability of the 4 inner backbones;
+  - `_camprobm_oof`: validation pass = one inner backbone, matched by pass, the same mixture as the training rows.
+- `scripts/crossval.py` now sizes the camera encoder from the feature file's shape. The default 16x512 files behave exactly as before.
+- Probe (`outputs/probe_camprob.log`), mean B minus held-out:
+  - frozen -0.007; camprob -0.013; camprobm +0.007. Both pass.
+  - Held-out probe accuracy 0.55 to 0.60 (camprob) and 0.53 to 0.57 (camprobm), against frozen 0.53 to 0.56.
+- Camera-only single-frame validation top-1 (argmax of the probabilities): 0.57 to 0.63 (mean of 4), 0.53 to 0.60 (matched).
+- Queued and detached: `outputs/run_camprob_chain.ps1`, log `outputs/camprob_chain.log`. It waits for S31_CV_EXIT, then runs:
+  - camprob on the 7 camera configs;
+  - camprobm on lstm_image, tf_image and tf_all as a check.
+- **Headline choice:** camprob (the ensemble is what you would deploy). Report camprobm beside it; if the two disagree by more than the seed spread, say so.
