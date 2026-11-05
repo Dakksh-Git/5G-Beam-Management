@@ -434,3 +434,33 @@ camprob_a (4 configs) and camprobm (3 configs) are done; camprob_b (tf_all, lstm
   4. S31 CV of 6 camera configs, into `outputs/crossval_s31/results_camprob.jsonl`.
   - ETA: fine-tunes 13 to 18 h (S9 was about 40 min per inner run), so about 04:00 to 08:00 on 2026-11-06, then about 2 to 3 h of CV.
 - Then rescore with `rescore_checkpoints.py --results outputs/crossval_s31/results_camprob.jsonl --image-suffix-per-fold _camprob_oof_fold --label-suffix _camprob` to get link-present numbers.
+
+## 11h. PAUSED at the user's request (2026-11-05 14:16). How to resume
+
+Nothing is running: no GPU job, no chain, no demo server. Stopped:
+- `run_s31_camera_chain.ps1` and its fine-tune (fold 0 inner 0, epoch 2 of 8; about 6 minutes lost, no inner run had finished);
+- the old download/disk watcher;
+- the demo `http.server` on 8791.
+
+**Resume the S31 camera fix** (finished inner runs in `outputs/crossval_s31/oof_ckpt` are skipped, so it is safe to rerun at any time):
+
+```
+Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','C:\5G-Beam-Management\outputs\run_s31_camera_chain.ps1'
+```
+
+- Log: `outputs/s31_camera_chain.log`.
+- About 32 min per inner run x 20, so about 11 h of fine-tunes, then the probe and about 2 to 3 h of CV.
+- Check `outputs/probe_s31_camprob.log` (gap about 0) before trusting the CV, then rescore (section 11g).
+- Before launching, check committed memory (`Win32_OperatingSystem`) against 39.8 GB. The fine-tune uses 4 DataLoader workers, about 10 GB in total, and Chrome is the other big user.
+
+**Demo:** `python -m http.server 8791 --bind 127.0.0.1 -d demo` (never 8765).
+
+**State of the work:**
+- Done: S9 camera fix (11e, 11g); S31 CV and per-frame rescoring (11d, 11f).
+- Remaining:
+  - S31 camera fix (above);
+  - README and figures with the camera, radar, soft-label and S31 results;
+  - demo stage 2: prediction overlays, using `rescored_frames.npz`. S9 still needs the same rescoring of the camprob checkpoints;
+  - train on S9, test on S31;
+  - 3D LiDAR encoder;
+  - DT31 sim-to-real.
