@@ -464,3 +464,8 @@ Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-Ex
   - train on S9, test on S31;
   - 3D LiDAR encoder;
   - DT31 sim-to-real.
+
+## 11i. Resumed (2026-11-05 14:54); correction to 11h
+
+- **Correction:** the pause was at 14:53, not 14:16 (14:16 was my mistake when writing 11h). By then fold 0 inner 0 had **finished** (14:35; held top-1 0.461 against outer-val 0.453, consistent, so no leakage). Inner 1 was about 18 minutes in, and only that was lost.
+- Resumed `outputs/run_s31_camera_chain.ps1` at 14:54. Inner 0 is skipped. 19 inner runs left at about 25 to 32 min each, so fine-tunes end about 23:00 to 01:00, then probe plus CV, results about 02:00 to 04:00 on 2026-11-06.
