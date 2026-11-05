@@ -35,6 +35,81 @@ data/raw/              downloaded datasets (gitignored)
 outputs/                checkpoints + tensorboard logs (gitignored)
 ```
 
+## Status (2026-11-05)
+
+Details, commands and the full run log: **`SESSION_HANDOFF_20261104.md`** sections 9 to 11i.
+All numbers are 5-fold cross-validation over whole passes x 3 seeds (15 runs per
+configuration), last-epoch weights, and paired comparisons on the same folds and seeds.
+"dB" is the 3GPP TR 38.843 L1-RSRP difference of the top-1 predicted beam (lower is better).
+
+### Camera: leak-free fine-tuned camera is now the strongest input (Scenario 9)
+
+A ResNet-18 fine-tuned on the training passes made the sequence models *worse* (see
+2026-09-30 below). A linear probe confirmed the cause: features of frames the backbone
+was trained on are much easier than features of unseen frames (probe gap +25.5 pts;
+frozen backbone -0.7 pts).
+
+- **Fix that failed:** out-of-fold 512-d embeddings from 4 inner backbones per fold.
+  - The probe gap stayed at +16.5 pts.
+  - Each inner backbone has its own unaligned embedding space, so training and validation features came from different distributions.
+- **Fix that works:** cross-fit the backbones' 64-way beam **probabilities** instead.
+  - Each training frame gets the probabilities of the inner backbone that never saw its pass.
+  - Validation frames get the mean of the 4 inner backbones.
+  - Probabilities mean the same thing whichever backbone produced them, so this is classic stacking.
+  - Probe gap -1.3 pts (frozen: -0.7).
+  - Scripts: `scripts/finetune_image_backbone_oof.py`, then `scripts/make_camprob_features.py`.
+
+| Scenario 9, transformer | 1 step: top-1 | dB | 5 steps: top-1 | dB |
+|---|---|---|---|---|
+| Beam history only | 53.6% | 0.224 | 44.9% | 0.483 |
+| All inputs, frozen camera | 54.5% | 0.199 | 44.0% | 0.505 |
+| All inputs, fine-tuned camera (leaky; 3 runs) | 51.1% | 0.246 | n/a | n/a |
+| **All inputs, cross-fitted camera** | **57.4%** | **0.165** | **49.7%** | **0.314** |
+| Camera only, cross-fitted | 57.5% | 0.166 | 50.4% | 0.294 |
+
+- **Cross-fitted vs frozen camera, all inputs:** +2.9 pts top-1 at 1 step and +5.7 pts at 5 steps. Better in 5 of 5 folds both times. At 5 steps the dB loss drops by 0.19.
+- **Once the camera is cross-fitted, beam history and GPS add nothing** (57.4% against 57.5%).
+- **The variant used for validation features does not matter.** Using one inner backbone per validation pass instead of the mean gives results within 0.5 pts.
+
+### Radar: a consistent negative result
+
+FMCW radar is added as range-angle maps (`src/beammgmt/data/radar.py`). Its peak angle tracks the best beam (Spearman 0.93 on Scenario 9), and radar alone reaches 44 to 46% top-1. But adding radar to the other inputs **hurts**:
+- Scenario 9: -1.3 to -2.0 pts top-1, frozen or cross-fitted camera.
+- Scenario 31: -0.7 to -1.5 pts.
+
+No fold improves in most pairings. The information radar carries is already in the beam history and camera, and the extra input adds variance.
+
+### Soft labels
+
+Training on a soft target over all beams within 1 dB of the best (`--soft-tau-db 1`):
+- improves dB loss and the within-1-dB rate in 5 of 5 folds for every model and horizon (for example, all inputs at 5 steps: -0.10 dB);
+- costs 0.6 to 2 pts of top-3.
+
+### Scenario 31: low SNR, so results are reported on all frames and on link-present frames
+
+Scenario 31 has 7,012 samples in 52 passes, with users 11 to 85 m away (Scenario 9: 9 to 15 m). Its power vectors are nearly flat: only 19.4% of frames have a peak at least 3 dB above the noise floor. "Within 1 dB" is about 99% for every model, so it carries no information here.
+
+`scripts/rescore_checkpoints.py` re-predicts every checkpoint frame by frame:
+- it checks that it reproduces the reported top-1 exactly;
+- it floors picks on unmeasured beams at the worst measured beam, since the published NaN powers would otherwise give an infinite dB loss;
+- it stratifies by SNR.
+
+| Scenario 31, transformer | 1 step: top-1 all / link | dB link | 5 steps: top-1 all / link |
+|---|---|---|---|
+| Persistence | 37.5% / n/a | n/a | 20.9% / n/a |
+| Beam history | 44.8% / 55.3% | 0.101 | 41.4% / 54.4% |
+| GPS only | **49.4%** / 55.0% | 0.109 | **47.6%** / 54.3% |
+| All inputs (frozen camera) | 47.5% / **56.5%** | **0.086** | 43.9% / **55.4%** |
+| All inputs + radar | 45.3% / 52.8% | 0.165 | 42.4% / 48.6% |
+| Radar only | 26.0% / 29.8% | 1.261 | 26.3% / 29.4% |
+
+- **GPS alone beats beam history** over all frames, because the users are far away and position predicts the beam; the beam history is noisy at low SNR. On link-present frames, beam history, GPS and all inputs are close (55.0 to 56.5%), with all inputs ahead.
+- The Scenario 31 camera numbers are still for the frozen backbone. The cross-fitted camera fine-tunes for Scenario 31 are running (`outputs/run_s31_camera_chain.ps1`).
+
+### Demo
+
+A multimodal viewer (camera, satellite map, 64-beam power, 2D/3D LiDAR, range-angle and range-Doppler) is built: `demo/`, plan in `docs/DEMO_DASHBOARD_PLAN.md`. Prediction overlays are next.
+
 ## Status (2026-11-04)
 
 Current state, results and open decisions: **`SESSION_HANDOFF_20261104.md`**. In short:
@@ -253,8 +328,8 @@ frames (nested fine-tuning, ~5x the ~2.5 h fine-tuning cost), or end-to-end trai
 
 ### Next
 
-- Decide how to use a fine-tuned camera backbone without the train/val feature shift
-  (out-of-fold features, lighter fine-tuning, or end-to-end), or stay with frozen.
+- ~~Decide how to use a fine-tuned camera backbone~~: done, cross-fitted camera
+  probabilities (Status 2026-11-05).
 - Bounding boxes provided with the scenario as a camera input; then LiDAR/radar.
 - DeepMIMO: make the task harder than persistence (larger stride between snapshots
   and/or more antennas/beams), report accuracy on beam-change windows separately, and

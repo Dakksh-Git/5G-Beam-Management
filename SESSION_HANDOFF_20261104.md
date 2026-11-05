@@ -469,3 +469,8 @@ Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-Ex
 
 - **Correction:** the pause was at 14:53, not 14:16 (14:16 was my mistake when writing 11h). By then fold 0 inner 0 had **finished** (14:35; held top-1 0.461 against outer-val 0.453, consistent, so no leakage). Inner 1 was about 18 minutes in, and only that was lost.
 - Resumed `outputs/run_s31_camera_chain.ps1` at 14:54. Inner 0 is skipped. 19 inner runs left at about 25 to 32 min each, so fine-tunes end about 23:00 to 01:00, then probe plus CV, results about 02:00 to 04:00 on 2026-11-06.
+
+## 11j. README updated; label correction (2026-11-05 15:20)
+
+- README has a new "Status (2026-11-05)" section: camera fix, radar negative, soft labels, S31 with link-present strata, demo.
+- **Correction:** `tf_gps` is **GPS only** (`protocol.py`: `("transformer", ("gps",))`). My chat updates on 11-05 called it "GPS + beam history"; that was wrong. On S31, GPS alone (49.4%) beats beam history (44.8%) over all frames.
