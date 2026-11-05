@@ -519,3 +519,30 @@ Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-Ex
 - No memory pressure (RAM 11 of 24 GB free, 29 of 39.8 GB committed). The machine is on AC. CPU performance is 85% and the GPU is 67 C at 2.6 GHz, so the remaining slowdown is probably laptop heat.
 - New ETA: 12 inner runs after fold 1 inner 3, at about 2100 to 2300 s each, so fine-tunes finish about 03:30 to 04:00, and probe plus CV about 06:00 to 07:00 on 2026-11-06.
 - **Lesson:** do not run CPU jobs beside the camera fine-tune. Its DataLoader workers need the cores.
+
+## 11n. 2026-11-06 02:10-03:00: extra load, S31 soft labels, LiDAR modality
+
+The user said to use more of the machine. State at 03:00:
+
+- **S31 camera fine-tunes** (critical path): 16 of 20 inner runs done; fold 4 inner 0 running.
+  Fold 3 outer-val top-1 (0.39-0.42) sits below its held passes (0.47-0.51); both are unseen
+  data, and frozen tf_image is also lowest on fold 3 (0.401), so this reads as harder
+  validation passes, not leakage. The probe after the fine-tunes is still the leakage test.
+- **S31 soft-label CV** (`outputs/run_s31_soft.ps1`, log `outputs/s31_soft.log`, results
+  `outputs/crossval_s31/results_soft.jsonl`): tf_gps, tf_all, tf_beam, lstm_all, lstm_beam with
+  `--soft-tau-db 1.0 --label-suffix _soft1db`, 150 runs, ~20 s each. Co-running it did not slow
+  the fine-tune (epoch 180 s vs 174 s before). S31 has no all-zero power rows, so soft targets are
+  finite (79 rows have some unmeasured beams, which get zero target mass).
+- **LiDAR modality** (commit `87ad919`): `scripts/extract_lidar_features.py` ->
+  `data/processed/deepsense6g/scenario31_lidar_pa128_r64.npy` (+ .json), 92 s for 7012 scans.
+  Full-circle polar BEV (64 x 1 m range, 128 x 2.8 deg azimuth), above-ground points
+  (-1.0 < z < 3.0; sensor ~1.4 m up), signed log residual vs per-cell median over all frames,
+  seam auto-placed at 59 deg (least temporal activity, label-free). No sector crop, on purpose.
+  Sanity: mean residual per beam group moves monotonically 225 -> 177 deg and 11 -> 25 m for
+  beams 0-39; beams 40+ are >30 m away, returns sparse, signal weak. Configs tf_lidar,
+  lstm_lidar, tf_beam_lidar, tf_image_lidar, tf_all_lidar, lstm_all_lidar; 79 tests pass.
+- **LiDAR CV must not co-run with the image fine-tune**: it doubled the fine-tune epoch
+  (650 s vs ~300 s) and itself ran ~9 min/run. Stopped after 3 runs; `outputs/run_s31_lidar.ps1`
+  now waits for `S31_OOF_FT_EXIT`, then runs (resumes; skips the 3 done runs). Results
+  `outputs/crossval_s31/results_lidar.jsonl`, log `outputs/s31_lidar.log`. It will co-run with the
+  camprob CV. Later: a camprob + LiDAR config (tf_all_lidar with `--image-suffix-per-fold`).
