@@ -77,6 +77,9 @@ def main():
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--ckpt-dir", default="outputs/crossval/oof_ckpt")
     parser.add_argument("--log", default="outputs/crossval/finetune_oof.jsonl")
+    parser.add_argument("--logits-only", action="store_true",
+                        help="skip the outer _ft backbone and the 512-d feature file; keep the inner logits that "
+                             "scripts/make_camprob_features.py needs (the 512-d OOF features failed the probe)")
     args = parser.parse_args()
 
     device = args.device
@@ -99,7 +102,7 @@ def main():
             continue
 
         outer_ft = image_feature_path(scenario_dir, args.cache_dir, args.width_bins, f"_ft_fold{fold}")
-        if not outer_ft.exists():
+        if not args.logits_only and not outer_ft.exists():
             raise FileNotFoundError(f"{outer_ft} missing -- run scripts/finetune_image_backbone.py first")
 
         val_passes = np.unique(dataset.group_ids[val_windows])
@@ -152,6 +155,9 @@ def main():
             val_logprob_sum = val_lp.exp() if val_logprob_sum is None else val_logprob_sum + val_lp.exp()
 
         # Assemble the fold's arrays.
+        if args.logits_only:
+            print(f"fold {fold}: inner runs done (logits only)", flush=True)
+            continue
         features = np.load(outer_ft)  # outer backbone; only its validation rows are kept
         if features.shape[0] != n:
             raise ValueError(f"{outer_ft} has {features.shape[0]} rows, dataset has {n}")
