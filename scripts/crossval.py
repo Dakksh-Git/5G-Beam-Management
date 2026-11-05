@@ -89,7 +89,10 @@ def run(args):
                     if (label, horizon, fold, seed) in done:
                         continue
                     set_seed(seed)
-                    model = build_model(kind, config_modalities, dataset.num_beams, args.seq_len)
+                    extra = {}
+                    if "image" in config_modalities:  # (n, strips, dim): 16x512 ResNet strips, or 1x64 camera log-probs
+                        extra = {"image_width_bins": dataset.image_features.shape[1], "image_feature_dim": dataset.image_features.shape[2]}
+                    model = build_model(kind, config_modalities, dataset.num_beams, args.seq_len, **extra)
                     train_loader = WindowBatches(
                         dataset, train_idx, args.batch_size, shuffle=True, device=device, seed=seed, soft_tau_db=args.soft_tau_db
                     )
