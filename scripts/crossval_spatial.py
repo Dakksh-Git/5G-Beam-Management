@@ -42,6 +42,7 @@ from beammgmt.eval.spatial import (
     uniform_set_b,
 )
 from beammgmt.utils.seed import set_seed
+from rescore_checkpoints import noise_floor  # scripts/ is on sys.path when run as a script
 
 EXTRAS = (0, 1, 2, 4, 8)
 
@@ -54,6 +55,25 @@ def evaluate(logits: torch.Tensor, beams: torch.Tensor, powers: torch.Tensor, se
         loss = served_loss_with_set_b(logits, powers, set_b, k)
         out[f"served_db_x{k}"] = loss.mean().item()
         out[f"served_1db_x{k}"] = (loss <= 1.0).float().mean().item()
+    return out
+
+
+def floor_unmeasured(powers: np.ndarray) -> np.ndarray:
+    """Scoring copy of the power vectors: an unmeasured (NaN -> 0) beam counts as the frame's
+    weakest measured beam, so a pick on it is not an infinite dB loss (Scenario 31 has such
+    beams; Scenario 9 has none, so its numbers are unchanged). A frame with no measured beam
+    becomes flat (zero loss for any pick); there are 79 such rows in Scenario 31."""
+    measured_min = np.where(powers > 0, powers, np.inf).min(axis=-1, keepdims=True)
+    measured_min = np.where(np.isfinite(measured_min), measured_min, 1.0)
+    return np.where(powers > 0, powers, measured_min).astype(np.float32)
+
+
+def evaluate_strata(logits, beams, powers, set_b, link) -> dict:
+    """Metrics on every validation frame, plus `link_*` on link-present frames only."""
+    out = evaluate(logits, beams, powers, set_b)
+    if link is not None and link.any():
+        out.update({f"link_{k}": v for k, v in evaluate(logits[link], beams[link], powers[link], set_b).items()})
+        out["link_n"] = int(link.sum().item())
     return out
 
 
@@ -93,6 +113,13 @@ def summarize(path: Path):
     for key in sorted(groups):
         rs = groups[key]
         print(f"{key[0]:>2} {key[1]:>2} {key[2]:>4} {key[3]:>12} {len(rs):>3} " + " ".join(f"{np.mean([r[c] for r in rs]):>13.4f}" for c in cols))
+    if all("link_top1" in r for r in rows):
+        lcols = ["link_n", "link_top1", "link_rsrp_diff_db", "link_within_1db", "link_served_db_x2"]
+        print("\nLink-present frames only:")
+        print(f"{'L':>2} {'h':>2} {'|B|':>4} {'model':>12} " + " ".join(f"{c:>18}" for c in lcols))
+        for key in sorted(groups):
+            rs = groups[key]
+            print(f"{key[0]:>2} {key[1]:>2} {key[2]:>4} {key[3]:>12} " + " ".join(f"{np.mean([r[c] for r in rs]):>18.4f}" for c in lcols))
     # Fold-wise MLP vs parabolic (fold means over seeds)
     print("\nMLP minus parabolic, per fold (top-1 points / dB):")
     for (L, h, b, m) in sorted(groups):
@@ -125,6 +152,9 @@ def main():
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--results", default="outputs/crossval/spatial_results.jsonl")
     parser.add_argument("--summarize", action="store_true")
+    parser.add_argument("--scenario-dir", default="data/raw/deepsense6g/scenario9")
+    parser.add_argument("--csv-name", default="scenario9.csv")
+    parser.add_argument("--link-db", type=float, default=3.0, help="link-present: target peak >= noise floor + this")
     args = parser.parse_args()
 
     results = Path(args.results)
@@ -140,9 +170,11 @@ def main():
             done.add((r["fold"], r["history"], r["horizon"], r["set_b"], r["model"], r.get("seed")))
 
     device = args.device
-    ds = DeepSense6GBeamDataset()  # default windows: the partition crossval.py and the backbone scripts use
+    ds = DeepSense6GBeamDataset(args.scenario_dir, args.csv_name)  # default windows: crossval.py's partition
     folds = kfold_indices(ds, args.folds, seed=0)
     powers_all, beams_all, seq = ds.powers, ds.beams, ds.seq_index
+    scoring_powers = floor_unmeasured(powers_all)
+    snr_db = 10.0 * np.log10(np.maximum(powers_all.max(axis=1), 1e-12) / noise_floor(powers_all))
     mlp_name = "mlp" if args.soft_tau_db is None else f"mlp_soft{args.soft_tau_db:g}db"
 
     for fold, (_, val_windows) in enumerate(folds):
@@ -153,7 +185,8 @@ def main():
             target = starts + L - 1 + args.horizon
             is_val = np.isin(seq[target], val_passes)
             tr, va = np.where(~is_val)[0], np.where(is_val)[0]
-            p_va = torch.from_numpy(powers_all[target[va]]).to(device)
+            p_va = torch.from_numpy(scoring_powers[target[va]]).to(device)
+            link_va = torch.from_numpy(snr_db[target[va]] >= args.link_db).to(device)
             y_va = torch.from_numpy(beams_all[target[va]]).to(device)
             p_last_va = torch.from_numpy(powers_all[hist[va, -1]]).to(device)
 
@@ -164,7 +197,7 @@ def main():
                 for name, fn in (("best_b", best_in_set_b_logits), ("parabolic", parabolic_set_b_logits)):
                     if (fold, L, args.horizon, size, name, None) in done:
                         continue
-                    rec = {**base, "model": name, "seed": None, **evaluate(fn(p_last_va, set_b), y_va, p_va, set_b)}
+                    rec = {**base, "model": name, "seed": None, **evaluate_strata(fn(p_last_va, set_b), y_va, p_va, set_b, link_va)}
                     with open(results, "a") as f:
                         f.write(json.dumps(rec) + "\n")
 
@@ -185,7 +218,7 @@ def main():
                     model = train_mlp(x_tr, y_tr, ds.num_beams, args, seed, device)
                     with torch.no_grad():
                         logits = model(x_va)
-                    rec = {**base, "model": mlp_name, "seed": seed, **evaluate(logits, y_va, p_va, set_b)}
+                    rec = {**base, "model": mlp_name, "seed": seed, **evaluate_strata(logits, y_va, p_va, set_b, link_va)}
                     with open(results, "a") as f:
                         f.write(json.dumps(rec) + "\n")
                     print(

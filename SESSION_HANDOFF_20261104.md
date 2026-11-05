@@ -484,3 +484,16 @@ Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-Ex
 - Outputs: `outputs/crossval/rescored_{camprob_a,camprob_b,base}.jsonl` and `_frames.npz`. These are the validation-fold top-5 beams and probabilities for demo stage 2 (prediction overlay, "which input mattered").
 - On S9, about 94% of frames are link-present (SNR >= 3 dB), so the strata barely differ there.
 - Figures `docs/figures/camera_crossfit.png` and `s31_link_strata.png` are in the README (commit `219b593`).
+
+## 11l. Scenario 31 BM-Case1 on CPU, alongside the GPU fine-tunes (2026-11-05 16:10)
+
+- `scripts/crossval_spatial.py` now:
+  - takes `--scenario-dir/--csv-name`;
+  - scores with unmeasured (NaN to 0) beams floored at the frame's weakest measured beam (`floor_unmeasured`; S9 is unchanged because it has none);
+  - adds `link_*` metrics on link-present frames (`--link-db 3`; noise floor from `rescore_checkpoints.noise_floor`);
+  - prints a link-present table in `--summarize`.
+- Smoke test on S31 passed; 71 tests pass.
+- Running detached: `outputs/run_s31_spatial.ps1`, log `outputs/s31_spatial.log`, results in `outputs/crossval_s31/spatial_results.jsonl`.
+  - Full grid: Set B 4/8/16, history 1/4, 3 seeds, 150 epochs.
+  - CPU with 4 threads and CUDA hidden, so it does not touch the GPU fine-tunes.
+- S31 camera chain: fold 0 inner 0 to 2 done (held top-1 vs outer-val: 0.461/0.453, 0.448/0.473, 0.456/0.450; consistent). Fine-tunes still due about 23:30.
