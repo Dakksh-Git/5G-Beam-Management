@@ -474,3 +474,13 @@ Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-Ex
 
 - README has a new "Status (2026-11-05)" section: camera fix, radar negative, soft labels, S31 with link-present strata, demo.
 - **Correction:** `tf_gps` is **GPS only** (`protocol.py`: `("transformer", ("gps",))`). My chat updates on 11-05 called it "GPS + beam history"; that was wrong. On S31, GPS alone (49.4%) beats beam history (44.8%) over all frames.
+
+## 11k. Scenario 9 per-frame predictions for the demo (2026-11-05 15:21)
+
+- Rescored with `rescore_checkpoints.py`; all 360 runs reproduce reported top-1 exactly:
+  - camprob_a: 120 runs;
+  - camprob_b: 90 runs;
+  - base: 150 runs (tf_beam, tf_gps, tf_all, tf_all_radar, tf_image, frozen camera).
+- Outputs: `outputs/crossval/rescored_{camprob_a,camprob_b,base}.jsonl` and `_frames.npz`. These are the validation-fold top-5 beams and probabilities for demo stage 2 (prediction overlay, "which input mattered").
+- On S9, about 94% of frames are link-present (SNR >= 3 dB), so the strata barely differ there.
+- Figures `docs/figures/camera_crossfit.png` and `s31_link_strata.png` are in the README (commit `219b593`).
