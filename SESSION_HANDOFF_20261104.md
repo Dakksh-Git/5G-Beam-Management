@@ -350,3 +350,18 @@ The evening's results, already in `outputs/crossval/`, are not yet in the README
   - camprob on the 7 camera configs;
   - camprobm on lstm_image, tf_image and tf_all as a check.
 - **Headline choice:** camprob (the ensemble is what you would deploy). Report camprobm beside it; if the two disagree by more than the seed spread, say so.
+
+## 11d. Scenario 31 CV done; camera runs split in parallel (2026-11-05 10:30)
+
+- **S31 CV:** S31_CV_EXIT 0 at 10:25:50. 390 runs plus baselines, in `outputs/crossval_s31/results.jsonl`.
+  - h1 top-1: tf_gps 0.494, tf_all 0.475, lstm_all 0.458, lstm_beam 0.453, tf_beam_image 0.453, tf_all_radar 0.453, tf_beam 0.448, tf_beam_radar 0.436, tf_image 0.411, lstm_image 0.338 (+/-0.068, unstable), radar-only 0.26.
+  - Persistence: 0.375 at h1, 0.209 at h5.
+  - At h5, learned models hold up (tf_gps 0.476) while persistence halves.
+  - Radar again hurts in every pairing (-0.7 to -1.5 pts top-1, worse in 4-5/5 folds on top-3).
+- **rsrp_diff_db is inf** for every learned S31 config. Some S31 power vectors contain exact zeros, so a pick with zero power gives log10(0). The aggregates cannot be repaired: results.jsonl stores means only. **To do:** a rescoring script over `outputs/crossval_s31/checkpoints` that caps each frame's loss (or floors power at the vector's smallest positive value), reports the median, and stratifies by SNR / link-present (section 10). This is the pending "SNR-stratified rescoring". Until then, quote within_1db and power_ratio, which are finite.
+- **Camera runs now run as parallel jobs, each with its own results file** (measured: two crossval processes share the GPU with no slowdown):
+  - `run_camprobm.ps1`: camprobm on 3 configs, `outputs/crossval/results_camprobm.jsonl`, log `outputs/camprobm_chain.log`, started 10:16.
+  - `run_camprob_a.ps1`: camprob lstm_image, tf_image, tf_beam_image, lstm_all, `results_camprob_a.jsonl`, started 10:26.
+  - `run_camprob_b.ps1`: camprob tf_all, lstm_all_radar, tf_all_radar, `results_camprob_b.jsonl`; starts when camprobm exits.
+  - `run_camprob_chain.ps1` is superseded (killed before it started anything).
+  - Concatenate results_camprob_a/b (plus the S9 baseline file) before `--summarize --pairs`.
