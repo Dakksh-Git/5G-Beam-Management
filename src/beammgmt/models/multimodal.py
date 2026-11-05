@@ -3,7 +3,7 @@ from torch import nn
 
 from beammgmt.models.layers import RadarEncoder, SinusoidalPositionalEncoding
 
-MODALITIES = ("beam", "gps", "image", "radar")
+MODALITIES = ("beam", "gps", "image", "radar", "lidar")
 
 
 class MultimodalBeamTransformer(nn.Module):
@@ -43,6 +43,9 @@ class MultimodalBeamTransformer(nn.Module):
         radar_range_bins: int = 128,
         radar_angle_fft: int = 64,
         radar_angle_bins: int = 16,
+        lidar_range_bins: int = 64,
+        lidar_angle_bins_in: int = 128,
+        lidar_angle_tokens: int = 32,
     ):
         super().__init__()
         unknown = set(modalities) - set(MODALITIES)
@@ -64,6 +67,11 @@ class MultimodalBeamTransformer(nn.Module):
             self.radar_encoder = RadarEncoder(embed_dim, radar_range_bins, radar_angle_fft, radar_angle_bins)
             self.radar_column_embedding = nn.Parameter(torch.zeros(1, 1, radar_angle_bins, embed_dim))
             nn.init.trunc_normal_(self.radar_column_embedding, std=0.02)
+        if "lidar" in self.modalities:
+            # same conv-and-columns encoder as radar: one token per azimuth sector of the BEV map
+            self.lidar_encoder = RadarEncoder(embed_dim, lidar_range_bins, lidar_angle_bins_in, lidar_angle_tokens)
+            self.lidar_column_embedding = nn.Parameter(torch.zeros(1, 1, lidar_angle_tokens, embed_dim))
+            nn.init.trunc_normal_(self.lidar_column_embedding, std=0.02)
 
         self.modality_embedding = nn.ParameterDict(
             {m: nn.Parameter(torch.zeros(1, 1, embed_dim)) for m in self.modalities}
@@ -91,7 +99,8 @@ class MultimodalBeamTransformer(nn.Module):
 
         beam (B, seq_len) int64; gps (B, seq_len, gps_dim); image (B, seq_len,
         width_bins, image_feature_dim); radar (B, seq_len, range_bins, angle_fft)
-        standardised log-magnitude range-angle maps. A bare beam-history tensor is accepted for a
+        standardised log-magnitude range-angle maps; lidar (B, seq_len, range_bins,
+        angle_bins) standardised polar BEV residual maps. A bare beam-history tensor is accepted for a
         beam-only model. Keys for modalities the model wasn't built with are ignored.
         """
         if not isinstance(inputs, dict):
@@ -113,6 +122,10 @@ class MultimodalBeamTransformer(nn.Module):
             x = self.radar_encoder(inputs["radar"]) + self.radar_column_embedding  # (B, T, A, D)
             x = x + self.pos_encoding.pe[:, : x.size(1)].unsqueeze(2)
             tokens.append(x.flatten(1, 2) + self.modality_embedding["radar"])  # (B, T*A, D)
+        if "lidar" in self.modalities:
+            x = self.lidar_encoder(inputs["lidar"]) + self.lidar_column_embedding  # (B, T, S, D)
+            x = x + self.pos_encoding.pe[:, : x.size(1)].unsqueeze(2)
+            tokens.append(x.flatten(1, 2) + self.modality_embedding["lidar"])  # (B, T*S, D)
 
         batch_size = tokens[0].size(0)
         cls = self.cls_token.expand(batch_size, -1, -1)

@@ -34,6 +34,13 @@ CONFIGS = {
     "tf_image_radar": ("transformer", ("image", "radar")),
     "lstm_all_radar": ("lstm", ("beam", "gps", "image", "radar")),
     "tf_all_radar": ("transformer", ("beam", "gps", "image", "radar")),
+    # LiDAR exists from Scenario 31 on (polar BEV maps, scripts/extract_lidar_features.py)
+    "lstm_lidar": ("lstm", ("lidar",)),
+    "tf_lidar": ("transformer", ("lidar",)),
+    "tf_beam_lidar": ("transformer", ("beam", "lidar")),
+    "tf_image_lidar": ("transformer", ("image", "lidar")),
+    "lstm_all_lidar": ("lstm", ("beam", "gps", "image", "lidar")),
+    "tf_all_lidar": ("transformer", ("beam", "gps", "image", "lidar")),
 }
 
 # Order of the summary-table columns. `rsrp_diff_db` and `within_1db` are the 3GPP TR

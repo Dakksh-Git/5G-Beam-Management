@@ -47,7 +47,7 @@ def run(args):
 
     # beam history is always loaded: the baselines need it
     needed = {"beam"} | {m for name in args.configs for m in CONFIGS[name][1]}
-    modalities = tuple(m for m in ("beam", "gps", "image", "radar") if m in needed)
+    modalities = tuple(m for m in ("beam", "gps", "image", "radar", "lidar") if m in needed)
 
     for horizon in args.horizons:
         dataset = DeepSense6GBeamDataset(
