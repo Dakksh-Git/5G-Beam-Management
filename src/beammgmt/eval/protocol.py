@@ -55,6 +55,21 @@ def build_model(kind: str, modalities: tuple[str, ...], num_beams: int, seq_len:
     return MultimodalBeamTransformer(num_beams=num_beams, modalities=modalities, max_seq_len=seq_len, **extra)
 
 
+def model_extras(kind: str, modalities: tuple[str, ...], dataset, recipe: str = "v1", strip_dim: int = 64) -> dict:
+    """Constructor arguments a config needs beyond (kind, modalities): input sizes read off the
+    dataset, plus the v2 recipe's architecture switches. Every script that builds or reloads a
+    model goes through this, so training and rescoring cannot drift apart."""
+    extra = {}
+    if "image" in modalities:  # (n, strips, dim): 16x512 ResNet strips, or 1x64 camera log-probs
+        extra.update(image_width_bins=dataset.image_features.shape[1], image_feature_dim=dataset.image_features.shape[2])
+    if "gps" in modalities:
+        extra["gps_dim"] = dataset.gps_features.shape[1]
+    if recipe == "v2":
+        extra["token_norm"] = True
+        extra.update({"norm_first": True} if kind == "transformer" else {"strip_dim": strip_dim})
+    return extra
+
+
 def score(logits: torch.Tensor, targets: torch.Tensor, powers: torch.Tensor) -> dict:
     acc = topk_accuracy(logits, targets, ks=(1, 3, 5))
     return {
