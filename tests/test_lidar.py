@@ -100,3 +100,21 @@ def test_missing_lidar_file_says_how_to_make_it(tmp_path):
     _write_scenario(tmp_path, [10, 10], np.random.default_rng(1))
     with pytest.raises(FileNotFoundError, match="extract_lidar_features"):
         DeepSense6GBeamDataset(scenario_dir=str(tmp_path), num_beams=NUM_BEAMS, modalities=("lidar",), cache_dir=str(tmp_path))
+
+
+def test_sector_counts_keeps_only_the_sector_and_bins_finely():
+    from extract_lidar_features import sector_counts
+
+    xyz = np.array(
+        [
+            [-10.0, 0.01, 0.0],  # az ~180 deg, 10 m: inside 132..245
+            [-10.0, -10.0, 0.0],  # az 225 deg, 14.1 m: inside
+            [10.0, 0.0, 0.0],  # az 0 deg: outside the sector
+            [-10.0, 0.0, -0.8],  # ground: dropped
+        ],
+        dtype=np.float32,
+    )
+    c = sector_counts(xyz, range_bins=64, range_m=48.0, angle_bins=160, z_min=-0.6, z_max=3.0, az_lo=132.0, az_hi=245.0)
+    assert c.sum() == 2
+    assert c[13, int((180 - 132) / 113 * 160)] == 1  # 10 m / 0.75 m = bin 13
+    assert c[18, int((225 - 132) / 113 * 160)] == 1
