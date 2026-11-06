@@ -619,3 +619,18 @@ figures and commit.
 - Reading: the same failure as the frozen camera. An 8192-value map per frame learned inside the sequence model overfits about 7k frames.
 - Running (pid 57064, `outputs/run_s31_camprob_lidar.ps1`, log `outputs/s31_camprob_lidar.log`): tf_all_lidar and tf_image_lidar with camprob camera, 60 runs, then rescoring (`S31_CAMPROB_LIDAR_RESCORE_EXIT`).
 - Next: the camera fix applied to LiDAR. A per-fold LiDAR-only beam classifier, cross-fitted, with its out-of-fold 64-way log-probs fed as a feature, checked with the same probe (gap about 0) before it counts. Then the README, figures and commit.
+
+## 11q. camprob + LiDAR maps; cross-fitted LiDAR log-probs (2026-11-06 18:05)
+
+- camprob + raw LiDAR maps (`results_camprob_lidar.jsonl`, rescored `rescored_camprob_lidar.*`; done 17:55): LiDAR maps still do not help.
+  - tf_all_lidar_camprob vs tf_all_camprob: all -0.2 / -0.6 pts (1/5); link -0.8 / -1.5 (2/5, 1/5); dB worse 0/5.
+  - tf_image_lidar_camprob vs tf_image_camprob: all -0.9 / -2.6 (0/5); link -2.4 / -3.2.
+- Cross-fitted LiDAR log-probs, `scripts/make_lidarprob_features.py` (commit 8157da6): a small CNN per inner group, 34 s per run, 20 runs.
+  - Single-frame LiDAR top-1: 0.21-0.28 per fold. Inner held 0.218 vs outer-val 0.215, so no overfitting.
+  - Probe (`outputs/probe_s31_lidprob.log`): mean B - held-out -0.023. That is negative, not positive. Validation rows average 4 CNNs and so are slightly stronger, the conservative direction. camprob -0.005, frozen +0.017. Passes.
+  - Files: `_lidprob_oof_fold<k>` (N, 1, 64) and `_camlidprob_oof_fold<k>` (N, 2, 64; token 0 camera, token 1 LiDAR), under the image stem.
+- CV running as two parallel jobs (the light 1x64 runs used only ~32% of the GPU):
+  - `outputs/run_s31_lidprob_a.ps1`: tf_image, tf_all with _lidprob -> `results_lidprob.jsonl`, then rescore; EXIT `S31_LIDPROB_A_EXIT`.
+  - `outputs/run_s31_lidprob_b.ps1`: tf_all, tf_image, lstm_all with _camlidprob -> `results_camlidprob.jsonl`, then rescore; EXIT `S31_LIDPROB_B_EXIT`.
+  - The original sequential `run_s31_lidprob_chain.ps1` was stopped at 3 rows (resumed by job a).
+- Deciding comparison: tf_all_camlidprob vs tf_all_camprob, and tf_image_camlidprob vs tf_image_camprob (link frames, dB).
