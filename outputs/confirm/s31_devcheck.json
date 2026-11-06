@@ -1,0 +1,1464 @@
+[
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_gps_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.0223830959303875,
+  "ci": [
+   -0.0268951406597839,
+   -0.018261501675495964
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.05330034717917442,
+  "b_mean": 0.07568344473838806,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_gps_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": 0.0579644228825551,
+  "ci": [
+   0.04586497861686152,
+   0.06979567763377074
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.5152112391348292,
+  "b_mean": 0.4572468162522741,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_gps_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.027693095002530678,
+  "ci": [
+   -0.04077085569709611,
+   -0.015078916284582333
+  ],
+  "p": 0.0003,
+  "passes": 51,
+  "a_mean": 0.06495142728090286,
+  "b_mean": 0.09264452755451202,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_gps_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": 0.041600423953365134,
+  "ci": [
+   0.01543810885787403,
+   0.0655249210371039
+  ],
+  "p": 0.0068,
+  "passes": 51,
+  "a_mean": 0.6020137784843667,
+  "b_mean": 0.5604133545310016,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_all_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.0005573543582705746,
+  "ci": [
+   -0.0019374650763165446,
+   0.0008388816360377519
+  ],
+  "p": 0.4455,
+  "passes": 52,
+  "a_mean": 0.05274299532175064,
+  "b_mean": 0.05330034717917442,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_all_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": -0.00186982009298565,
+  "ci": [
+   -0.007626895277382891,
+   0.0037980512638738596
+  ],
+  "p": 0.5463,
+  "passes": 52,
+  "a_mean": 0.5133414190418435,
+  "b_mean": 0.5152112391348292,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_all_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.00347263748581345,
+  "ci": [
+   -0.0069025027266541375,
+   -0.0007016154401962763
+  ],
+  "p": 0.017,
+  "passes": 51,
+  "a_mean": 0.061478789895772934,
+  "b_mean": 0.06495142728090286,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_all_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": 0.006624271330153678,
+  "ci": [
+   -0.009268393894562122,
+   0.024021573740490833
+  ],
+  "p": 0.4524,
+  "passes": 51,
+  "a_mean": 0.6086380498145204,
+  "b_mean": 0.6020137784843667,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_image_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "all",
+  "metric": "db",
+  "diff": 0.02076607837757969,
+  "ci": [
+   0.003852191172877395,
+   0.046034830074155424
+  ],
+  "p": 0.0115,
+  "passes": 52,
+  "a_mean": 0.07406642287969589,
+  "b_mean": 0.05330034717917442,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_image_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": -0.02971497877501517,
+  "ci": [
+   -0.05231442787466174,
+   -0.011079036851441935
+  ],
+  "p": 0.0019,
+  "passes": 52,
+  "a_mean": 0.48549626035981397,
+  "b_mean": 0.5152112391348292,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_image_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "link",
+  "metric": "db",
+  "diff": 0.01959461551781489,
+  "ci": [
+   -0.004447165328892035,
+   0.0506541758316579
+  ],
+  "p": 0.1683,
+  "passes": 51,
+  "a_mean": 0.0845460370182991,
+  "b_mean": 0.06495142728090286,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_image_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": -0.011393746687864342,
+  "ci": [
+   -0.05012773311716094,
+   0.026287705632913282
+  ],
+  "p": 0.6498,
+  "passes": 51,
+  "a_mean": 0.5906200317965024,
+  "b_mean": 0.6020137784843667,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "lstm_beam_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.00276195070395114,
+  "ci": [
+   -0.006724540629366353,
+   0.001032495249741325
+  ],
+  "p": 0.1667,
+  "passes": 52,
+  "a_mean": 0.07292148470878601,
+  "b_mean": 0.07568344473838806,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "lstm_beam_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": 0.0022741055184960584,
+  "ci": [
+   -0.0037288773285577112,
+   0.008732939252084479
+  ],
+  "p": 0.4953,
+  "passes": 52,
+  "a_mean": 0.45952092177077014,
+  "b_mean": 0.4572468162522741,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "lstm_beam_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.0006734314707769688,
+  "ci": [
+   -0.016599358672870705,
+   0.01592119980818994
+  ],
+  "p": 0.9377,
+  "passes": 51,
+  "a_mean": 0.09197109192609787,
+  "b_mean": 0.09264452755451202,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "lstm_beam_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": -0.004769475357710649,
+  "ci": [
+   -0.020590988956250496,
+   0.010752951202575594
+  ],
+  "p": 0.5789,
+  "passes": 51,
+  "a_mean": 0.5556438791732909,
+  "b_mean": 0.5604133545310016,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "lstm_all_camprob_v2g",
+  "b": "tf_all_camprob_v2g",
+  "stratum": "all",
+  "metric": "db",
+  "diff": 0.0022608943242893717,
+  "ci": [
+   0.0004384199844883948,
+   0.004035538198000483
+  ],
+  "p": 0.0131,
+  "passes": 52,
+  "a_mean": 0.05500388517975807,
+  "b_mean": 0.05274299532175064,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "lstm_all_camprob_v2g",
+  "b": "tf_all_camprob_v2g",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": -0.008591065292096219,
+  "ci": [
+   -0.013914310998613042,
+   -0.003539142617668631
+  ],
+  "p": 0.002,
+  "passes": 52,
+  "a_mean": 0.5047503537497473,
+  "b_mean": 0.5133414190418435,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "lstm_all_camprob_v2g",
+  "b": "tf_all_camprob_v2g",
+  "stratum": "link",
+  "metric": "db",
+  "diff": 0.004646416498860419,
+  "ci": [
+   -0.0030251870857686295,
+   0.010917744115593977
+  ],
+  "p": 0.2099,
+  "passes": 51,
+  "a_mean": 0.06612520664930344,
+  "b_mean": 0.061478789895772934,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "lstm_all_camprob_v2g",
+  "b": "tf_all_camprob_v2g",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": -0.018018018018018018,
+  "ci": [
+   -0.03293826791678156,
+   -0.004104218031345071
+  ],
+  "p": 0.0204,
+  "passes": 51,
+  "a_mean": 0.5906200317965024,
+  "b_mean": 0.6086380498145204,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_gps_v2g",
+  "b": "persistence",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.05880702604591087,
+  "ci": [
+   -0.06649201976405729,
+   -0.05202364113820705
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.05330034717917442,
+  "b_mean": 0.11210736632347107,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_gps_v2g",
+  "b": "persistence",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": 0.13998382858297959,
+  "ci": [
+   0.1280013789928363,
+   0.15203604769448412
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.5152112391348292,
+  "b_mean": 0.3752274105518496,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_gps_v2g",
+  "b": "persistence",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.08968613447180233,
+  "ci": [
+   -0.11469535441275301,
+   -0.07026841848983573
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.06495142728090286,
+  "b_mean": 0.15463756024837494,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_gps_v2g",
+  "b": "persistence",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": 0.1775304716481187,
+  "ci": [
+   0.14776072327605003,
+   0.20557552257187364
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.6020137784843667,
+  "b_mean": 0.424483306836248,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_beam_v2g",
+  "b": "persistence",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.036423930115523376,
+  "ci": [
+   -0.043232989761922656,
+   -0.03070177413863907
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.07568344473838806,
+  "b_mean": 0.11210736632347107,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_beam_v2g",
+  "b": "persistence",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": 0.0820194057004245,
+  "ci": [
+   0.07066509696723366,
+   0.0937875461744832
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.4572468162522741,
+  "b_mean": 0.3752274105518496,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_beam_v2g",
+  "b": "persistence",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.06199303946927166,
+  "ci": [
+   -0.0880495717052603,
+   -0.04113498389345976
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.09264452755451202,
+  "b_mean": 0.15463756024837494,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_beam_v2g",
+  "b": "persistence",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": 0.13593004769475356,
+  "ci": [
+   0.1074423386022656,
+   0.1669991436169533
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.5604133545310016,
+  "b_mean": 0.424483306836248,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "setb_now_k8@m2",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.16811099263521453,
+  "ci": [
+   -0.18664372493457557,
+   -0.1518361410712151
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.012639228254556656,
+  "b_mean": 0.18075023591518402,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "setb_now_k8@m2",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.2889957397655008,
+  "ci": [
+   -0.3113853878487536,
+   -0.2667048193551787
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.01133399736136198,
+  "b_mean": 0.3003297448158264,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "refine_now_k8@refine",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.020036999278534102,
+  "ci": [
+   -0.02462070645217419,
+   -0.01612044890028669
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.012639228254556656,
+  "b_mean": 0.032676223665475845,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "refine_now_k8@refine",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.03113760895115014,
+  "ci": [
+   -0.046727516116349246,
+   -0.014024107943337987
+  ],
+  "p": 0.0024,
+  "passes": 51,
+  "a_mean": 0.01133399736136198,
+  "b_mean": 0.04247160628437996,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "c2_rsrp_gps_cam_k8@m2",
+  "b": "c2_rsrp_gps_k8@m2",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.00015798552676791347,
+  "ci": [
+   -0.0007819494562979238,
+   0.000504711520772719
+  ],
+  "p": 0.6434,
+  "passes": 52,
+  "a_mean": 0.01248124148696661,
+  "b_mean": 0.012639228254556656,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "c2_rsrp_gps_cam_k8@m2",
+  "b": "c2_rsrp_gps_k8@m2",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.0009880735877966463,
+  "ci": [
+   -0.003052511180742469,
+   0.0014169364131318288
+  ],
+  "p": 0.4479,
+  "passes": 51,
+  "a_mean": 0.010345921851694584,
+  "b_mean": 0.01133399736136198,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "c2_rsrp_k8@m2",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.007424564488805952,
+  "ci": [
+   -0.009532521214073289,
+   -0.005517696501595188
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.012639228254556656,
+  "b_mean": 0.020063795149326324,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "c2_rsrp_k8@m2",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.0049470987153167,
+  "ci": [
+   -0.010241162820487183,
+   -0.0005852291323093419
+  ],
+  "p": 0.0417,
+  "passes": 51,
+  "a_mean": 0.01133399736136198,
+  "b_mean": 0.016281094402074814,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "c2_rsrp_gps_k8@m1",
+  "b": "oracle_persist_k8@m1",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.03211343093233589,
+  "ci": [
+   -0.03612940595987327,
+   -0.028588257719933098
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.03506819158792496,
+  "b_mean": 0.06718162447214127,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "c2_rsrp_gps_k8@m1",
+  "b": "oracle_persist_k8@m1",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.05187905194838968,
+  "ci": [
+   -0.06555677670678105,
+   -0.040100300862518735
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.041998282074928284,
+  "b_mean": 0.09387732297182083,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_gps_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.027693095002530678,
+  "ci": [
+   -0.04094482318781958,
+   -0.015249545665891465
+  ],
+  "p": 0.0001,
+  "passes": 51,
+  "a_mean": 0.06495142728090286,
+  "b_mean": 0.09264452755451202,
+  "role": "primary",
+  "id": "P1_gps",
+  "predicted_sign": -1,
+  "holm_reject": true,
+  "rel_diff": -0.2989177637744017,
+  "direction": -1
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "tf_all_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.00347263748581345,
+  "ci": [
+   -0.006906662828722036,
+   -0.0007057911632675215
+  ],
+  "p": 0.0192,
+  "passes": 51,
+  "a_mean": 0.061478789895772934,
+  "b_mean": 0.06495142728090286,
+  "role": "primary",
+  "id": "P2_camera",
+  "predicted_sign": 0,
+  "holm_reject": true,
+  "rel_diff": -0.05346514512752642,
+  "direction": -1,
+  "equiv_margin_db": 0.006495142728090287,
+  "equivalent": false
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "setb_now_k8@m2",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.2889957397655008,
+  "ci": [
+   -0.3118314109366281,
+   -0.26696911851101685
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.01133399736136198,
+  "b_mean": 0.3003297448158264,
+  "role": "primary",
+  "id": "P3_overhead_equal_beams",
+  "predicted_sign": -1,
+  "holm_reject": true,
+  "rel_diff": -0.9622614634548567,
+  "direction": -1
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "refine_now_k8@refine",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.03113760895115014,
+  "ci": [
+   -0.04739757895227724,
+   -0.013908155330901669
+  ],
+  "p": 0.0017,
+  "passes": 51,
+  "a_mean": 0.01133399736136198,
+  "b_mean": 0.04247160628437996,
+  "role": "primary",
+  "id": "P4_overhead_vs_refine",
+  "predicted_sign": -1,
+  "holm_reject": true,
+  "rel_diff": -0.7331394236106819,
+  "direction": -1
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_gps_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.05449545614855246,
+  "ci": [
+   -0.0619583255104241,
+   -0.047492512882180316
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.05497085303068161,
+  "b_mean": 0.1094663143157959,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_gps_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": 0.08975161761636402,
+  "ci": [
+   0.07796895019575575,
+   0.10171779975316451
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.5097578793571279,
+  "b_mean": 0.42000626174076394,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_gps_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.07057047731029598,
+  "ci": [
+   -0.10075321867072232,
+   -0.04161294408269354
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.06863288581371307,
+  "b_mean": 0.13920335471630096,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_gps_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": 0.044780296669465446,
+  "ci": [
+   0.019980040915685345,
+   0.06816255118670995
+  ],
+  "p": 0.0017,
+  "passes": 51,
+  "a_mean": 0.5944584382871536,
+  "b_mean": 0.5496781416176881,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_all_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "all",
+  "metric": "db",
+  "diff": 0.0027196516300934735,
+  "ci": [
+   9.059947034208436e-05,
+   0.005294890337355184
+  ],
+  "p": 0.0636,
+  "passes": 52,
+  "a_mean": 0.05769050121307373,
+  "b_mean": 0.05497085303068161,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_all_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": -0.01027969108745565,
+  "ci": [
+   -0.01872659176029963,
+   -0.0015921923638742663
+  ],
+  "p": 0.027,
+  "passes": 52,
+  "a_mean": 0.49947818826967233,
+  "b_mean": 0.5097578793571279,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_all_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.0022769074395962065,
+  "ci": [
+   -0.011232220040031927,
+   0.006607638648377355
+  ],
+  "p": 0.618,
+  "passes": 51,
+  "a_mean": 0.06635597348213196,
+  "b_mean": 0.06863288581371307,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_all_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": 0.00503778337531486,
+  "ci": [
+   -0.014701828568577564,
+   0.024880228430222417
+  ],
+  "p": 0.6445,
+  "passes": 51,
+  "a_mean": 0.5994962216624685,
+  "b_mean": 0.5944584382871536,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_image_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "all",
+  "metric": "db",
+  "diff": 0.038300358360830365,
+  "ci": [
+   0.01574269381397207,
+   0.07091160751835315
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.09327121824026108,
+  "b_mean": 0.05497085303068161,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_image_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": -0.05797328323940722,
+  "ci": [
+   -0.08714755159484751,
+   -0.03346368142255848
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.4517845961177207,
+  "b_mean": 0.5097578793571279,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_image_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "link",
+  "metric": "db",
+  "diff": 0.047406402382902696,
+  "ci": [
+   0.010052614380531214,
+   0.0959499750768902
+  ],
+  "p": 0.0227,
+  "passes": 51,
+  "a_mean": 0.11603928357362747,
+  "b_mean": 0.06863288581371307,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_image_camprob_v2g",
+  "b": "tf_gps_v2g",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": -0.03554436048138819,
+  "ci": [
+   -0.06830139099112535,
+   -0.0019106651933976475
+  ],
+  "p": 0.0565,
+  "passes": 51,
+  "a_mean": 0.5589140778057655,
+  "b_mean": 0.5944584382871536,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "lstm_beam_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.0007691961120051299,
+  "ci": [
+   -0.0074312278286709265,
+   0.005573059697852485
+  ],
+  "p": 0.823,
+  "passes": 52,
+  "a_mean": 0.10869711637496948,
+  "b_mean": 0.1094663143157959,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "lstm_beam_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": -0.0005739929033604654,
+  "ci": [
+   -0.010555411540159737,
+   0.008668401068434242
+  ],
+  "p": 0.92,
+  "passes": 52,
+  "a_mean": 0.4194322688374034,
+  "b_mean": 0.42000626174076394,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "lstm_beam_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "link",
+  "metric": "db",
+  "diff": 0.014260328086257282,
+  "ci": [
+   -0.013349250915450145,
+   0.043527470159506795
+  ],
+  "p": 0.3251,
+  "passes": 51,
+  "a_mean": 0.153463676571846,
+  "b_mean": 0.13920335471630096,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "lstm_beam_v2g",
+  "b": "tf_beam_v2g",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": 0.0022390148334732757,
+  "ci": [
+   -0.015610581592164044,
+   0.019591141396933562
+  ],
+  "p": 0.8361,
+  "passes": 51,
+  "a_mean": 0.5519171564511616,
+  "b_mean": 0.5496781416176881,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "lstm_all_camprob_v2g",
+  "b": "tf_all_camprob_v2g",
+  "stratum": "all",
+  "metric": "db",
+  "diff": 0.004845627860569103,
+  "ci": [
+   0.002572267411076409,
+   0.0072555956522653625
+  ],
+  "p": 0.0002,
+  "passes": 52,
+  "a_mean": 0.06253613531589508,
+  "b_mean": 0.05769050121307373,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "lstm_all_camprob_v2g",
+  "b": "tf_all_camprob_v2g",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": -0.010018785222291797,
+  "ci": [
+   -0.017096818576868754,
+   -0.0030949133267567583
+  ],
+  "p": 0.0063,
+  "passes": 52,
+  "a_mean": 0.4894594030473805,
+  "b_mean": 0.49947818826967233,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "lstm_all_camprob_v2g",
+  "b": "tf_all_camprob_v2g",
+  "stratum": "link",
+  "metric": "db",
+  "diff": 0.006497009174849785,
+  "ci": [
+   -0.00011730887100178466,
+   0.014439422978551959
+  ],
+  "p": 0.0747,
+  "passes": 51,
+  "a_mean": 0.0728529840707779,
+  "b_mean": 0.06635597348213196,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "lstm_all_camprob_v2g",
+  "b": "tf_all_camprob_v2g",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": -0.009235936188077245,
+  "ci": [
+   -0.024358763246091545,
+   0.006187194272306906
+  ],
+  "p": 0.265,
+  "passes": 51,
+  "a_mean": 0.5902602854743912,
+  "b_mean": 0.5994962216624685,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_gps_v2g",
+  "b": "persistence",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.4643008161053929,
+  "ci": [
+   -0.5470253832553763,
+   -0.3935557381180413
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.05497085303068161,
+  "b_mean": 0.5192716717720032,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_gps_v2g",
+  "b": "persistence",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": 0.29826758505531203,
+  "ci": [
+   0.2757827416766342,
+   0.32220027811871993
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.5097578793571279,
+  "b_mean": 0.2114902943018159,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_gps_v2g",
+  "b": "persistence",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -1.5793425258120801,
+  "ci": [
+   -1.811881458150243,
+   -1.378441479008429
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.06863288581371307,
+  "b_mean": 1.647975206375122,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_gps_v2g",
+  "b": "persistence",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": 0.48614609571788414,
+  "ci": [
+   0.45248952840035156,
+   0.5196168397311848
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.5944584382871536,
+  "b_mean": 0.10831234256926953,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_beam_v2g",
+  "b": "persistence",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.40980532651553697,
+  "ci": [
+   -0.4912293333257815,
+   -0.337383852024483
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.1094663143157959,
+  "b_mean": 0.5192716717720032,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_beam_v2g",
+  "b": "persistence",
+  "stratum": "all",
+  "metric": "top1",
+  "diff": 0.20851596743894799,
+  "ci": [
+   0.18242564740274628,
+   0.2366530527084679
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.42000626174076394,
+  "b_mean": 0.2114902943018159,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_beam_v2g",
+  "b": "persistence",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -1.508771843513854,
+  "ci": [
+   -1.7555548868368278,
+   -1.2979900625276155
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.13920335471630096,
+  "b_mean": 1.647975206375122,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "tf_beam_v2g",
+  "b": "persistence",
+  "stratum": "link",
+  "metric": "top1",
+  "diff": 0.44136579904841866,
+  "ci": [
+   0.4075891194047862,
+   0.480311908415463
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.5496781416176881,
+  "b_mean": 0.10831234256926953,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "setb_now_k8@m2",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.16871932572548137,
+  "ci": [
+   -0.187723320133856,
+   -0.15245365478158912
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.013155498541891575,
+  "b_mean": 0.1818748265504837,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "setb_now_k8@m2",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.29234258874337476,
+  "ci": [
+   -0.31473919868551903,
+   -0.2686901476653275
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.0122934365645051,
+  "b_mean": 0.30463606119155884,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "refine_now_k8@refine",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.019798165347028242,
+  "ci": [
+   -0.02454239988159115,
+   -0.01566701217923505
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.013155498541891575,
+  "b_mean": 0.0329536609351635,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "refine_now_k8@refine",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.03255995615103183,
+  "ci": [
+   -0.05045736226640584,
+   -0.014455284042108168
+  ],
+  "p": 0.0029,
+  "passes": 51,
+  "a_mean": 0.0122934365645051,
+  "b_mean": 0.044853389263153076,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "c2_rsrp_gps_cam_k8@m2",
+  "b": "c2_rsrp_gps_k8@m2",
+  "stratum": "all",
+  "metric": "db",
+  "diff": 0.0008921627708726476,
+  "ci": [
+   -7.487200468185027e-05,
+   0.0019681582715253805
+  ],
+  "p": 0.0976,
+  "passes": 52,
+  "a_mean": 0.014047660864889622,
+  "b_mean": 0.013155498541891575,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "c2_rsrp_gps_cam_k8@m2",
+  "b": "c2_rsrp_gps_k8@m2",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.0005588432403295406,
+  "ci": [
+   -0.00236656948836947,
+   0.0013571430343674357
+  ],
+  "p": 0.5698,
+  "passes": 51,
+  "a_mean": 0.011734593659639359,
+  "b_mean": 0.0122934365645051,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "c2_rsrp_k8@m2",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.013024895655489296,
+  "ci": [
+   -0.016138528079711858,
+   -0.01012603777121939
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.013155498541891575,
+  "b_mean": 0.026180392131209373,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "c2_rsrp_gps_k8@m2",
+  "b": "c2_rsrp_k8@m2",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.00917637918698097,
+  "ci": [
+   -0.015065248885991745,
+   -0.003718801151087467
+  ],
+  "p": 0.0026,
+  "passes": 51,
+  "a_mean": 0.0122934365645051,
+  "b_mean": 0.02146981656551361,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "c2_rsrp_gps_k8@m1",
+  "b": "oracle_persist_k8@m1",
+  "stratum": "all",
+  "metric": "db",
+  "diff": -0.14413026010684096,
+  "ci": [
+   -0.16533622087035474,
+   -0.12584935155766072
+  ],
+  "p": 0.0,
+  "passes": 52,
+  "a_mean": 0.03682490065693855,
+  "b_mean": 0.18095514178276062,
+  "role": "secondary"
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "c2_rsrp_gps_k8@m1",
+  "b": "oracle_persist_k8@m1",
+  "stratum": "link",
+  "metric": "db",
+  "diff": -0.39197079700947207,
+  "ci": [
+   -0.4463642326640583,
+   -0.3474173692895931
+  ],
+  "p": 0.0,
+  "passes": 51,
+  "a_mean": 0.04660331457853317,
+  "b_mean": 0.4385741353034973,
+  "role": "secondary"
+ }
+]
