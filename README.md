@@ -35,6 +35,22 @@ data/raw/              downloaded datasets (gitignored)
 outputs/                checkpoints + tensorboard logs (gitignored)
 ```
 
+## Audit (2026-11-07): results under re-evaluation
+
+A project audit (`docs/AUDIT_20261106.md`) found problems that change some conclusions below.
+Until the protocol v2 reruns land, read these claims as **undermined**:
+
+- **"The cross-fitted camera is best where the link is present" (Scenario 31).** It was measured against a GPS model undertrained at 30 epochs. Against GPS at 60 epochs (50.7% all / 58.3% link at 1 step), the camera's link-frame lead is +1.5 pts at 1 step (not significant) and -0.6 at 5 steps. GPS leads on all frames.
+- **The overhead claim "top-2 of 64 = 97% cut".** The temporal model's input is the true past best beam, which itself needs a full sweep. The closed-loop version is not yet evaluated.
+- **Every DT31 digital-twin number.** The twin's codebook orientation was fitted on the measured labels of all passes, validation included. The low-data from-scratch controls were also step-starved.
+
+Still holding: the Scenario 9 camera fix, the cross-fitted vs frozen camera on Scenario 31, LiDAR adding nothing over the camera, and the leak-free cross-fitting itself.
+
+Protocol v2 changes:
+- **Test set:** held-out test passes.
+- **Training:** per-model early stopping on an inner pass split, causal GPS geometry features, a pre-norm transformer with warmup, a per-fold twin codebook, and step-matched baselines.
+- **Reporting:** pass-bootstrap confidence intervals, with persistence reported on link frames.
+
 ## Status (2026-11-06)
 
 Details: **`SESSION_HANDOFF_20261104.md`** sections 11n to 11q. Same protocol as below (5 folds by pass x 3 seeds, paired by fold).
