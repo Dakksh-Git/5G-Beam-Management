@@ -11,7 +11,12 @@ lstm_beam), the same hyper-parameters as scripts/crossval.py. Arms, per config/h
   <cfg>_dt31strict    trained on the DT31 windows of the fold's TRAINING passes only.
   <cfg>_dt31strict_ft the above, fine-tuned on the same S31 training windows.
 
-From-scratch S31 numbers are in outputs/crossval_s31/rescored.jsonl (tf_beam, lstm_beam).
+From-scratch S31 numbers are in outputs/crossval_s31/rescored.jsonl (tf_beam, lstm_beam, tf_gps).
+
+Low-data regime (`--train-frac f < 1`): each fold keeps a random f of its real TRAINING
+passes (fixed per fold); the fine-tune arms and a from-scratch arm `<cfg>_scratch` use only
+those, labels get `_frac<f>`. The twin pretraining is unchanged (a twin needs no
+measurements), so the pretrained checkpoints are shared across fractions.
 Records follow scripts/cross_scenario.py (strata all/link, floored dB loss). Resumable.
 
     python scripts/sim_to_real.py
@@ -34,7 +39,14 @@ from beammgmt.utils.seed import set_seed
 from cross_scenario import EvalSet, make_record, predict, record_key
 from rescore_checkpoints import frame_metrics, noise_floor
 
-BEAM_CONFIGS = ("tf_beam", "lstm_beam")
+BEAM_CONFIGS = ("tf_beam", "lstm_beam", "tf_gps")
+
+
+def pass_subset(train_windows: np.ndarray, group_ids: np.ndarray, frac: float, fold: int) -> np.ndarray:
+    """Windows of a random `frac` of the passes in `train_windows` (at least one pass), fixed per fold."""
+    passes = np.unique(group_ids[train_windows])
+    keep = np.random.default_rng(500 + fold).permutation(passes)[: max(1, int(round(frac * len(passes))))]
+    return train_windows[np.isin(group_ids[train_windows], keep)]
 
 
 def run(args):
@@ -45,7 +57,8 @@ def run(args):
     done = {record_key(r) for r in map(json.loads, out.open())} if out.exists() else set()
 
     for horizon in args.horizons:
-        kw = dict(seq_len=args.seq_len, horizon=horizon, modalities=("beam",))
+        mods_needed = {"beam"} | {m for c in args.configs for m in CONFIGS[c][1]}
+        kw = dict(seq_len=args.seq_len, horizon=horizon, modalities=tuple(m for m in ("beam", "gps") if m in mods_needed))
         ds31 = DeepSense6GBeamDataset(scenario_dir=args.s31_dir, csv_name=args.s31_csv, **kw)
         dt = DeepVerseBeamDataset(**kw)
         assert np.array_equal(dt.group_ids, ds31.group_ids), "DT31 and S31 windows differ"
@@ -84,10 +97,20 @@ def run(args):
                 train(model, dt, ds_idx, run_name, seed, val_loader)
             return model
 
+        tag = f"_frac{args.train_frac:g}" if args.train_frac < 1 else ""
+        real_train = [pass_subset(tr, ds31.group_ids, args.train_frac, f) if tag else tr for f, (tr, _) in enumerate(folds)]
         for name in args.configs:
             kind, mods = CONFIGS[name]
             for seed in range(args.seeds):
-                arms = [f"{name}_dt31all", f"{name}_dt31all_ft", f"{name}_dt31strict", f"{name}_dt31strict_ft"]
+                arms = [f"{name}_dt31all", f"{name}_dt31all_ft{tag}", f"{name}_dt31strict", f"{name}_dt31strict_ft{tag}"]
+                if tag:  # from scratch on the same reduced real data
+                    scratch = f"{name}_scratch{tag}"
+                    for fold in range(args.folds):
+                        if (scratch, horizon, str(fold), seed) not in done:
+                            set_seed(seed)
+                            model = build_model(kind, mods, nb, args.seq_len).to(device)
+                            train(model, ds31, real_train[fold], f"{scratch}_h{horizon}_f{fold}_s{seed}", seed, evals[fold].loader)
+                            score(scratch, fold, seed, model, n_train=len(real_train[fold]))
                 if all((a, horizon, str(f), seed) in done for a in arms for f in range(args.folds)):
                     continue
                 # twin of the whole deployment
@@ -99,8 +122,8 @@ def run(args):
                         score(arms[0], fold, seed, model, n_train=len(dt))
                     if (arms[1], horizon, str(fold), seed) not in done:
                         model.load_state_dict(state)
-                        train(model, ds31, tr, f"{arms[1]}_h{horizon}_f{fold}_s{seed}", seed, evals[fold].loader)
-                        score(arms[1], fold, seed, model, n_train=len(tr))
+                        train(model, ds31, real_train[fold], f"{arms[1]}_h{horizon}_f{fold}_s{seed}", seed, evals[fold].loader)
+                        score(arms[1], fold, seed, model, n_train=len(real_train[fold]))
                 # strict: twin of the training passes only
                 for fold, (tr, _) in enumerate(folds):
                     if all((a, horizon, str(fold), seed) in done for a in arms[2:]):
@@ -109,8 +132,8 @@ def run(args):
                     if (arms[2], horizon, str(fold), seed) not in done:
                         score(arms[2], fold, seed, model, n_train=len(tr))
                     if (arms[3], horizon, str(fold), seed) not in done:
-                        train(model, ds31, tr, f"{arms[3]}_h{horizon}_f{fold}_s{seed}", seed, evals[fold].loader)
-                        score(arms[3], fold, seed, model, n_train=len(tr))
+                        train(model, ds31, real_train[fold], f"{arms[3]}_h{horizon}_f{fold}_s{seed}", seed, evals[fold].loader)
+                        score(arms[3], fold, seed, model, n_train=len(real_train[fold]))
 
 
 def summarize(args):
@@ -128,11 +151,15 @@ def summarize(args):
 
     for horizon in args.horizons:
         print(f"\n== h{horizon}: mean over folds (top-1 / dB loss); paired vs S31 from scratch ==")
+        tag = f"_frac{args.train_frac:g}" if args.train_frac < 1 else ""
         for name in args.configs:
             for stratum in ("all", "link"):
-                base_t, base_d = per_fold(ref, name, horizon, stratum, "top1"), per_fold(ref, name, horizon, stratum, "loss_db_mean")
-                print(f"  {name} {stratum}: scratch {np.mean(list(base_t.values())):.4f} / {np.mean(list(base_d.values())):.3f}")
-                for arm in ("_dt31all", "_dt31all_ft", "_dt31strict", "_dt31strict_ft"):
+                src, ref_label = (rows, f"{name}_scratch{tag}") if tag else (ref, name)
+                base_t, base_d = per_fold(src, ref_label, horizon, stratum, "top1"), per_fold(src, ref_label, horizon, stratum, "loss_db_mean")
+                if not base_t:
+                    continue
+                print(f"  {name} {stratum}: scratch{tag} {np.mean(list(base_t.values())):.4f} / {np.mean(list(base_d.values())):.3f}")
+                for arm in ("_dt31all", f"_dt31all_ft{tag}", "_dt31strict", f"_dt31strict_ft{tag}"):
                     t, d = per_fold(rows, name + arm, horizon, stratum, "top1"), per_fold(rows, name + arm, horizon, stratum, "loss_db_mean")
                     common = sorted(set(t) & set(base_t))
                     if not common:
@@ -162,6 +189,7 @@ def main():
     p.add_argument("--lr", type=float, default=1e-3)
     p.add_argument("--weight-decay", type=float, default=1e-4)
     p.add_argument("--link-db", type=float, default=3.0)
+    p.add_argument("--train-frac", type=float, default=1.0, help="fraction of each fold's real training passes")
     p.add_argument("--summarize", action="store_true")
     args = p.parse_args()
     summarize(args) if args.summarize else run(args)
