@@ -705,3 +705,15 @@ figures and commit.
   - The `_rev` variants are about 0.
   - The 1-fold smoke-test gains (0.573, 0.614) were noise.
 - Reading: beam-history models learn site-specific dynamics. This motivates pretraining on a twin of the same site (DT31) instead of another real site.
+
+## 11w. DT31 -> S31 results and follow-ups (2026-11-06 21:00)
+
+`S31_S2R_EXIT 0` at 20:56. Summary: `python scripts/sim_to_real.py --summarize`. Paired against S31 from scratch, 5 folds, h1 (h5 similar):
+- **Zero-shot twin** (`_dt31all` / `_dt31strict`):
+  - tf_beam all 33.6% / 33.0% (scratch 44.8%; persistence 37.5%; S9 zero-shot 2.4%); link 38.7% / 36.9%.
+  - LSTM is similar.
+  - So the twin transfers far better than another real site, but on its own it is below persistence.
+- **Twin pretraining then full-data fine-tune:** tf -0.9 / -0.3 pts, link -0.3 / +0.1; LSTM -1.5 to -2.0. No gain when about 5k real windows are available.
+- **Follow-ups running** (sim_to_real.py now has `--train-frac` and a tf_gps config):
+  - `outputs/run_s31_s2r_gps.ps1` (log `outputs/s31_s2r_gps.log`, EXIT `S31_S2R_GPS_EXIT`; results `sim_to_real_gps.jsonl`): GPS -> beam learned on the twin, zero-shot on real S31, full data then 10/25/50% real.
+  - `outputs/run_s31_s2r_lowdata.ps1` (log `outputs/s31_s2r_lowdata.log`, EXIT `S31_S2R_LOWDATA_EXIT`): tf_beam and lstm_beam at 10/25/50% of real training passes. Arms: scratch, dt31all_ft and dt31strict_ft on the same subset.
