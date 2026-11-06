@@ -634,3 +634,20 @@ figures and commit.
   - `outputs/run_s31_lidprob_b.ps1`: tf_all, tf_image, lstm_all with _camlidprob -> `results_camlidprob.jsonl`, then rescore; EXIT `S31_LIDPROB_B_EXIT`.
   - The original sequential `run_s31_lidprob_chain.ps1` was stopped at 3 rows (resumed by job a).
 - Deciding comparison: tf_all_camlidprob vs tf_all_camprob, and tf_image_camlidprob vs tf_image_camprob (link frames, dB).
+
+## 11r. LiDAR verdict, S31 overhead curves, README (2026-11-06 18:50)
+
+- Both LiDAR log-prob jobs exited 0 (a 18:25, b 18:29); rescored to `rescored_lidprob.*` and `rescored_camlidprob.*`.
+- Verdict: LiDAR does not help on S31 in either form.
+  - tf_all_camlidprob vs tf_all_camprob: all -0.7 / -0.6 pts (2/5, 1/5); link -1.3 / -0.0 (0/5, 2/5); dB about equal.
+  - tf_image_camlidprob vs tf_image_camprob: -2.3 / -2.4 (0-1/5).
+  - lstm_all_camlidprob vs lstm_all_camprob: -1.0 / -0.8.
+  - Cross-fitting does improve LiDAR alone: link +3.4 / +4.8 pts over the raw-map tf_lidar (5/5, 4/5), dB -0.25.
+- `scripts/overhead_curve.py` now takes `--scenario-dir/--csv-name/--image-suffix-per-fold/--label-suffix/--link-db`. Unmeasured beams are floored as in the rescorer.
+  - S31 outputs: `outputs/crossval_s31/overhead_{base,camprob,camlidprob}.json` (log `outputs/s31_overhead.log`, about 30 s each).
+  - K=1 link dB matches the rescorer (0.07 vs 0.067).
+- The `s31` figure now includes cross-fitted camera and LiDAR. README has a new "Status (2026-11-06)".
+- GPU idle from 18:32: the remaining items need new code first. Next, in order:
+  1. Demo stage 2 overlays (CPU).
+  2. Train S9 -> test S31 (beam-history models; GPS and camera are site-specific).
+  3. DT31 sim-to-real (build 64-beam powers from DT31 channels).

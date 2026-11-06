@@ -11,7 +11,7 @@ Figures:
   camera     Scenario 9: top-1 and dB loss at 1 and 5 steps, cross-fitted camera vs frozen
              camera vs beam history (results_v2 + results_camprob_*.jsonl)
   s31        Scenario 31: top-1 on all frames vs link-present frames (SNR >= 3 dB), from
-             outputs/crossval_s31/rescored.jsonl
+             outputs/crossval_s31/rescored{,_camprob,_lidprob,_camlidprob}.jsonl
 
 Colours: reference palette slots 1-3 (blue, orange, aqua; validated all-pairs, light
 mode) for models, neutral greys for the non-learned baselines; every line is labelled
@@ -232,10 +232,13 @@ def camera():
 
 
 def s31():
-    rows = [json.loads(line) for line in Path("outputs/crossval_s31/rescored.jsonl").open()]
-    models = [("Beam history", "tf_beam"), ("GPS only", "tf_gps"), ("All inputs", "tf_all"),
-              ("All inputs + radar", "tf_all_radar"), ("Camera only (frozen)", "tf_image"), ("Radar only", "tf_radar")]
-    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.6), sharey=True)
+    rows = [json.loads(line) for name in ("rescored", "rescored_camprob", "rescored_lidprob", "rescored_camlidprob")
+            for line in Path(f"outputs/crossval_s31/{name}.jsonl").open()]
+    models = [("Beam history", "tf_beam"), ("GPS only", "tf_gps"), ("All inputs, frozen camera", "tf_all"),
+              ("All inputs, cross-fitted camera", "tf_all_camprob"), ("  + cross-fitted LiDAR", "tf_all_camlidprob"),
+              ("Camera only, cross-fitted", "tf_image_camprob"), ("LiDAR only, cross-fitted", "tf_image_lidprob"),
+              ("Radar only", "tf_radar")]
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.4), sharey=True)
     for ax, horizon in zip(axes, (1, 5)):
         for i, (name, cfg) in enumerate(models):
             y = len(models) - 1 - i
@@ -252,7 +255,7 @@ def s31():
         ax.set_xlabel("top-1 accuracy (%)", fontsize=9)
         ax.set_title(f"{horizon} step{'s' if horizon > 1 else ''} ahead")
     fig.legend(loc="upper left", bbox_to_anchor=(0.01, 0.93), ncol=2, fontsize=8.5, frameon=False)
-    fig.suptitle("Scenario 31 (low SNR): GPS leads on all frames; all inputs lead where the link is present",
+    fig.suptitle("Scenario 31 (low SNR): the cross-fitted camera leads where the link is present",
                  x=0.01, ha="left", fontsize=12, fontweight="semibold")
     fig.text(0.01, -0.03, "Transformer, 5-fold cross-validation by pass x 3 seeds, mean of 15 runs, rescored per frame "
              "from the saved checkpoints (scripts/rescore_checkpoints.py).", fontsize=8, color=INK_2)
