@@ -664,3 +664,23 @@ figures and commit.
   - Positive control, tf_gps + camera camprob: w 0.10-0.15. All +1.29 / +0.89 pts (5/5); link +3.08 / +2.43 (5/5); dB lower 5/5. This is the best all-frames S31 number so far (about 50.7% at h1).
   - tf_gps + LiDAR lidprob: w 0.05-0.10. All +0.43 / +0.23 (5/5, 4/5); link +0.57 / +0.63.
   - So LiDAR carries a little information beyond GPS and none beyond the camera.
+
+## 11t. Night of 2026-11-06: three jobs running (LiDAR v2, S9->S31, DT31->S31)
+
+- **LiDAR data diagnosis** (`outputs/lidar_diag/`: `summary.json`, `detector_params.json`, PNGs and scripts):
+  - The target is invisible past about 42 m. Points on the vehicle: about 13 at 20 m, 0 at 40 m. Cause: 32 channels about 1.3 deg apart, mounted about 0.9 m up.
+  - Other vehicles appear in 65% of frames.
+  - LiDAR-GPS alignment is fine: median 0.35 deg, lag 0.
+  - Ground sits at z about -0.92, so the v1 maps (z > -1.0) included ground returns.
+  - Beam sector: beam 0 at -120.5 deg, -1.62 deg per beam, about 102 deg in total.
+  - Upper bound for an oracle LiDAR azimuth: 0.45 on the frames where the target is seen, against 0.59 for GPS. The mean of the two is worse than GPS alone.
+- **LiDAR v2** (`outputs/run_s31_lidar2.ps1`, log `outputs/s31_lidar2.log`, EXIT `S31_LIDAR2_EXIT`):
+  - Map: sector 132-245 deg, 160 azimuth bins (0.71 deg), 64 x 0.75 m range bins (48 m), z > -0.6, two channels (log-count and residual).
+  - Then: cross-fitted CNN (`_lid2prob`), probe, CV of tf_image `_lid2prob` and tf_all `_camlid2prob`, rescoring, and late fusion against camprob and against GPS.
+- **S9 -> S31** (`scripts/cross_scenario.py`, run `outputs/run_s31_cross_scenario.ps1`, log `outputs/s31_cross_scenario.log`, EXIT `S31_XS_EXIT`):
+  - Codebook orientation is the same in both scenarios.
+  - Smoke test: zero-shot fails (S9's sweep speed carries over). S9-pretrained then fine-tuned scored 0.573 on link frames against 0.544 from scratch (1 fold, 1 seed only).
+- **DT31 -> S31** (`scripts/build_dt31_powers.py`, `src/beammgmt/data/deepverse.py`, `scripts/sim_to_real.py`; run `outputs/run_s31_sim_to_real.ps1`, log `outputs/s31_sim_to_real.log`, EXIT `S31_S2R_EXIT`):
+  - Codebook fitted to S31: mirrored, +-45 deg uniform in sin, shift -5.
+  - On held-out link frames, DT31's best beam is within +-2 of the measured best beam 87-89% of the time.
+  - Arms: dt31all (twin includes the validation passes' geometry), dt31strict (training passes only), each zero-shot and fine-tuned.
