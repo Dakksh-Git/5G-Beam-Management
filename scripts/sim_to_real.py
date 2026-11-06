@@ -114,6 +114,8 @@ def run(args):
                             model = build_model(kind, mods, nb, args.seq_len).to(device)
                             train(model, ds31, real_train[fold], f"{scratch}_h{horizon}_f{fold}_s{seed}", seed, evals[fold].loader)
                             score(scratch, fold, seed, model, n_train=len(real_train[fold]))
+                if args.scratch_only:  # control runs (e.g. --epochs 60): no twin arms
+                    continue
                 if all((a, horizon, str(f), seed) in done for a in arms for f in range(args.folds)):
                     continue
                 # twin of the whole deployment
@@ -193,6 +195,7 @@ def main():
     p.add_argument("--weight-decay", type=float, default=1e-4)
     p.add_argument("--link-db", type=float, default=3.0)
     p.add_argument("--train-frac", type=float, default=1.0, help="fraction of each fold's real training passes")
+    p.add_argument("--scratch-only", action="store_true", help="with --train-frac < 1: only the from-scratch arm")
     p.add_argument("--summarize", action="store_true")
     args = p.parse_args()
     summarize(args) if args.summarize else run(args)
