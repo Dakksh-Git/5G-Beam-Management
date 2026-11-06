@@ -605,3 +605,17 @@ Paired, fold-level:
 Next: when the LiDAR CV exits, rescore it (`--results outputs/crossval_s31/results_lidar.jsonl
 --out outputs/crossval_s31/rescored_lidar`). Then run a camprob + LiDAR config, then the README,
 figures and commit.
+
+## 11p. S31 LiDAR results (2026-11-06 15:20)
+
+- LiDAR CV finished 13:38 (`S31_LIDAR_CV_EXIT 0`); supervisor exited 13:39 with no relaunches. Rescored to `outputs/crossval_s31/rescored_lidar.*` (3 min).
+- The `NativeCommandError` in `outputs/s31_lidar.log` is a numpy "invalid value in subtract" warning on stderr, not a failure.
+- Raw polar-BEV LiDAR maps (encoded from scratch) do NOT help on S31. Paired by fold (top-1 pts, folds better):
+  - tf_all_lidar vs tf_all: all -0.1 / +0.6 (3/5, 3/5); link -0.4 / -2.9 (1/5, 0/5); link dB worse.
+  - tf_beam_lidar vs tf_beam: all -1.3 / -1.5; link -2.4 / -2.8; dB worse 0-1/5.
+  - lstm_all_lidar vs lstm_all: all -3.8 / -2.7 (0/5); link -1.6 / -3.0 (0/5).
+  - tf_image_lidar vs tf_image: about -4.5 pts (0/5).
+  - LiDAR alone: tf_lidar 0.236 / 0.230, lstm_lidar 0.144 / 0.141 (GPS alone 0.494 / 0.476).
+- Reading: the same failure as the frozen camera. An 8192-value map per frame learned inside the sequence model overfits about 7k frames.
+- Running (pid 57064, `outputs/run_s31_camprob_lidar.ps1`, log `outputs/s31_camprob_lidar.log`): tf_all_lidar and tf_image_lidar with camprob camera, 60 runs, then rescoring (`S31_CAMPROB_LIDAR_RESCORE_EXIT`).
+- Next: the camera fix applied to LiDAR. A per-fold LiDAR-only beam classifier, cross-fitted, with its out-of-fold 64-way log-probs fed as a feature, checked with the same probe (gap about 0) before it counts. Then the README, figures and commit.
