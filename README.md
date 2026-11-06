@@ -35,21 +35,38 @@ data/raw/              downloaded datasets (gitignored)
 outputs/                checkpoints + tensorboard logs (gitignored)
 ```
 
-## Audit (2026-11-07): results under re-evaluation
+## Audit (2026-11-07): results under re-evaluation, confirmatory test pre-registered
 
-A project audit (`docs/AUDIT_20261106.md`) found problems that change some conclusions below.
-Until the protocol v2 reruns land, read these claims as **undermined**:
+A project audit (`docs/AUDIT_20261106.md`) found that the S31 results were tuned on the folds
+they were reported on, and that three headline claims were undermined: the S31 camera lead (GPS
+was undertrained), the overhead claim (its input was the true past best beam, which needs a
+full sweep), and every DT31 digital-twin number (codebook fitted on validation labels). The
+older sections below predate the audit.
 
-- **"The cross-fitted camera is best where the link is present" (Scenario 31).** It was measured against a GPS model undertrained at 30 epochs. Against GPS at 60 epochs (50.7% all / 58.3% link at 1 step), the camera's link-frame lead is +1.5 pts at 1 step (not significant) and -0.6 at 5 steps. GPS leads on all frames.
-- **The overhead claim "top-2 of 64 = 97% cut".** The temporal model's input is the true past best beam, which itself needs a full sweep. The closed-loop version is not yet evaluated.
-- **Every DT31 digital-twin number.** The twin's codebook orientation was fitted on the measured labels of all passes, validation included. The low-data from-scratch controls were also step-starved.
+**Final recipe "v2g"** (causal geometry GPS, pre-LN transformer, nested epoch-budget selection
+on an inner pass split): on S31 it beats both the early-stopping recipe and the 60-epoch recipe
+for every model, with pass-bootstrap CIs (`outputs/crossval_s31/compare_v2g.json`).
 
-Still holding: the Scenario 9 camera fix, the cross-fitted vs frozen camera on Scenario 31, LiDAR adding nothing over the camera, and the leak-free cross-fitting itself.
+S31 development results under v2g (1 step, link frames, dB loss of the served beam, 95% CI over
+51 drive passes):
 
-Protocol v2 changes:
-- **Test set:** held-out test passes.
-- **Training:** per-model early stopping on an inner pass split, causal GPS geometry features, a pre-norm transformer with warmup, a per-fold twin codebook, and step-matched baselines.
-- **Reporting:** pass-bootstrap confidence intervals, with persistence reported on link frames.
+| Comparison | Difference | 95% CI | p |
+|---|---|---|---|
+| GPS model vs beam-history model | -0.028 dB (-30%) | [-0.041, -0.015] | 0.0001 |
+| Camera + GPS + beams vs GPS model | -0.0035 dB (-5%) | [-0.0069, -0.0007] | 0.019 |
+| BM-Case2: 8 measured + 2 predicted beams vs 8 + 2 neighbours (same 10 beams) | -0.289 dB | [-0.312, -0.267] | <0.001 |
+| BM-Case2: 10 beams learned vs Set B + local refinement (about 16 beams) | -0.031 dB | [-0.047, -0.014] | 0.002 |
+
+- **Camera on S31:** a small, significant gain on link frames, not a large one. No significant top-1 gain, and worse than GPS on all frames at 5 steps.
+- **BM-Case2 (the honest overhead claim):** the model reads only the measured power of 8 fixed beams, never the full sweep. Measuring those 8 plus its top 2 (10 of 64 beams, 84% fewer than a full sweep) loses 0.011 dB on link frames.
+
+These are development numbers. **The claims are tested once on the untouched scenarios S32,
+S33 and S34**, with the recipe, configurations, tests, Holm correction and 2-of-3 decision rule
+frozen beforehand: `docs/PREREGISTRATION_S32_S34.md` (commit 1f06795) and
+`scripts/confirmatory_analysis.py`. Results go to `docs/CONFIRMATORY_RESULTS.md`.
+
+Still holding from before: the Scenario 9 camera fix, the cross-fitted vs frozen camera on
+Scenario 31, LiDAR adding nothing over the camera, and the leak-free cross-fitting itself.
 
 ## Status (2026-11-06)
 
