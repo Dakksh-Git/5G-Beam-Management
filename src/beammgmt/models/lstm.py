@@ -67,25 +67,30 @@ class MultimodalBeamLSTM(nn.Module):
         lidar_range_bins: int = 64,
         lidar_angle_bins_in: int = 128,
         lidar_angle_tokens: int = 32,
+        token_norm: bool = False,
     ):
+        """`token_norm` (v2): LayerNorm closing every per-step modality encoder (the camera path
+        otherwise sits on a loss plateau for 7-20 epochs, docs/AUDIT_20261106.md).
+        """
         super().__init__()
         self.modalities = tuple(modalities)
+        norm = (lambda: [nn.LayerNorm(embed_dim)]) if token_norm else (lambda: [])
         if "beam" in self.modalities:
             self.beam_embedding = nn.Embedding(num_beams, embed_dim)
         if "gps" in self.modalities:
-            self.gps_encoder = nn.Sequential(nn.Linear(gps_dim, embed_dim), nn.GELU(), nn.Linear(embed_dim, embed_dim))
+            self.gps_encoder = nn.Sequential(nn.Linear(gps_dim, embed_dim), nn.GELU(), nn.Linear(embed_dim, embed_dim), *norm())
         if "image" in self.modalities:
             self.strip_encoder = nn.Sequential(
                 nn.LayerNorm(image_feature_dim), nn.Dropout(dropout), nn.Linear(image_feature_dim, strip_dim)
             )
-            self.frame_encoder = nn.Sequential(nn.GELU(), nn.Linear(image_width_bins * strip_dim, embed_dim))
+            self.frame_encoder = nn.Sequential(nn.GELU(), nn.Linear(image_width_bins * strip_dim, embed_dim), *norm())
         if "radar" in self.modalities:
             # same conv encoder as the transformer's, its angle columns concatenated like the camera strips
             self.radar_encoder = RadarEncoder(strip_dim, radar_range_bins, radar_angle_fft, radar_angle_bins)
-            self.radar_frame_encoder = nn.Sequential(nn.GELU(), nn.Linear(radar_angle_bins * strip_dim, embed_dim))
+            self.radar_frame_encoder = nn.Sequential(nn.GELU(), nn.Linear(radar_angle_bins * strip_dim, embed_dim), *norm())
         if "lidar" in self.modalities:
             self.lidar_encoder = RadarEncoder(strip_dim, lidar_range_bins, lidar_angle_bins_in, lidar_angle_tokens)
-            self.lidar_frame_encoder = nn.Sequential(nn.GELU(), nn.Linear(lidar_angle_tokens * strip_dim, embed_dim))
+            self.lidar_frame_encoder = nn.Sequential(nn.GELU(), nn.Linear(lidar_angle_tokens * strip_dim, embed_dim), *norm())
 
         self.lstm = nn.LSTM(
             input_size=embed_dim * len(self.modalities),

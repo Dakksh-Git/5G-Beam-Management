@@ -46,7 +46,12 @@ class MultimodalBeamTransformer(nn.Module):
         lidar_range_bins: int = 64,
         lidar_angle_bins_in: int = 128,
         lidar_angle_tokens: int = 32,
+        norm_first: bool = False,
+        token_norm: bool = False,
     ):
+        """`norm_first` (v2): pre-LN encoder layers plus a final LayerNorm. `token_norm` (v2): LayerNorm on
+        the GPS token so it starts at the scale of the other tokens (docs/AUDIT_20261106.md).
+        """
         super().__init__()
         unknown = set(modalities) - set(MODALITIES)
         if unknown or not modalities:
@@ -56,7 +61,8 @@ class MultimodalBeamTransformer(nn.Module):
         if "beam" in self.modalities:
             self.beam_embedding = nn.Embedding(num_beams, embed_dim)
         if "gps" in self.modalities:
-            self.gps_encoder = nn.Sequential(nn.Linear(gps_dim, embed_dim), nn.GELU(), nn.Linear(embed_dim, embed_dim))
+            gps_layers = [nn.Linear(gps_dim, embed_dim), nn.GELU(), nn.Linear(embed_dim, embed_dim)]
+            self.gps_encoder = nn.Sequential(*gps_layers, *([nn.LayerNorm(embed_dim)] if token_norm else []))
         if "image" in self.modalities:
             self.image_encoder = nn.Sequential(
                 nn.LayerNorm(image_feature_dim), nn.Dropout(dropout), nn.Linear(image_feature_dim, embed_dim)
@@ -90,8 +96,12 @@ class MultimodalBeamTransformer(nn.Module):
             dropout=dropout,
             batch_first=True,
             activation="gelu",
+            norm_first=norm_first,
         )
-        self.encoder = nn.TransformerEncoder(encoder_layer, num_layers=num_layers)
+        self.encoder = nn.TransformerEncoder(
+            encoder_layer, num_layers=num_layers, norm=nn.LayerNorm(embed_dim) if norm_first else None,
+            enable_nested_tensor=False,
+        )
         self.head = nn.Linear(embed_dim, num_beams)
 
     def forward(self, inputs: dict[str, torch.Tensor] | torch.Tensor) -> torch.Tensor:

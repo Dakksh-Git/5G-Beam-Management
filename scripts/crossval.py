@@ -23,9 +23,9 @@ import numpy as np
 import torch
 
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches
-from beammgmt.data.splitting import kfold_indices
+from beammgmt.data.splitting import inner_pass_split, kfold_indices
 from beammgmt.eval.metrics import linear_extrapolation_logits, persistence_logits
-from beammgmt.eval.protocol import CONFIGS, METRICS, build_model, fit_linear_baseline, score
+from beammgmt.eval.protocol import CONFIGS, METRICS, build_model, fit_linear_baseline, model_extras, score
 from beammgmt.train.trainer import Trainer
 from beammgmt.utils.seed import set_seed
 
@@ -57,6 +57,7 @@ def run(args):
             horizon=horizon,
             modalities=modalities,
             image_suffix=args.image_suffix,
+            gps_mode="geo" if args.recipe == "v2" else "std",
         )
         folds = kfold_indices(dataset, args.folds, seed=0)  # one fixed partition of the passes
 
@@ -89,12 +90,14 @@ def run(args):
                     if (label, horizon, fold, seed) in done:
                         continue
                     set_seed(seed)
-                    extra = {}
-                    if "image" in config_modalities:  # (n, strips, dim): 16x512 ResNet strips, or 1x64 camera log-probs
-                        extra = {"image_width_bins": dataset.image_features.shape[1], "image_feature_dim": dataset.image_features.shape[2]}
+                    extra = model_extras(kind, config_modalities, dataset, args.recipe, args.strip_dim)
+                    fit_idx, select_idx = train_idx, None
+                    if args.recipe == "v2":
+                        # inner pass split, fixed per fold (not per seed), so every config selects on the same passes
+                        fit_idx, select_idx = inner_pass_split(train_idx, dataset.group_ids, args.select_frac, seed=1000 + fold)
                     model = build_model(kind, config_modalities, dataset.num_beams, args.seq_len, **extra)
                     train_loader = WindowBatches(
-                        dataset, train_idx, args.batch_size, shuffle=True, device=device, seed=seed, soft_tau_db=args.soft_tau_db
+                        dataset, fit_idx, args.batch_size, shuffle=True, device=device, seed=seed, soft_tau_db=args.soft_tau_db
                     )
                     trainer = Trainer(
                         model=model,
@@ -107,8 +110,16 @@ def run(args):
                         checkpoint_dir=args.checkpoint_dir,
                         run_name=f"{label}_h{horizon}_f{fold}_s{seed}",
                         verbose=False,
+                        grad_clip=1.0 if args.recipe == "v2" else None,
                     )
-                    trainer.fit(args.epochs)
+                    fit_info = {}
+                    if args.recipe == "v2":
+                        select_loader = WindowBatches(dataset, select_idx, args.batch_size, shuffle=False, device=device,
+                                                      soft_tau_db=args.soft_tau_db)
+                        fit_info = trainer.fit_early_stopping(select_loader, max_epochs=args.max_epochs)
+                        fit_info["n_fit"], fit_info["n_select"] = len(fit_idx), len(select_idx)
+                    else:
+                        trainer.fit(args.epochs)
                     logits, targets = trainer.predict(val_loader)
 
                     record = {
@@ -118,6 +129,8 @@ def run(args):
                         "seed": seed,
                         "n_val": len(val_idx),
                         "n_params": sum(p.numel() for p in model.parameters()),
+                        "recipe": args.recipe,
+                        **fit_info,
                     }
                     record.update(score(logits, targets, powers))
                     write_record(results_path, record)
@@ -189,6 +202,12 @@ def main():
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--seeds", type=int, default=3)
     parser.add_argument("--epochs", type=int, default=30)
+    parser.add_argument("--recipe", choices=("v1", "v2"), default="v1",
+                        help="v2: causal geometry GPS features, pre-LN + token LayerNorm, warmup, grad clip, early stopping "
+                             "on an inner pass split of the training passes (docs/AUDIT_20261106.md)")
+    parser.add_argument("--max-epochs", type=int, default=150, help="v2: early-stopping cap")
+    parser.add_argument("--select-frac", type=float, default=0.15, help="v2: share of training passes held back for selection")
+    parser.add_argument("--strip-dim", type=int, default=64, help="v2 LSTM: per-strip width (v1 used 16)")
     parser.add_argument("--seq-len", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=1e-3)

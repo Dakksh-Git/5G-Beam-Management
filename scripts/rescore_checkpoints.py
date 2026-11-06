@@ -33,7 +33,7 @@ import torch
 
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches
 from beammgmt.data.splitting import kfold_indices
-from beammgmt.eval.protocol import CONFIGS, build_model
+from beammgmt.eval.protocol import CONFIGS, build_model, model_extras
 
 SNR_BINS = [(-np.inf, 3.0), (3.0, 6.0), (6.0, 10.0), (10.0, np.inf)]
 
@@ -93,6 +93,8 @@ def main():
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=128, help="crossval.py's; a different size can flip near-ties")
     parser.add_argument("--link-db", type=float, default=3.0)
+    parser.add_argument("--recipe", choices=("v1", "v2"), default="v1", help="must match the crossval.py run")
+    parser.add_argument("--strip-dim", type=int, default=64, help="v2 LSTM, must match crossval.py")
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -113,7 +115,7 @@ def main():
     for horizon in horizons:
         ds = DeepSense6GBeamDataset(
             scenario_dir=args.scenario_dir, csv_name=args.csv_name, seq_len=args.seq_len, horizon=horizon,
-            modalities=modalities, image_suffix=args.image_suffix,
+            modalities=modalities, image_suffix=args.image_suffix, gps_mode="geo" if args.recipe == "v2" else "std",
         )
         floor = noise_floor(ds.powers)
         snr_all = 10.0 * np.log10(np.maximum(ds.powers.max(axis=1), 1e-12) / floor)
@@ -139,9 +141,7 @@ def main():
                     path = ckpt / f"{label}_h{horizon}_f{fold}_s{seed}_last.pt"
                     if key not in reported or not path.exists():
                         continue
-                    extra = {}
-                    if "image" in cfg_mods:
-                        extra = {"image_width_bins": ds.image_features.shape[1], "image_feature_dim": ds.image_features.shape[2]}
+                    extra = model_extras(kind, cfg_mods, ds, args.recipe, args.strip_dim)
                     model = build_model(kind, cfg_mods, ds.num_beams, args.seq_len, **extra).to(device)
                     model.load_state_dict(torch.load(path, map_location=device, weights_only=True))
                     model.eval()

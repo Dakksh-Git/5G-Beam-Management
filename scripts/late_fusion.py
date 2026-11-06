@@ -28,7 +28,7 @@ import torch
 
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches
 from beammgmt.data.splitting import kfold_indices
-from beammgmt.eval.protocol import CONFIGS, build_model
+from beammgmt.eval.protocol import CONFIGS, build_model, model_extras
 from rescore_checkpoints import frame_metrics, noise_floor, summarise
 
 
@@ -65,9 +65,7 @@ def predict(ds, val_idx, config, image_suffix, label, ckpt_dir, horizon, fold, s
         return None
     if image_suffix:
         ds.load_image_features(f"{image_suffix}{fold}")
-    extra = {}
-    if "image" in mods:
-        extra = {"image_width_bins": ds.image_features.shape[1], "image_feature_dim": ds.image_features.shape[2]}
+    extra = model_extras(kind, mods, ds, args.recipe)
     model = build_model(kind, mods, ds.num_beams, args.seq_len, **extra).to(device)
     model.load_state_dict(torch.load(path, map_location=device, weights_only=True))
     model.eval()
@@ -89,6 +87,7 @@ def main():
     parser.add_argument("--seq-len", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--link-db", type=float, default=3.0)
+    parser.add_argument("--recipe", choices=("v1", "v2"), default="v1", help="both models must use it")
     parser.add_argument("--out", default="outputs/crossval_s31/late_fusion.jsonl")
     args = parser.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -100,7 +99,7 @@ def main():
 
     for horizon in args.horizons:
         ds = DeepSense6GBeamDataset(args.scenario_dir, args.csv_name, seq_len=args.seq_len, horizon=horizon,
-                                    modalities=modalities, image_suffix=f"{a[1] or b[1]}0" if (a[1] or b[1]) else "")
+                                    modalities=modalities, gps_mode="geo" if args.recipe == "v2" else "std", image_suffix=f"{a[1] or b[1]}0" if (a[1] or b[1]) else "")
         floor = noise_floor(ds.powers)
         snr_all = 10.0 * np.log10(np.maximum(ds.powers.max(axis=1), 1e-12) / floor)
         folds = kfold_indices(ds, args.folds, seed=0)

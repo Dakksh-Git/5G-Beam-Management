@@ -60,3 +60,17 @@ def kfold_indices(dataset: Dataset, n_folds: int, seed: int) -> list[tuple[np.nd
         is_val = np.isin(group_key, val_groups)
         folds.append((np.where(~is_val)[0], np.where(is_val)[0]))
     return folds
+
+
+def inner_pass_split(train_idx: np.ndarray, group_ids: np.ndarray, frac: float, seed: int) -> tuple[np.ndarray, np.ndarray]:
+    """Split a fold's training windows by pass into (fit, select): `frac` of the passes are held back.
+
+    The select windows drive early stopping / epoch choice (protocol v2), so the outer
+    validation fold never chooses anything. At least one pass goes to each side.
+    """
+    passes = np.unique(group_ids[train_idx])
+    rng = np.random.default_rng(seed)
+    n_sel = min(len(passes) - 1, max(1, int(round(frac * len(passes)))))
+    held = rng.permutation(passes)[:n_sel]
+    is_sel = np.isin(group_ids[train_idx], held)
+    return train_idx[~is_sel], train_idx[is_sel]

@@ -84,6 +84,65 @@ def _relative_position_m(ue_positions: np.ndarray, bs_position: np.ndarray) -> n
     return np.stack([east, north], axis=1)
 
 
+GEO_BEARING_HARMONICS = (1, 2, 4, 8, 16, 32)
+GEO_RANGE_SCALE_M = 50.0
+
+
+def causal_positions(position_m: np.ndarray, seq_index: np.ndarray, interpolated: np.ndarray | None):
+    """Replace interpolated fixes with values known at that time; (positions, valid).
+
+    Scenario 31 flags fixes interpolated between the previous and the NEXT real fix
+    (`unit2_interpolated_position`), i.e. built from the future. Each flagged sample gets
+    a constant-velocity extrapolation from the pass's last two real fixes (the last one
+    held if only one exists). Flagged samples before a pass's first real fix have no
+    causal position: `valid` is False there and the position is set to 0.
+    """
+    pos = position_m.astype(np.float64).copy()
+    valid = np.ones(len(pos), dtype=bool)
+    if interpolated is None or not interpolated.any():
+        return pos, valid
+    for p in np.unique(seq_index):
+        idx = np.flatnonzero(seq_index == p)
+        real = []  # indices of real fixes seen so far in this pass
+        for i in idx:
+            if not interpolated[i]:
+                real.append(i)
+                continue
+            if not real:
+                valid[i] = False
+                pos[i] = 0.0
+            elif len(real) == 1:
+                pos[i] = position_m[real[-1]]
+            else:
+                a, b = real[-2], real[-1]
+                pos[i] = position_m[b] + (position_m[b] - position_m[a]) * (i - b) / (b - a)
+    return pos, valid
+
+
+def geo_features(position_m: np.ndarray, valid: np.ndarray, seq_index: np.ndarray) -> np.ndarray:
+    """(n, 2 + 1 + 2*len(GEO_BEARING_HARMONICS) + 2 + 1) fixed-scale GPS features, no data statistics.
+
+    Position east/north and range to the BS in units of 50 m; Fourier features of the
+    bearing from the BS (harmonic 32 turns one 1.6 deg beam step into ~50 deg of phase, so
+    neighbouring beams are separable); per-sample displacement from the previous sample
+    of the same pass in metres (0 at a pass start or next to an invalid sample); a
+    validity flag. Fixed physical scaling, so nothing is fitted on validation passes.
+    """
+    east, north = position_m[:, 0], position_m[:, 1]
+    bearing = np.arctan2(east, north)
+    rng = np.hypot(east, north)
+    parts = [position_m / GEO_RANGE_SCALE_M, (rng / GEO_RANGE_SCALE_M)[:, None]]
+    for k in GEO_BEARING_HARMONICS:
+        parts += [np.sin(k * bearing)[:, None], np.cos(k * bearing)[:, None]]
+    disp = np.zeros_like(position_m)
+    same = (seq_index[1:] == seq_index[:-1]) & valid[1:] & valid[:-1]
+    disp[1:][same] = position_m[1:][same] - position_m[:-1][same]
+    parts += [disp, valid[:, None].astype(np.float64)]
+    out = np.concatenate(parts, axis=1)
+    out[~valid, :-1] = 0.0
+    return out.astype(np.float32)
+
+
 class DeepSense6GBeamDataset(Dataset):
     """Beam-sequence dataset over one DeepSense6G scenario folder.
 
@@ -123,6 +182,7 @@ class DeepSense6GBeamDataset(Dataset):
         radar_range_bins: int = 128,
         lidar_angle_bins: int = 128,
         lidar_range_bins: int = 64,
+        gps_mode: str = "std",
     ):
         scenario_dir = Path(scenario_dir)
         df = pd.read_csv(scenario_dir / csv_name).sort_values("index", kind="stable").reset_index(drop=True)
@@ -160,9 +220,15 @@ class DeepSense6GBeamDataset(Dataset):
             raise ValueError(f"unknown modalities {sorted(unknown)}")
 
         if "gps" in self.modalities:
-            # Scaling uses all samples' positions (no labels involved).
             position = _relative_position_m(self.ue_positions, self.bs_position)
-            self.gps_features = ((position - position.mean(axis=0)) / position.std(axis=0)).astype(np.float32)
+            if gps_mode == "std":  # v1: per-axis standardisation over all samples (no labels involved)
+                self.gps_features = ((position - position.mean(axis=0)) / position.std(axis=0)).astype(np.float32)
+            elif gps_mode == "geo":  # v2: causal fixes, fixed-scale geometry features (docs/AUDIT_20261106.md)
+                flag = df["unit2_interpolated_position"].to_numpy(dtype=bool) if "unit2_interpolated_position" in df else None
+                position, valid = causal_positions(position, self.seq_index, flag)
+                self.gps_features = geo_features(position, valid, self.seq_index)
+            else:
+                raise ValueError(f"gps_mode must be 'std' or 'geo', got {gps_mode!r}")
 
         self._feature_location = (scenario_dir, cache_dir, image_width_bins)
         if "image" in self.modalities:
