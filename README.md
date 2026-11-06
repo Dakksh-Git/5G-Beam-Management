@@ -78,6 +78,10 @@ The LiDAR input is a polar bird's-eye map of each scan, built by `scripts/extrac
   - LiDAR-only top-1 on link frames rises from 29.1% to 32.5% (5/5 folds), and its dB loss falls by 0.25 dB.
 - **LiDAR alone is weak on Scenario 31.** A single scan picks the best beam 21 to 28% of the time.
 - **Whatever LiDAR knows, the camera and GPS already carry.** Added to them, it ties or slightly hurts in every pairing.
+- **Fixing the representation helps LiDAR alone, but not the fusion** (`outputs/run_s31_lidar2.ps1`). LiDAR v2 crops to the beams' sector, uses 0.71 deg bins (v1: 2.8 deg) and cuts the ground at z > -0.6 (ground sits at -0.92; v1 included it), keeping the static scene as a second channel.
+  - LiDAR-only rises to 28.3% top-1 on all frames and 36.1% on link frames (v1: 23.6% / 29.1%); +5.3 pts over the v1 log-probs, 5/5 folds.
+  - Added to the cross-fitted camera it still changes nothing. Joint training: -0.8 / -1.1 pts. Late fusion with a leave-one-fold-out weight (`scripts/late_fusion.py`) picks w = 0 in every fold. The same method gives the camera w = 0.10-0.15 over GPS (+1.3 / +3.1 pts, 5/5), so the test can find a useful input.
+- **Why: physics, not the pipeline** (`outputs/lidar_diag/`). The 32-channel LiDAR, mounted about 0.9 m up with 1.3 deg channel spacing, puts no points on the target vehicle past about 42 m (median target range 29 m, up to 85 m). Other vehicles appear in 65% of frames. LiDAR-GPS alignment is fine (0.35 deg, no lag). Published work agrees: both 2022 challenge winners I could confirm used no LiDAR, and on Scenario 31 LiDAR adds 0.13 pts over the camera (Orimogunje et al., arXiv 2603.25799).
 - **Same pattern as radar:** a sensing input that tracks the beam on its own but adds variance once the camera is in.
 
 ### Overhead (BM-Case1 style): measuring the top-K predicted beams on Scenario 31
