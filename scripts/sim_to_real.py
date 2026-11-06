@@ -13,6 +13,15 @@ lstm_beam), the same hyper-parameters as scripts/crossval.py. Arms, per config/h
 
 From-scratch S31 numbers are in outputs/crossval_s31/rescored.jsonl (tf_beam, lstm_beam, tf_gps).
 
+The default DT31_powers.npy has its codebook chosen on ALL S31 passes, validation passes
+included (docs/AUDIT_20261106.md finding 3), so every arm above trains on twin labels tuned
+with validation labels. `--per-fold-codebook` uses instead, for fold k, the labels of
+DT31_powers_fold{k}[_frac{f}].npy (scripts/build_dt31_perfold.py: codebook chosen on fold
+k's training passes only, or on the kept fraction of them). Labels then depend on the fold
+(and fraction), so dt31all is pretrained once per fold, the twin checkpoints are no longer
+shared across fractions, and arms / checkpoints carry `_pf`:
+<cfg>_dt31all_pf<frac>, <cfg>_dt31all_pf_ft<frac>, <cfg>_dt31strict_pf<frac>, <cfg>_dt31strict_pf_ft<frac>.
+
 Low-data regime (`--train-frac f < 1`): each fold keeps a random f of its real TRAINING
 passes (fixed per fold); the fine-tune arms and a from-scratch arm `<cfg>_scratch` use only
 those, labels get `_frac<f>`. The twin pretraining is unchanged (a twin needs no
@@ -31,7 +40,7 @@ import numpy as np
 import torch
 
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches
-from beammgmt.data.deepverse import DeepVerseBeamDataset
+from beammgmt.data.deepverse import DeepVerseBeamDataset, per_fold_powers_path
 from beammgmt.data.splitting import kfold_indices
 from beammgmt.eval.protocol import CONFIGS, build_model
 from beammgmt.train.trainer import Trainer
@@ -47,6 +56,33 @@ def pass_subset(train_windows: np.ndarray, group_ids: np.ndarray, frac: float, f
     passes = np.unique(group_ids[train_windows])
     keep = np.random.default_rng(500 + fold).permutation(passes)[: max(1, int(round(frac * len(passes))))]
     return train_windows[np.isin(group_ids[train_windows], keep)]
+
+
+def arm_labels(name: str, tag: str, per_fold_codebook: bool) -> list[str]:
+    """[dt31all, dt31all_ft, dt31strict, dt31strict_ft] labels; `_pf` (and the fraction) when the
+    twin's codebook was chosen per fold, so they never collide with the global-codebook arms."""
+    if not per_fold_codebook:
+        return [f"{name}_dt31all", f"{name}_dt31all_ft{tag}", f"{name}_dt31strict", f"{name}_dt31strict_ft{tag}"]
+    return [f"{name}_dt31all_pf{tag}", f"{name}_dt31all_pf_ft{tag}", f"{name}_dt31strict_pf{tag}", f"{name}_dt31strict_pf_ft{tag}"]
+
+
+def per_fold_twins(args, kw: dict, folds, real_train, group_ids: np.ndarray) -> dict:
+    """fold -> DeepVerseBeamDataset with that fold's (and fraction's) codebook, after checking that
+    the file was chosen on exactly this run's training passes (or the kept ones)."""
+    meta = json.loads((Path(args.dt31_dir) / "DT31_powers_perfold.json").read_text())
+    twins = {}
+    for fold, (tr, va) in enumerate(folds):
+        e = [x for x in meta["entries"] if x["fold"] == fold and np.isclose(x["frac"], args.train_frac)]
+        if len(e) != 1:
+            raise ValueError(f"no per-fold codebook for fold {fold} frac {args.train_frac:g}: run scripts/build_dt31_perfold.py")
+        e = e[0]
+        if (e["train_passes"] != np.unique(group_ids[tr]).tolist() or e["val_passes"] != np.unique(group_ids[va]).tolist()
+                or e["kept_passes"] != np.unique(group_ids[real_train[fold]]).tolist()):
+            raise ValueError(f"fold {fold}: the per-fold codebook was chosen on other passes than this run uses")
+        path = per_fold_powers_path(fold, args.train_frac, args.dt31_dir)
+        twins[fold] = DeepVerseBeamDataset(powers_path=str(path), **kw)
+        print(f"fold {fold}: twin labels from {path.name} ({e['choice']})", flush=True)
+    return twins
 
 
 def run(args):
@@ -90,22 +126,23 @@ def run(args):
                     val_loader=val_loader, device=device, lr=args.lr, weight_decay=args.weight_decay, log_dir=args.log_dir,
                     checkpoint_dir=ckpt, run_name=run_name, verbose=False).fit(args.epochs)
 
-        def pretrained(kind, mods, ds_idx, run_name, seed, val_loader):
+        def pretrained(kind, mods, twin, ds_idx, run_name, seed, val_loader):
             set_seed(seed)
             model = build_model(kind, mods, nb, args.seq_len).to(device)
             path = ckpt / f"{run_name}_last.pt"
             if path.exists():
                 model.load_state_dict(torch.load(path, map_location=device, weights_only=True))
             else:
-                train(model, dt, ds_idx, run_name, seed, val_loader)
+                train(model, twin, ds_idx, run_name, seed, val_loader)
             return model
 
         tag = f"_frac{args.train_frac:g}" if args.train_frac < 1 else ""
         real_train = [pass_subset(tr, ds31.group_ids, args.train_frac, f) if tag else tr for f, (tr, _) in enumerate(folds)]
+        twins = per_fold_twins(args, kw, folds, real_train, ds31.group_ids) if args.per_fold_codebook else {}
         for name in args.configs:
             kind, mods = CONFIGS[name]
             for seed in range(args.seeds):
-                arms = [f"{name}_dt31all", f"{name}_dt31all_ft{tag}", f"{name}_dt31strict", f"{name}_dt31strict_ft{tag}"]
+                arms = arm_labels(name, tag, args.per_fold_codebook)
                 if tag:  # from scratch on the same reduced real data
                     scratch = f"{name}_scratch{tag}"
                     for fold in range(args.folds):
@@ -118,10 +155,15 @@ def run(args):
                     continue
                 if all((a, horizon, str(f), seed) in done for a in arms for f in range(args.folds)):
                     continue
-                # twin of the whole deployment
-                model = pretrained(kind, mods, np.arange(len(dt)), f"{name}_dt31all_h{horizon}_s{seed}", seed, evals[0].loader)
-                state = {k: v.detach().clone() for k, v in model.state_dict().items()}
+                # twin of the whole deployment: one model, or one per fold when the labels depend on the fold
+                if not twins:
+                    model = pretrained(kind, mods, dt, np.arange(len(dt)), f"{name}_dt31all_h{horizon}_s{seed}", seed, evals[0].loader)
+                    state = {k: v.detach().clone() for k, v in model.state_dict().items()}
                 for fold, (tr, _) in enumerate(folds):
+                    if twins and not all((a, horizon, str(fold), seed) in done for a in arms[:2]):
+                        model = pretrained(kind, mods, twins[fold], np.arange(len(dt)), f"{arms[0]}_h{horizon}_f{fold}_s{seed}",
+                                           seed, evals[fold].loader)
+                        state = {k: v.detach().clone() for k, v in model.state_dict().items()}
                     if (arms[0], horizon, str(fold), seed) not in done:
                         model.load_state_dict(state)
                         score(arms[0], fold, seed, model, n_train=len(dt))
@@ -133,7 +175,8 @@ def run(args):
                 for fold, (tr, _) in enumerate(folds):
                     if all((a, horizon, str(fold), seed) in done for a in arms[2:]):
                         continue
-                    model = pretrained(kind, mods, tr, f"{arms[2]}_h{horizon}_f{fold}_s{seed}", seed, evals[fold].loader)
+                    model = pretrained(kind, mods, twins.get(fold, dt), tr, f"{arms[2]}_h{horizon}_f{fold}_s{seed}", seed,
+                                       evals[fold].loader)
                     if (arms[2], horizon, str(fold), seed) not in done:
                         score(arms[2], fold, seed, model, n_train=len(tr))
                     if (arms[3], horizon, str(fold), seed) not in done:
@@ -164,14 +207,15 @@ def summarize(args):
                 if not base_t:
                     continue
                 print(f"  {name} {stratum}: scratch{tag} {np.mean(list(base_t.values())):.4f} / {np.mean(list(base_d.values())):.3f}")
-                for arm in ("_dt31all", f"_dt31all_ft{tag}", "_dt31strict", f"_dt31strict_ft{tag}"):
-                    t, d = per_fold(rows, name + arm, horizon, stratum, "top1"), per_fold(rows, name + arm, horizon, stratum, "loss_db_mean")
+                for label in arm_labels(name, tag, args.per_fold_codebook):
+                    arm = label[len(name):]
+                    t, d = per_fold(rows, label, horizon, stratum, "top1"), per_fold(rows, label, horizon, stratum, "loss_db_mean")
                     common = sorted(set(t) & set(base_t))
                     if not common:
                         continue
                     dt = [t[f] - base_t[f] for f in common]
                     dd = [d[f] - base_d[f] for f in common]
-                    print(f"    {arm:>15}: {np.mean(list(t.values())):.4f} / {np.mean(list(d.values())):.3f}  "
+                    print(f"    {arm:>25}: {np.mean(list(t.values())):.4f} / {np.mean(list(d.values())):.3f}  "
                           f"vs scratch {100 * np.mean(dt):+.1f} pts ({sum(x > 0 for x in dt)}/{len(dt)}), "
                           f"dB {np.mean(dd):+.3f} ({sum(x < 0 for x in dd)}/{len(dd)} lower)")
 
@@ -196,6 +240,9 @@ def main():
     p.add_argument("--link-db", type=float, default=3.0)
     p.add_argument("--train-frac", type=float, default=1.0, help="fraction of each fold's real training passes")
     p.add_argument("--scratch-only", action="store_true", help="with --train-frac < 1: only the from-scratch arm")
+    p.add_argument("--per-fold-codebook", action="store_true",
+                   help="twin labels from the codebook chosen on each fold's training passes (scripts/build_dt31_perfold.py)")
+    p.add_argument("--dt31-dir", default="data/processed/deepverse", help="where DT31_powers_fold*.npy live")
     p.add_argument("--summarize", action="store_true")
     args = p.parse_args()
     summarize(args) if args.summarize else run(args)
