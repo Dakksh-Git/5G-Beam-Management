@@ -717,3 +717,25 @@ figures and commit.
 - **Follow-ups running** (sim_to_real.py now has `--train-frac` and a tf_gps config):
   - `outputs/run_s31_s2r_gps.ps1` (log `outputs/s31_s2r_gps.log`, EXIT `S31_S2R_GPS_EXIT`; results `sim_to_real_gps.jsonl`): GPS -> beam learned on the twin, zero-shot on real S31, full data then 10/25/50% real.
   - `outputs/run_s31_s2r_lowdata.ps1` (log `outputs/s31_s2r_lowdata.log`, EXIT `S31_S2R_LOWDATA_EXIT`): tf_beam and lstm_beam at 10/25/50% of real training passes. Arms: scratch, dt31all_ft and dt31strict_ft on the same subset.
+
+## 11x. DT31 low-data curve, epoch-matched controls, and the 30-epoch problem (2026-11-06 23:05)
+
+Twin fine-tune = 30 twin + 30 real epochs, so every twin gain was re-checked against a
+60-epoch from-scratch control (`--scratch-only --epochs 60`, `sim_to_real_scratch_e60.jsonl`;
+`crossval.py --epochs 60 --label-suffix _e60`, `rescored_e60.jsonl`).
+
+* Low data (beam history, twin then fine-tune minus 60-epoch scratch, all / link, h1):
+  tf_beam 10% +7.6 / +16.0 pts (5/5), 25% +4.3 / +7.6 (5/5); lstm_beam 10% +6.5 / +15.0,
+  25% +2.1 / +5.2. h5 similar. 50%: about 0; 100%: -0.3 to -1.7. **Survives the control.**
+  dt31strict (twin of training passes only) = dt31all, so no validation-geometry leak.
+* GPS (tf_gps, full data): e30 49.4 / 55.0, **e60 50.7 / 58.3**, twin ft 51.1 / 58.2 (h1);
+  h5 e30 47.6, e60 49.8, twin 50.8. Twin minus e60: h1 +0.4 all (5/5), -0.1 link; h5 +1.0 / +1.2
+  (5/5). Most of the first-reported +1.7 was extra epochs.
+* **The 30-epoch protocol undertrains tf_gps** (+1.3 all, +3.3 link from 30 -> 60). tf_gps e60
+  alone equals the old best "GPS + camprob late fusion" (50.7). Camera over tf_gps_e60 (late
+  fusion, `late_fusion_twin.jsonl`): +0.24 all / +0.58 link h1 (5/5), +0.13 / +0.38 h5 (3/5).
+* Running: epoch-budget reruns `outputs/run_s31_epochs_{A,B}.ps1` (A: tf_all_camprob_e60,
+  tf_beam_e60; B: tf_image_camprob_e60, lstm_all_camprob_e60, tf_gps_e120), results
+  `results_epochs_{A,B}.jsonl`, rescored `rescored_<cfg><label>.jsonl`. The S31 ranking
+  (camera leads on link frames?) is only claimed after these. GPS twin low-data run
+  (`sim_to_real_gps.jsonl`) continues. late_fusion.py takes `config:img:label:ckpt_dir`.
