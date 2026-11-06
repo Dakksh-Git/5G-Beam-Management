@@ -684,3 +684,11 @@ figures and commit.
   - Codebook fitted to S31: mirrored, +-45 deg uniform in sin, shift -5.
   - On held-out link frames, DT31's best beam is within +-2 of the measured best beam 87-89% of the time.
   - Arms: dt31all (twin includes the validation passes' geometry), dt31strict (training passes only), each zero-shot and fine-tuned.
+
+## 11u. LiDAR v2 verdict (2026-11-06 20:47)
+
+- `S31_LIDAR2_EXIT 0` at 20:46. CNN held 0.248, outer-val 0.246. Probe gap -0.017, so it passes.
+- LiDAR v2 alone vs v1 log-probs: all +5.3 / +4.3 pts (5/5); link +3.6 / +1.4 (4/5); dB lower 4-5/5. tf_image_lid2prob scores 0.283 all, 0.361 link.
+- tf_all_camlid2prob vs tf_all_camprob: all -0.8 / -0.2 pts (1/5, 2/5); link -1.1 / -0.3.
+- Late fusion: camprob + lid2 gives w = 0 in every fold. GPS + lid2 gives w 0.05-0.10, all +0.35 pts, link +0.97 pts, dB lower 5/5.
+- **Final LiDAR verdict for S31:** a better representation improves LiDAR alone by about 5 pts but adds nothing over the cross-fitted camera. The cause is physical (target invisible past about 42 m). README updated.
