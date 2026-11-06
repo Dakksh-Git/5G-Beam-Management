@@ -47,7 +47,7 @@ from make_camprob_features import log_softmax, to_feature
 class LidarBeamCNN(nn.Module):
     """(B, range, azimuth) residual map -> 64 beam logits. Pools range, keeps azimuth columns."""
 
-    def __init__(self, num_beams: int, azimuth_bins: int = 128, width: int = 32, dropout: float = 0.3):
+    def __init__(self, num_beams: int, azimuth_bins: int = 128, width: int = 32, dropout: float = 0.3, in_channels: int = 1):
         super().__init__()
 
         def block(cin, cout, pool):
@@ -55,20 +55,20 @@ class LidarBeamCNN(nn.Module):
             return nn.Sequential(*layers, nn.MaxPool2d(2)) if pool else nn.Sequential(*layers)
 
         self.features = nn.Sequential(
-            block(1, width // 2, True), block(width // 2, width, True), block(width, 2 * width, True),
+            block(in_channels, width // 2, True), block(width // 2, width, True), block(width, 2 * width, True),
             block(2 * width, 2 * width, False),
         )
         columns = azimuth_bins // 8
         self.head = nn.Sequential(nn.Flatten(), nn.Dropout(dropout), nn.Linear(2 * width * columns, num_beams))
 
     def forward(self, x):
-        h = self.features(x.unsqueeze(1))  # (B, C, range/8, azimuth/8)
+        h = self.features(x if x.dim() == 4 else x.unsqueeze(1))  # (B, C, range/8, azimuth/8)
         return self.head(h.amax(dim=2))  # max over range: "is something at this azimuth"
 
 
 def train_cnn(maps, beams, fit_idx, args, device, seed):
     set_seed(seed)
-    model = LidarBeamCNN(args.num_beams, maps.shape[2], args.width, args.dropout).to(device)
+    model = LidarBeamCNN(args.num_beams, maps.shape[-1], args.width, args.dropout, maps.shape[1] if maps.dim() == 4 else 1).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     steps = args.epochs * int(np.ceil(len(fit_idx) / args.batch_size))
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=steps, pct_start=0.1)
@@ -113,13 +113,22 @@ def main():
     parser.add_argument("--label-smoothing", type=float, default=0.1, help="keeps the log-probs calibrated, not one-hot")
     parser.add_argument("--camera-suffix", default="_camprob_oof_fold", help="camera log-probs joined as token 0")
     parser.add_argument("--width-bins", type=int, default=16, help="only for the file-name stem")
+    parser.add_argument("--maps", default=None, help="alternative LiDAR maps .npy, (n, R, A) or (n, C, R, A); each channel standardised")
+    parser.add_argument("--out-tag", default="lid", help="writes _<tag>prob_oof_fold<k> and _cam<tag>prob_oof_fold<k>")
     args = parser.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     ds = DeepSense6GBeamDataset(args.scenario_dir, args.csv_name, cache_dir=args.cache_dir, modalities=("beam", "lidar"))
     args.num_beams = ds.num_beams
     folds = kfold_indices(ds, args.folds, seed=0)
-    maps = torch.from_numpy(ds.lidar_features.astype(np.float32)).to(device)  # (n, range, azimuth), standardised
+    if args.maps:
+        raw = np.load(args.maps).astype(np.float32)
+        axes = (0, 2, 3) if raw.ndim == 4 else (0, 1, 2)
+        raw = (raw - raw.mean(axis=axes, keepdims=True)) / raw.std(axis=axes, keepdims=True)
+        assert len(raw) == len(ds.beams), (raw.shape, len(ds.beams))
+        maps = torch.from_numpy(raw).to(device)
+    else:
+        maps = torch.from_numpy(ds.lidar_features.astype(np.float32)).to(device)  # (n, range, azimuth), standardised
     beams = torch.from_numpy(ds.beams).to(device)
     n = len(ds.beams)
     ckpt = Path(args.ckpt_dir)
@@ -165,13 +174,13 @@ def main():
         assert np.isfinite(logp).all(), f"fold {fold}: frames without LiDAR log-probs"
 
         lidar = to_feature(logp)  # (n, 1, 64) float16, floored like the camera's
-        np.save(image_feature_path(scenario_dir, args.cache_dir, args.width_bins, f"_lidprob_oof_fold{fold}"), lidar)
+        np.save(image_feature_path(scenario_dir, args.cache_dir, args.width_bins, f"_{args.out_tag}prob_oof_fold{fold}"), lidar)
         camera = np.load(image_feature_path(scenario_dir, args.cache_dir, args.width_bins, f"{args.camera_suffix}{fold}"))
         assert camera.shape == lidar.shape, (camera.shape, lidar.shape)
-        np.save(image_feature_path(scenario_dir, args.cache_dir, args.width_bins, f"_camlidprob_oof_fold{fold}"),
+        np.save(image_feature_path(scenario_dir, args.cache_dir, args.width_bins, f"_cam{args.out_tag}prob_oof_fold{fold}"),
                 np.concatenate([camera, lidar], axis=1))
         top1 = (logp[val_idx].argmax(1) == ds.beams[val_idx]).mean()
-        print(f"fold {fold}: LiDAR-only single-frame val top1 {top1:.4f}; wrote _lidprob and _camlidprob", flush=True)
+        print(f"fold {fold}: LiDAR-only single-frame val top1 {top1:.4f}; wrote _{args.out_tag}prob and _cam{args.out_tag}prob", flush=True)
 
 
 if __name__ == "__main__":
