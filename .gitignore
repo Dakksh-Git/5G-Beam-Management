@@ -4,7 +4,11 @@ __pycache__/
 .pytest_cache/
 data/raw/
 data/processed/
-outputs/
+outputs/**
+!outputs/**/
+!outputs/*.ps1
+!outputs/**/*.jsonl
+!outputs/**/*.json
 *.egg-info/
 .ipynb_checkpoints/
 demo/data/

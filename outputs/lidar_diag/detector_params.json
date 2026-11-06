@@ -1,0 +1,14 @@
+{
+  "ZLO": -0.6,
+  "ZHI": 3.0,
+  "RES": 0.5,
+  "FG_THR": 0.05,
+  "TR_LO": 0.002,
+  "TR_HI": 0.08,
+  "ROI_SIGMA_M": 1.0,
+  "ROI_THR": 0.15,
+  "ROI_MIN_AREA": 40.0,
+  "ROI_DILATE_M": 2.0,
+  "LINK_DILATE": 1,
+  "MIN_PTS": 3
+}
