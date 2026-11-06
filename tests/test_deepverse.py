@@ -127,3 +127,19 @@ def test_dataset_reuses_s31_passes_and_folds(tmp_path):
     assert sorted(np.concatenate([v for _, v in folds]).tolist()) == list(range(len(ds)))
     mirrored = DeepVerseBeamDataset(str(tmp_path / "p.npy"), str(tmp_path / "i.npy"), None, str(tmp_path / "s31.csv"), seq_len=4, mirror=True)
     assert np.array_equal(mirrored.beams, 63 - ds.beams)
+
+
+def test_pass_subset_keeps_whole_passes_and_is_fixed_per_fold():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from sim_to_real import pass_subset
+
+    group_ids = np.repeat(np.arange(10), 5)
+    train = np.arange(40)  # passes 0-7
+    a = pass_subset(train, group_ids, 0.25, fold=1)
+    assert len(np.unique(group_ids[a])) == 2 and set(np.unique(group_ids[a])) <= set(range(8))
+    assert all((group_ids[a] == g).sum() == 5 for g in np.unique(group_ids[a]))  # whole passes
+    np.testing.assert_array_equal(a, pass_subset(train, group_ids, 0.25, fold=1))
+    assert len(pass_subset(train, group_ids, 0.01, fold=0)) == 5  # at least one pass
