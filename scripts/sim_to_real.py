@@ -36,7 +36,7 @@ from beammgmt.data.splitting import kfold_indices
 from beammgmt.eval.protocol import CONFIGS, build_model
 from beammgmt.train.trainer import Trainer
 from beammgmt.utils.seed import set_seed
-from cross_scenario import EvalSet, make_record, predict, record_key
+from cross_scenario import EvalSet, make_record, record_key
 from rescore_checkpoints import frame_metrics, noise_floor
 
 BEAM_CONFIGS = ("tf_beam", "lstm_beam", "tf_gps")
@@ -72,7 +72,10 @@ def run(args):
 
         def score(label, fold, seed, model, **extra):
             ev = evals[fold]
-            m = frame_metrics(predict(model, ev.history, args.batch_size), ev.targets, ev.powers)
+            model.eval()
+            with torch.no_grad():  # through the loader, so every modality (beam, gps) reaches the model
+                logits = torch.cat([model(inputs) for inputs, _ in ev.loader])
+            m = frame_metrics(logits, ev.targets, ev.powers)
             rec = make_record(label, horizon, fold, seed, floor, ev.strata, m, n_val=len(ev.idx), **extra)
             with out.open("a") as fh:
                 fh.write(json.dumps(rec) + "\n")
