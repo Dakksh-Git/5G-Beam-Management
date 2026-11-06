@@ -90,7 +90,7 @@ def run(args):
                     if (label, horizon, fold, seed) in done:
                         continue
                     set_seed(seed)
-                    extra = model_extras(kind, config_modalities, dataset, args.recipe, args.strip_dim)
+                    extra = model_extras(kind, config_modalities, dataset, (args.arch or args.recipe), args.strip_dim)
                     fit_idx, select_idx = train_idx, None
                     if args.recipe == "v2":
                         # inner pass split, fixed per fold (not per seed), so every config selects on the same passes
@@ -207,6 +207,7 @@ def main():
                              "on an inner pass split of the training passes (docs/AUDIT_20261106.md)")
     parser.add_argument("--max-epochs", type=int, default=150, help="v2: early-stopping cap")
     parser.add_argument("--select-frac", type=float, default=0.15, help="v2: share of training passes held back for selection")
+    parser.add_argument("--arch", choices=("v1", "v2"), default=None, help="model architecture switches; default = --recipe (ablations)")
     parser.add_argument("--strip-dim", type=int, default=64, help="v2 LSTM: per-strip width (v1 used 16)")
     parser.add_argument("--seq-len", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=128)
