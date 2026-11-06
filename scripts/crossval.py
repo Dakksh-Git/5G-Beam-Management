@@ -25,7 +25,8 @@ import torch
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches
 from beammgmt.data.splitting import inner_pass_split, kfold_indices
 from beammgmt.eval.metrics import linear_extrapolation_logits, persistence_logits
-from beammgmt.eval.protocol import CONFIGS, METRICS, build_model, fit_linear_baseline, model_extras, score
+from beammgmt.eval.protocol import (CONFIGS, METRICS, build_model, fit_linear_baseline, initial_image_suffix,
+                                    model_extras, score)
 from beammgmt.train.trainer import Trainer
 from beammgmt.utils.seed import set_seed
 
@@ -56,7 +57,7 @@ def run(args):
             seq_len=args.seq_len,
             horizon=horizon,
             modalities=modalities,
-            image_suffix=args.image_suffix,
+            image_suffix=initial_image_suffix(args),
             gps_mode="geo" if args.recipe == "v2" else "std",
         )
         folds = kfold_indices(dataset, args.folds, seed=0)  # one fixed partition of the passes

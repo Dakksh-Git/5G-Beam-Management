@@ -1,0 +1,1005 @@
+{
+ "1": {
+  "setb_hold_k8": {
+   "runs": 5,
+   "input_beams_per_step": 8,
+   "note": "last-step strongest Set B beam held; top-M = its neighbours",
+   "all": {
+    "m0": {
+     "loss_db": 0.3654209077358246,
+     "within_1db": 0.9068673133850098,
+     "beams_per_step": 8.0,
+     "overhead": 0.125
+    },
+    "m1": {
+     "loss_db": 0.2888131558895111,
+     "within_1db": 0.9355814099311829,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.19299942255020142,
+     "within_1db": 0.9710849285125732,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.10145802646875382,
+     "within_1db": 0.9887176275253295,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   },
+   "link": {
+    "m0": {
+     "loss_db": 0.6687071323394775,
+     "within_1db": 0.7130572199821472,
+     "beams_per_step": 8.0,
+     "overhead": 0.125
+    },
+    "m1": {
+     "loss_db": 0.5237013280391694,
+     "within_1db": 0.788738203048706,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.32530208826065066,
+     "within_1db": 0.8988909363746643,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.1521105393767357,
+     "within_1db": 0.9634048700332641,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   }
+  },
+  "setb_now_k8": {
+   "runs": 5,
+   "input_beams_per_step": 8,
+   "note": "two-stage: fresh Set B sweep, then M neighbours of its peak (2 rounds)",
+   "all": {
+    "m0": {
+     "loss_db": 0.3654209077358246,
+     "within_1db": 0.9068673133850098,
+     "beams_per_step": 8.0,
+     "overhead": 0.125
+    },
+    "m1": {
+     "loss_db": 0.2788697212934494,
+     "within_1db": 0.9410515189170837,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.17968254983425141,
+     "within_1db": 0.9761777639389038,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.08719782084226609,
+     "within_1db": 0.990642535686493,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   },
+   "link": {
+    "m0": {
+     "loss_db": 0.6687071323394775,
+     "within_1db": 0.7130572199821472,
+     "beams_per_step": 8.0,
+     "overhead": 0.125
+    },
+    "m1": {
+     "loss_db": 0.4870493412017822,
+     "within_1db": 0.8068675398826599,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.2992322504520416,
+     "within_1db": 0.9128021001815796,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.12409946024417877,
+     "within_1db": 0.9741886734962464,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   }
+  },
+  "oracle_persist_k8": {
+   "runs": 5,
+   "input_beams_per_step": 64,
+   "note": "ORACLE reference: true best beam persistence, needs a 64-beam sweep per step",
+   "all": {
+    "m0": {
+     "loss_db": 0.3654209077358246,
+     "within_1db": 0.9068673133850098,
+     "beams_per_step": 8.0,
+     "overhead": 0.125
+    },
+    "m1": {
+     "loss_db": 0.06706534773111343,
+     "within_1db": 0.9971048474311829,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.03979244455695152,
+     "within_1db": 0.9988511681556702,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.015233626589179039,
+     "within_1db": 0.9994607448577881,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   },
+   "link": {
+    "m0": {
+     "loss_db": 0.6687071323394775,
+     "within_1db": 0.7130572199821472,
+     "beams_per_step": 8.0,
+     "overhead": 0.125
+    },
+    "m1": {
+     "loss_db": 0.096714548766613,
+     "within_1db": 0.9872964978218078,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.05670042484998703,
+     "within_1db": 0.9961633682250977,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.014978055469691753,
+     "within_1db": 0.9987220406532288,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   }
+  },
+  "refine_last_k8": {
+   "runs": 5,
+   "input_beams_per_step": 8,
+   "note": "Set B + window +/- r around last-step Set B peak",
+   "all": {
+    "refine": {
+     "loss_db": 0.04171638935804367,
+     "within_1db": 0.9915863871574402,
+     "beams_per_step": 15.993052291870118,
+     "overhead": 0.2498914420604706
+    }
+   },
+   "link": {
+    "refine": {
+     "loss_db": 0.05732687562704086,
+     "within_1db": 0.9764328598976135,
+     "beams_per_step": 16.0,
+     "overhead": 0.25
+    }
+   }
+  },
+  "refine_now_k8": {
+   "runs": 5,
+   "input_beams_per_step": 8,
+   "note": "two-stage: Set B now + window +/- r around its peak",
+   "all": {
+    "refine": {
+     "loss_db": 0.032431520894169806,
+     "within_1db": 0.9915163159370423,
+     "beams_per_step": 15.993219947814941,
+     "overhead": 0.24989406168460845
+    }
+   },
+   "link": {
+    "refine": {
+     "loss_db": 0.042386848479509354,
+     "within_1db": 0.9772337555885315,
+     "beams_per_step": 16.0,
+     "overhead": 0.25
+    }
+   }
+  },
+  "c2_rsrp_k8": {
+   "runs": 15,
+   "input_beams_per_step": 8,
+   "note": "",
+   "all": {
+    "m1": {
+     "loss_db": 0.04570902908841769,
+     "within_1db": 0.9985029101371765,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.020065670646727086,
+     "within_1db": 0.9991309404373169,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.006305829823638002,
+     "within_1db": 0.9997505307197571,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   },
+   "link": {
+    "m1": {
+     "loss_db": 0.045893542220195135,
+     "within_1db": 0.9966429392496745,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.015964505759378276,
+     "within_1db": 0.9980875730514527,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.004001042442784334,
+     "within_1db": 0.9995740135510762,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   }
+  },
+  "c2_rsrp_gps_k8": {
+   "runs": 15,
+   "input_beams_per_step": 8,
+   "note": "",
+   "all": {
+    "m1": {
+     "loss_db": 0.03501292765140533,
+     "within_1db": 0.9994762380917867,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.012646729312837123,
+     "within_1db": 0.9999523480733236,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.003456276872505744,
+     "within_1db": 0.9999523480733236,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   },
+   "link": {
+    "m1": {
+     "loss_db": 0.04240006357431412,
+     "within_1db": 0.9989035725593567,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.011558695137500763,
+     "within_1db": 1.0,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.0020045640160484862,
+     "within_1db": 1.0,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   }
+  },
+  "c2_rsrp_gps_cam_k8": {
+   "runs": 15,
+   "input_beams_per_step": 8,
+   "note": "",
+   "all": {
+    "m1": {
+     "loss_db": 0.0351262296239535,
+     "within_1db": 0.9994966467221578,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.01254074964672327,
+     "within_1db": 0.9998294552167256,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.003631847926105062,
+     "within_1db": 0.9998881419499716,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   },
+   "link": {
+    "m1": {
+     "loss_db": 0.040999756380915645,
+     "within_1db": 0.9982186913490295,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.011339375097304583,
+     "within_1db": 0.9991169969240824,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.0031170332949841395,
+     "within_1db": 0.9991169969240824,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   }
+  },
+  "setb_hold_k16": {
+   "runs": 1,
+   "input_beams_per_step": 16,
+   "note": "last-step strongest Set B beam held; top-M = its neighbours",
+   "all": {
+    "m0": {
+     "loss_db": 0.1327740103006363,
+     "within_1db": 0.9992619752883911,
+     "beams_per_step": 16.0,
+     "overhead": 0.25
+    },
+    "m1": {
+     "loss_db": 0.08863098919391632,
+     "within_1db": 0.9992619752883911,
+     "beams_per_step": 17.0,
+     "overhead": 0.265625
+    },
+    "m2": {
+     "loss_db": 0.04127410054206848,
+     "within_1db": 1.0,
+     "beams_per_step": 18.0,
+     "overhead": 0.28125
+    },
+    "m4": {
+     "loss_db": 0.011784931644797325,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   },
+   "link": {
+    "m0": {
+     "loss_db": 0.17460088431835175,
+     "within_1db": 0.9972066879272461,
+     "beams_per_step": 16.0,
+     "overhead": 0.25
+    },
+    "m1": {
+     "loss_db": 0.1249115839600563,
+     "within_1db": 0.9972066879272461,
+     "beams_per_step": 17.0,
+     "overhead": 0.265625
+    },
+    "m2": {
+     "loss_db": 0.043301865458488464,
+     "within_1db": 1.0,
+     "beams_per_step": 18.0,
+     "overhead": 0.28125
+    },
+    "m4": {
+     "loss_db": 0.006170595530420542,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   }
+  },
+  "setb_now_k16": {
+   "runs": 1,
+   "input_beams_per_step": 16,
+   "note": "two-stage: fresh Set B sweep, then M neighbours of its peak (2 rounds)",
+   "all": {
+    "m0": {
+     "loss_db": 0.1327740103006363,
+     "within_1db": 0.9992619752883911,
+     "beams_per_step": 16.0,
+     "overhead": 0.25
+    },
+    "m1": {
+     "loss_db": 0.08212155103683472,
+     "within_1db": 0.9992619752883911,
+     "beams_per_step": 17.0,
+     "overhead": 0.265625
+    },
+    "m2": {
+     "loss_db": 0.031728968024253845,
+     "within_1db": 1.0,
+     "beams_per_step": 18.0,
+     "overhead": 0.28125
+    },
+    "m4": {
+     "loss_db": 0.006397346965968609,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   },
+   "link": {
+    "m0": {
+     "loss_db": 0.17460088431835175,
+     "within_1db": 0.9972066879272461,
+     "beams_per_step": 16.0,
+     "overhead": 0.25
+    },
+    "m1": {
+     "loss_db": 0.10378968715667725,
+     "within_1db": 0.9972066879272461,
+     "beams_per_step": 17.0,
+     "overhead": 0.265625
+    },
+    "m2": {
+     "loss_db": 0.02788739651441574,
+     "within_1db": 1.0,
+     "beams_per_step": 18.0,
+     "overhead": 0.28125
+    },
+    "m4": {
+     "loss_db": 0.0024952951353043318,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   }
+  },
+  "oracle_persist_k16": {
+   "runs": 1,
+   "input_beams_per_step": 64,
+   "note": "ORACLE reference: true best beam persistence, needs a 64-beam sweep per step",
+   "all": {
+    "m0": {
+     "loss_db": 0.1327740103006363,
+     "within_1db": 0.9992619752883911,
+     "beams_per_step": 16.0,
+     "overhead": 0.25
+    },
+    "m1": {
+     "loss_db": 0.040670860558748245,
+     "within_1db": 1.0,
+     "beams_per_step": 17.0,
+     "overhead": 0.265625
+    },
+    "m2": {
+     "loss_db": 0.019598359242081642,
+     "within_1db": 1.0,
+     "beams_per_step": 18.0,
+     "overhead": 0.28125
+    },
+    "m4": {
+     "loss_db": 0.0065828231163322926,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   },
+   "link": {
+    "m0": {
+     "loss_db": 0.17460088431835175,
+     "within_1db": 0.9972066879272461,
+     "beams_per_step": 16.0,
+     "overhead": 0.25
+    },
+    "m1": {
+     "loss_db": 0.04992060735821724,
+     "within_1db": 1.0,
+     "beams_per_step": 17.0,
+     "overhead": 0.265625
+    },
+    "m2": {
+     "loss_db": 0.020312679931521416,
+     "within_1db": 1.0,
+     "beams_per_step": 18.0,
+     "overhead": 0.28125
+    },
+    "m4": {
+     "loss_db": 0.003142776433378458,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   }
+  },
+  "refine_last_k16": {
+   "runs": 1,
+   "input_beams_per_step": 16,
+   "note": "Set B + window +/- r around last-step Set B peak",
+   "all": {
+    "refine": {
+     "loss_db": 0.011784931644797325,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   },
+   "link": {
+    "refine": {
+     "loss_db": 0.006170595530420542,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   }
+  },
+  "refine_now_k16": {
+   "runs": 1,
+   "input_beams_per_step": 16,
+   "note": "two-stage: Set B now + window +/- r around its peak",
+   "all": {
+    "refine": {
+     "loss_db": 0.006397346965968609,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   },
+   "link": {
+    "refine": {
+     "loss_db": 0.0024952951353043318,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   }
+  },
+  "c2_rsrp_k16": {
+   "runs": 3,
+   "input_beams_per_step": 16,
+   "note": "",
+   "all": {
+    "m1": {
+     "loss_db": 0.0222344808280468,
+     "within_1db": 1.0,
+     "beams_per_step": 17.0,
+     "overhead": 0.265625
+    },
+    "m2": {
+     "loss_db": 0.00811398277680079,
+     "within_1db": 1.0,
+     "beams_per_step": 18.0,
+     "overhead": 0.28125
+    },
+    "m4": {
+     "loss_db": 0.0017787149796883266,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   },
+   "link": {
+    "m1": {
+     "loss_db": 0.021576276049017906,
+     "within_1db": 1.0,
+     "beams_per_step": 17.0,
+     "overhead": 0.265625
+    },
+    "m2": {
+     "loss_db": 0.00517343170940876,
+     "within_1db": 1.0,
+     "beams_per_step": 18.0,
+     "overhead": 0.28125
+    },
+    "m4": {
+     "loss_db": 0.00042137151952677715,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   }
+  },
+  "c2_rsrp_gps_k16": {
+   "runs": 2,
+   "input_beams_per_step": 16,
+   "note": "",
+   "all": {
+    "m1": {
+     "loss_db": 0.023944899439811707,
+     "within_1db": 1.0,
+     "beams_per_step": 17.0,
+     "overhead": 0.265625
+    },
+    "m2": {
+     "loss_db": 0.007515139877796173,
+     "within_1db": 1.0,
+     "beams_per_step": 18.0,
+     "overhead": 0.28125
+    },
+    "m4": {
+     "loss_db": 0.0016558345523662865,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   },
+   "link": {
+    "m1": {
+     "loss_db": 0.025488977320492268,
+     "within_1db": 1.0,
+     "beams_per_step": 17.0,
+     "overhead": 0.265625
+    },
+    "m2": {
+     "loss_db": 0.0055343706626445055,
+     "within_1db": 1.0,
+     "beams_per_step": 18.0,
+     "overhead": 0.28125
+    },
+    "m4": {
+     "loss_db": 0.00023267772485269234,
+     "within_1db": 1.0,
+     "beams_per_step": 20.0,
+     "overhead": 0.3125
+    }
+   }
+  }
+ },
+ "5": {
+  "setb_hold_k8": {
+   "runs": 5,
+   "input_beams_per_step": 8,
+   "note": "last-step strongest Set B beam held; top-M = its neighbours",
+   "all": {
+    "m0": {
+     "loss_db": 0.3689717292785645,
+     "within_1db": 0.9057945966720581,
+     "beams_per_step": 8.0,
+     "overhead": 0.125
+    },
+    "m1": {
+     "loss_db": 0.31025768518447877,
+     "within_1db": 0.9253955006599426,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.22435652017593383,
+     "within_1db": 0.9613134145736695,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.13137086033821105,
+     "within_1db": 0.9880281686782837,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   },
+   "link": {
+    "m0": {
+     "loss_db": 0.6852737784385681,
+     "within_1db": 0.7063734531402588,
+     "beams_per_step": 7.999999904632569,
+     "overhead": 0.12499999850988389
+    },
+    "m1": {
+     "loss_db": 0.5972566902637482,
+     "within_1db": 0.7505609631538391,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.3991560935974121,
+     "within_1db": 0.8621576428413391,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.21619796454906465,
+     "within_1db": 0.9528604626655579,
+     "beams_per_step": 11.999999809265137,
+     "overhead": 0.18749999701976777
+    }
+   }
+  },
+  "setb_now_k8": {
+   "runs": 5,
+   "input_beams_per_step": 8,
+   "note": "two-stage: fresh Set B sweep, then M neighbours of its peak (2 rounds)",
+   "all": {
+    "m0": {
+     "loss_db": 0.3689717292785645,
+     "within_1db": 0.9057945966720581,
+     "beams_per_step": 8.0,
+     "overhead": 0.125
+    },
+    "m1": {
+     "loss_db": 0.28098282516002654,
+     "within_1db": 0.9404986500740051,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.18077642023563384,
+     "within_1db": 0.9757288098335266,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.08779596984386444,
+     "within_1db": 0.9903382182121276,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   },
+   "link": {
+    "m0": {
+     "loss_db": 0.6852737784385681,
+     "within_1db": 0.7063734531402588,
+     "beams_per_step": 7.999999904632569,
+     "overhead": 0.12499999850988389
+    },
+    "m1": {
+     "loss_db": 0.4961586892604828,
+     "within_1db": 0.8028489112854004,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.30376086831092836,
+     "within_1db": 0.9093981862068177,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.12623244374990464,
+     "within_1db": 0.9727237105369568,
+     "beams_per_step": 11.999999809265137,
+     "overhead": 0.18749999701976777
+    }
+   }
+  },
+  "oracle_persist_k8": {
+   "runs": 5,
+   "input_beams_per_step": 64,
+   "note": "ORACLE reference: true best beam persistence, needs a 64-beam sweep per step",
+   "all": {
+    "m0": {
+     "loss_db": 0.3689717292785645,
+     "within_1db": 0.9057945966720581,
+     "beams_per_step": 8.0,
+     "overhead": 0.125
+    },
+    "m1": {
+     "loss_db": 0.18135235607624053,
+     "within_1db": 0.9622732281684876,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.14060281962156296,
+     "within_1db": 0.9694982290267944,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.08508668839931488,
+     "within_1db": 0.9848404884338379,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   },
+   "link": {
+    "m0": {
+     "loss_db": 0.6852737784385681,
+     "within_1db": 0.7063734531402588,
+     "beams_per_step": 7.999999904632569,
+     "overhead": 0.12499999850988389
+    },
+    "m1": {
+     "loss_db": 0.44908152222633363,
+     "within_1db": 0.8364134430885315,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.3814220666885376,
+     "within_1db": 0.8671614289283752,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.24723343849182128,
+     "within_1db": 0.9318399667739868,
+     "beams_per_step": 11.999999809265137,
+     "overhead": 0.18749999701976777
+    }
+   }
+  },
+  "refine_last_k8": {
+   "runs": 5,
+   "input_beams_per_step": 8,
+   "note": "Set B + window +/- r around last-step Set B peak",
+   "all": {
+    "refine": {
+     "loss_db": 0.05199174657464027,
+     "within_1db": 0.9959127306938171,
+     "beams_per_step": 15.993478775024414,
+     "overhead": 0.24989810585975647
+    }
+   },
+   "link": {
+    "refine": {
+     "loss_db": 0.08182626813650132,
+     "within_1db": 0.9891551971435547,
+     "beams_per_step": 15.999999809265137,
+     "overhead": 0.24999999701976777
+    }
+   }
+  },
+  "refine_now_k8": {
+   "runs": 5,
+   "input_beams_per_step": 8,
+   "note": "two-stage: Set B now + window +/- r around its peak",
+   "all": {
+    "refine": {
+     "loss_db": 0.03269782923161983,
+     "within_1db": 0.9912397027015686,
+     "beams_per_step": 15.993906402587891,
+     "overhead": 0.2499047875404358
+    }
+   },
+   "link": {
+    "refine": {
+     "loss_db": 0.04485180675983429,
+     "within_1db": 0.9759407877922058,
+     "beams_per_step": 15.999999809265137,
+     "overhead": 0.24999999701976777
+    }
+   }
+  },
+  "c2_rsrp_k8": {
+   "runs": 15,
+   "input_beams_per_step": 8,
+   "note": "",
+   "all": {
+    "m1": {
+     "loss_db": 0.05538597330451012,
+     "within_1db": 0.9980981071790059,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.025896881644924482,
+     "within_1db": 0.9996261914571126,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.008193476560215155,
+     "within_1db": 0.9999546488126119,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   },
+   "link": {
+    "m1": {
+     "loss_db": 0.05947480350732803,
+     "within_1db": 0.9945653319358826,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.021572004196544488,
+     "within_1db": 0.9987235983212789,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.004232197081243309,
+     "within_1db": 0.9999999880790711,
+     "beams_per_step": 11.999999809265137,
+     "overhead": 0.18749999701976777
+    }
+   }
+  },
+  "c2_rsrp_gps_k8": {
+   "runs": 15,
+   "input_beams_per_step": 8,
+   "note": "",
+   "all": {
+    "m1": {
+     "loss_db": 0.03665842066208522,
+     "within_1db": 0.9995657563209533,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.013109034486114978,
+     "within_1db": 1.0,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.0035011332016438245,
+     "within_1db": 1.0,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   },
+   "link": {
+    "m1": {
+     "loss_db": 0.04664378985762596,
+     "within_1db": 0.9985982934633891,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.012311008883019288,
+     "within_1db": 0.9999999880790711,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.0016726558717588583,
+     "within_1db": 0.9999999880790711,
+     "beams_per_step": 11.999999809265137,
+     "overhead": 0.18749999701976777
+    }
+   }
+  },
+  "c2_rsrp_gps_cam_k8": {
+   "runs": 15,
+   "input_beams_per_step": 8,
+   "note": "",
+   "all": {
+    "m1": {
+     "loss_db": 0.037804210434357326,
+     "within_1db": 0.999670414129893,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.01394297337780396,
+     "within_1db": 1.0,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.0037810632182906073,
+     "within_1db": 1.0,
+     "beams_per_step": 12.0,
+     "overhead": 0.1875
+    }
+   },
+   "link": {
+    "m1": {
+     "loss_db": 0.04271966069936752,
+     "within_1db": 0.9993019064267477,
+     "beams_per_step": 9.0,
+     "overhead": 0.140625
+    },
+    "m2": {
+     "loss_db": 0.011989563113699357,
+     "within_1db": 0.9999999880790711,
+     "beams_per_step": 10.0,
+     "overhead": 0.15625
+    },
+    "m4": {
+     "loss_db": 0.002191800655661306,
+     "within_1db": 0.9999999880790711,
+     "beams_per_step": 11.999999809265137,
+     "overhead": 0.18749999701976777
+    }
+   }
+  }
+ }
+}

@@ -96,3 +96,14 @@ def fit_linear_baseline(history: torch.Tensor, targets: torch.Tensor, num_beams:
         if acc > best_acc:
             best_k, best_acc = k, acc
     return best_k
+
+
+def initial_image_suffix(args) -> str:
+    """Image-feature suffix to build a dataset with: the run's --image-suffix, else fold 0's per-fold file.
+
+    Scenarios cross-fitted from scratch (S32-S34) have only the per-fold camera files, no base
+    ResNet features, so the dataset must not try to open the base file first."""
+    if getattr(args, "image_suffix", ""):
+        return args.image_suffix
+    per_fold = getattr(args, "image_suffix_per_fold", "")
+    return f"{per_fold}0" if per_fold else ""

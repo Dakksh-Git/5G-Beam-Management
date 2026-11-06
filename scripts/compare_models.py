@@ -53,6 +53,36 @@ def pass_stats(diff: np.ndarray, groups: np.ndarray, rng, n_boot: int = 5000):
     return float(obs), float(lo), float(hi), float(p), int(len(passes))
 
 
+def per_frame_scores(scenario_dir, csv_name, h, npz: dict, seeds=3, folds=5, seq_len=8, link_db=3.0, dataset=None):
+    """Per-frame top-1 hit and dB loss per model (seeds averaged), over all validation folds in fold order.
+
+    Returns (cache {label: {"top1", "db"}}, pass ids, link mask, fold id), one entry per scored frame."""
+    ds = dataset or DeepSense6GBeamDataset(scenario_dir, csv_name, seq_len=seq_len, horizon=h, modalities=("beam",))
+    floor = noise_floor(ds.powers)
+    snr = 10.0 * np.log10(np.maximum(ds.powers.max(axis=1), 1e-12) / floor)
+    fold_idx = kfold_indices(ds, folds, seed=0)
+    rows_all = np.concatenate([ds.target_index[va] for _, va in fold_idx])
+    groups = np.concatenate([ds.group_ids[va] for _, va in fold_idx])
+    fold_id = np.concatenate([np.full(len(va), f) for f, (_, va) in enumerate(fold_idx)])
+    powers, target = ds.powers[rows_all], ds.beams[rows_all]
+    link = (powers.max(axis=1) > 0) & (snr[rows_all] >= link_db)
+
+    def one(label):
+        z = npz[label]
+        top1, db = [], []
+        for f in range(folds):
+            assert np.array_equal(z[f"h{h}_f{f}_rows"], ds.target_index[fold_idx[f][1]]), f"{label}: fold {f} rows differ"
+            want = seeds[label] if isinstance(seeds, dict) else seeds
+            preds = [z[f"{label}_h{h}_f{f}_s{s}_top5"][:, 0] for s in range(want) if f"{label}_h{h}_f{f}_s{s}_top5" in z]
+            assert len(preds) == want, f"{label} h{h} fold {f}: {len(preds)} of {want} seeds"
+            sel = fold_id == f
+            top1.append(np.mean([p == target[sel] for p in preds], axis=0))
+            db.append(np.mean([frame_db_loss(powers[sel], p) for p in preds], axis=0))
+        return {"top1": np.concatenate(top1), "db": np.concatenate(db)}
+
+    return {label: one(label) for label in npz}, groups, link, fold_id
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scenario-dir", default="data/raw/deepsense6g/scenario31")
@@ -72,33 +102,12 @@ def main():
     rows = []
 
     for h in args.horizons:
-        ds = DeepSense6GBeamDataset(args.scenario_dir, args.csv_name, seq_len=args.seq_len, horizon=h, modalities=("beam",))
-        floor = noise_floor(ds.powers)
-        snr = 10.0 * np.log10(np.maximum(ds.powers.max(axis=1), 1e-12) / floor)
-        folds = kfold_indices(ds, args.folds, seed=0)
-        rows_all = np.concatenate([ds.target_index[va] for _, va in folds])
-        groups = np.concatenate([ds.group_ids[va] for _, va in folds])
-        fold_id = np.concatenate([np.full(len(va), f) for f, (_, va) in enumerate(folds)])
-        powers, target = ds.powers[rows_all], ds.beams[rows_all]
-        link = (powers.max(axis=1) > 0) & (snr[rows_all] >= args.link_db)
-
-        def per_frame(label):
-            z = npz[label]
-            top1, db = [], []
-            for f in range(args.folds):
-                assert np.array_equal(z[f"h{h}_f{f}_rows"], ds.target_index[folds[f][1]]), f"{label}: fold {f} rows differ"
-                preds = [z[f"{label}_h{h}_f{f}_s{s}_top5"][:, 0] for s in range(args.seeds) if f"{label}_h{h}_f{f}_s{s}_top5" in z]
-                assert preds, f"{label} h{h} fold {f}: no predictions"
-                sel = fold_id == f
-                top1.append(np.mean([p == target[sel] for p in preds], axis=0))
-                db.append(np.mean([frame_db_loss(powers[sel], p) for p in preds], axis=0))
-            return {"top1": np.concatenate(top1), "db": np.concatenate(db)}
-
-        cache = {label: per_frame(label) for label in npz}
+        cache, groups, link, fold_id = per_frame_scores(args.scenario_dir, args.csv_name, h, npz, args.seeds, args.folds,
+                                                        args.seq_len, args.link_db)
         print(f"\n== h{h}: A - B, pass-level 95% bootstrap CI and sign-flip p ({len(np.unique(groups))} passes) ==")
         for pair in args.pair:
             a, b = pair.split(":")
-            for stratum, mask in (("all", np.ones(len(target), bool)), ("link", link)):
+            for stratum, mask in (("all", np.ones(len(link), bool)), ("link", link)):
                 for metric, scale, better in (("top1", 100.0, 1), ("db", 1.0, -1)):
                     d = cache[a][metric][mask] - cache[b][metric][mask]
                     obs, lo, hi, p, n_pass = pass_stats(d, groups[mask], rng)

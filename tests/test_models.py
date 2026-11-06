@@ -79,9 +79,14 @@ def test_multimodal_rejects_unknown_modality():
 
 
 def test_radar_tokens_follow_the_angle_column_of_a_reflection():
-    """A reflection moved to another angle column must change only that column's token block."""
+    """A reflection changes its own angle column's token and at most the adjacent one (conv receptive
+    field crosses a column edge); columns two or more away stay unchanged (to float noise).
+
+    The earlier strict form (own column moves most) failed for ~12% of random initialisations
+    because the neighbouring column can move slightly more; checked over 300 seeds."""
     from beammgmt.models.layers import RadarEncoder
 
+    torch.manual_seed(0)
     enc = RadarEncoder(out_dim=6, range_bins=16, angle_fft=16, angle_bins=4).eval()
     maps = torch.zeros(2, 16, 16)
     maps[0, 8, 1] = 5.0  # angle column 0 (bins 0-3)
@@ -90,4 +95,5 @@ def test_radar_tokens_follow_the_angle_column_of_a_reflection():
     assert tokens.shape == (2, 4, 6)
     baseline = enc(torch.zeros(1, 16, 16))[0]
     moved = (tokens - baseline).abs().sum(dim=-1)  # (2, 4) how much each column token moved
-    assert moved[0].argmax().item() == 0 and moved[1].argmax().item() == 3
+    assert moved[0, 0] > 0 and moved[1, 3] > 0
+    assert torch.all(moved[0, 2:] < 1e-5) and torch.all(moved[1, :2] < 1e-5)  # float noise only

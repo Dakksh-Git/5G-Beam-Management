@@ -33,7 +33,7 @@ import torch
 
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches
 from beammgmt.data.splitting import kfold_indices
-from beammgmt.eval.protocol import CONFIGS, build_model, model_extras
+from beammgmt.eval.protocol import CONFIGS, build_model, initial_image_suffix, model_extras
 
 SNR_BINS = [(-np.inf, 3.0), (3.0, 6.0), (6.0, 10.0), (10.0, np.inf)]
 
@@ -116,7 +116,7 @@ def main():
     for horizon in horizons:
         ds = DeepSense6GBeamDataset(
             scenario_dir=args.scenario_dir, csv_name=args.csv_name, seq_len=args.seq_len, horizon=horizon,
-            modalities=modalities, image_suffix=args.image_suffix, gps_mode="geo" if args.recipe == "v2" else "std",
+            modalities=modalities, image_suffix=initial_image_suffix(args), gps_mode="geo" if args.recipe == "v2" else "std",
         )
         floor = noise_floor(ds.powers)
         snr_all = 10.0 * np.log10(np.maximum(ds.powers.max(axis=1), 1e-12) / floor)

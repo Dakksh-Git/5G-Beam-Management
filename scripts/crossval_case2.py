@@ -21,6 +21,9 @@ fresh Set B sweep then refine around its peak), refine_last/refine_now (+/- r wi
 oracle_persist (true best beam persistence: needs 64 beams/step, reference only).
 
 Resumable: one JSON line per (config, horizon, fold, seed); finished ones are skipped.
+With --frames-dir, every run also writes its per-frame closed-loop losses (with the frame's
+drive pass and link flag) for pass-level CIs in scripts/compare_case2.py; finished model runs
+whose frames file is missing are re-scored from their saved checkpoint instead of retrained.
 
     python scripts/crossval_case2.py --sizes 8 16 --inputs rsrp rsrp_gps rsrp_gps_cam
     python scripts/crossval_case2.py --summarize
@@ -38,8 +41,10 @@ import torch
 from beammgmt.data.case2 import RSRP_CLIP_DB, RSRP_SCALE_DB, SET_B_PATTERNS, Case2Batches, case2_set_b, rsrp_features
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset
 from beammgmt.data.splitting import inner_pass_split, kfold_indices
-from beammgmt.eval.case2 import closed_loop_summary, floor_unmeasured, refine_summary, setb_argmax_logits
+from beammgmt.eval.case2 import (closed_loop, closed_loop_summary, floor_unmeasured, refine_summary, refine_window,
+                                 setb_argmax_logits)
 from beammgmt.eval.metrics import persistence_logits
+from beammgmt.eval.protocol import initial_image_suffix
 from beammgmt.models.case2 import Case2BeamTransformer
 from beammgmt.train.trainer import Trainer
 from beammgmt.utils.seed import set_seed
@@ -60,6 +65,31 @@ def model_metrics(logits: torch.Tensor, targets: np.ndarray, raw: np.ndarray, st
     return {f"top1_{s}": summarise(m, mask) for s, mask in strata_np.items()}
 
 
+def write_frames(frames_dir, name, horizon, fold, seed, groups, link, logits=None, ms=(), powers=None, set_b=None,
+                 refine=None):
+    """Per-frame closed-loop dB loss (loss_m{M}, or loss_refine) + pass id + link flag for one run."""
+    if frames_dir is None:
+        return
+    out = {"groups": groups, "link": link}
+    for m in ms:
+        if m > 0 and logits is None:
+            continue
+        out[f"loss_m{m}"] = closed_loop(logits, powers, set_b, m)[0].cpu().numpy()
+    if refine is not None:
+        out["loss_refine"] = refine_window(refine[0], powers, set_b, refine[1])[0].cpu().numpy()
+    if logits is not None:
+        out["top1"] = logits.argmax(1).cpu().numpy()
+    np.savez_compressed(frames_path(frames_dir, name, horizon, fold, seed), **out)
+
+
+def frames_path(frames_dir, name, horizon, fold, seed) -> Path:
+    return Path(frames_dir) / f"{name}_h{horizon}_f{fold}_s{seed}.npz"
+
+
+def has_frames(frames_dir, name, horizon, fold, seed) -> bool:
+    return frames_dir is None or frames_path(frames_dir, name, horizon, fold, seed).exists()
+
+
 def set_b_label(k: int, pattern: str) -> str:
     return f"k{k}" if pattern == "uniform" else f"k{k}{pattern}"
 
@@ -71,13 +101,16 @@ def run(args):
     done = set()
     if results.exists():
         done = {(r["config"], r["horizon"], r["fold"], r["seed"]) for r in map(json.loads, results.open())}
+    fdir = args.frames_dir
+    if fdir is not None:
+        Path(fdir).mkdir(parents=True, exist_ok=True)
     needed = {m for name in args.inputs for m in INPUT_SETS[name]} - {"rsrp"}
     modalities = ("beam",) + tuple(m for m in ("gps", "image") if m in needed)  # "beam": targets + oracle only
 
     for horizon in args.horizons:
         ds = DeepSense6GBeamDataset(
             scenario_dir=args.scenario_dir, csv_name=args.csv_name, seq_len=args.seq_len, horizon=horizon,
-            modalities=modalities, image_suffix=args.image_suffix, gps_mode="geo",
+            modalities=modalities, image_suffix=initial_image_suffix(args), gps_mode="geo",
         )
         floor_all = noise_floor(ds.powers)  # strata only, as rescore_checkpoints.py
         snr_all = 10.0 * np.log10(np.maximum(ds.powers.max(axis=1), 1e-12) / floor_all)
@@ -98,6 +131,7 @@ def run(args):
             measured = raw.max(axis=1) > 0
             strata_np = {"all": measured, "link": measured & (snr_all[rows] >= args.link_db)}
             strata = {k: torch.from_numpy(v).to(device) for k, v in strata_np.items()}
+            groups_val, link_val = ds.group_ids[val_idx], strata_np["link"]
             p_score = torch.from_numpy(scoring[rows]).to(device)
             p_last = torch.from_numpy(ds.powers[last_rows]).to(device)
             p_now = torch.from_numpy(raw).to(device)
@@ -119,6 +153,8 @@ def run(args):
                                                                     "needs a 64-beam sweep per step"),
                 }
                 for name, (logits, input_beams, note) in baselines.items():
+                    if not has_frames(fdir, name, horizon, fold, 0):
+                        write_frames(fdir, name, horizon, fold, 0, groups_val, link_val, logits, BASELINE_MS, p_score, set_b)
                     if (name, horizon, fold, 0) in done:
                         continue
                     rec = {"config": name, **kb, "kind": "baseline", "note": note, "input_beams_per_step": input_beams}
@@ -127,6 +163,9 @@ def run(args):
                     write_record(results, rec)
                 for name, logits, note in ((f"refine_last_{tag}", hold, "Set B + window +/- r around last-step Set B peak"),
                                            (f"refine_now_{tag}", now, "two-stage: Set B now + window +/- r around its peak")):
+                    if not has_frames(fdir, name, horizon, fold, 0):
+                        write_frames(fdir, name, horizon, fold, 0, groups_val, link_val, powers=p_score, set_b=set_b,
+                                     refine=(logits.argmax(1), radius))
                     if (name, horizon, fold, 0) in done:
                         continue
                     rec = {"config": name, **kb, "kind": "baseline", "note": note, "radius": radius,
@@ -138,7 +177,8 @@ def run(args):
                     mods = INPUT_SETS[in_name]
                     label = f"c2_{in_name}_{tag}{args.label_suffix}"
                     for seed in range(args.seeds):
-                        if (label, horizon, fold, seed) in done:
+                        finished = (label, horizon, fold, seed) in done
+                        if finished and has_frames(fdir, label, horizon, fold, seed):
                             continue
                         set_seed(seed)
                         fit_idx, select_idx = inner_pass_split(train_idx, ds.group_ids, args.select_frac, seed=1000 + fold)
@@ -153,6 +193,18 @@ def run(args):
                         mk = lambda idx, shuffle: Case2Batches(ds, idx, args.batch_size, shuffle, device, rsrp, mods,  # noqa: E731
                                                                seed=seed)
                         val_loader = mk(val_idx, False)
+                        if finished:  # re-score the saved run (last.pt = restored best weights) for its frames file
+                            ckpt = Path(args.checkpoint_dir) / f"{label}_h{horizon}_f{fold}_s{seed}_last.pt"
+                            if not ckpt.exists():
+                                print(f"no checkpoint for {ckpt.name}: frames skipped", flush=True)
+                                continue
+                            model.load_state_dict(torch.load(ckpt, map_location=device))
+                            model.to(device).eval()
+                            with torch.no_grad():
+                                logits = torch.cat([model(_to_dev(h, device)) for h, _ in val_loader])
+                            write_frames(fdir, label, horizon, fold, seed, groups_val, link_val, logits, MODEL_MS,
+                                         p_score, set_b)
+                            continue
                         trainer = Trainer(model, mk(fit_idx, True), val_loader, device=device, lr=args.lr,
                                           weight_decay=args.weight_decay, log_dir=args.log_dir,
                                           checkpoint_dir=args.checkpoint_dir, run_name=f"{label}_h{horizon}_f{fold}_s{seed}",
@@ -170,11 +222,16 @@ def run(args):
                         rec.update(model_metrics(logits, targets, raw, strata_np))
                         rec.update(closed_loop_summary(logits, p_score, set_b, strata, MODEL_MS))
                         write_record(results, rec)
+                        write_frames(fdir, label, horizon, fold, seed, groups_val, link_val, logits, MODEL_MS, p_score, set_b)
                         lk = rec["top1_link"]
                         print(f"h{horizon} f{fold} s{seed} {label:>24} | ep {fit_info['best_epoch']}/{fit_info['epochs_run']} "
                               f"| top1 all {rec['top1_all']['top1']:.4f} link {lk.get('top1', float('nan')):.4f} "
                               f"| link dB {lk.get('loss_db_mean', float('nan')):.3f} "
                               f"| CL m2 link dB {rec['cl_m2']['link'].get('loss_db', float('nan')):.3f}", flush=True)
+
+
+def _to_dev(history, device):
+    return {k: v.to(device) for k, v in history.items()} if isinstance(history, dict) else history.to(device)
 
 
 def _mean(vals):
@@ -272,6 +329,7 @@ def main():
     parser.add_argument("--link-db", type=float, default=3.0)
     parser.add_argument("--device", default=None)
     parser.add_argument("--summarize", action="store_true")
+    parser.add_argument("--frames-dir", default=None, help="write per-frame closed-loop losses per run (pass-level CIs)")
     parser.add_argument("--closed-loop-out", default=None, help="write the averaged closed-loop table as JSON")
     parser.add_argument("--compare", nargs="*", default=["outputs/crossval_s31/overhead_base.json",
                                                           "outputs/crossval_s31/overhead_camprob.json"])
