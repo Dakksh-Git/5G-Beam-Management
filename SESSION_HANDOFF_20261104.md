@@ -651,3 +651,16 @@ figures and commit.
   1. Demo stage 2 overlays (CPU).
   2. Train S9 -> test S31 (beam-history models; GPS and camera are site-specific).
   3. DT31 sim-to-real (build 64-beam powers from DT31 channels).
+
+## 11s. LiDAR research and late fusion (2026-11-06 evening)
+
+- Literature (research agent; cited):
+  - Both confirmed ITU 2022 challenge winners (1st Avatar, 3rd TII) used no LiDAR in their best entry.
+  - On S31 itself, LiDAR adds +0.13 pts over camera (Orimogunje et al., arXiv 2603.25799). Their LiDAR-only top-1 is 9.79%; ours is 23.6%.
+  - TII found that background filtering *hurt* LiDAR (DBA 0.44 -> 0.28).
+  - Ranked ideas: crop to the field of view with finer azimuth bins; GPS-guided target cluster; static background kept as its own channel; late fusion; modality balancing.
+- `scripts/late_fusion.py`: log p_A + w log p_B, with w chosen leave-one-fold-out by NLL on the other folds' validation predictions. Outputs `outputs/crossval_s31/late_fusion*.jsonl`.
+  - camprob tf_all + LiDAR (lidprob or raw maps): **w = 0 in every fold**, so no gain.
+  - Positive control, tf_gps + camera camprob: w 0.10-0.15. All +1.29 / +0.89 pts (5/5); link +3.08 / +2.43 (5/5); dB lower 5/5. This is the best all-frames S31 number so far (about 50.7% at h1).
+  - tf_gps + LiDAR lidprob: w 0.05-0.10. All +0.43 / +0.23 (5/5, 4/5); link +0.57 / +0.63.
+  - So LiDAR carries a little information beyond GPS and none beyond the camera.
