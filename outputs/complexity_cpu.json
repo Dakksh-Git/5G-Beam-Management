@@ -1,0 +1,74 @@
+[
+ {
+  "config": "tf_beam",
+  "recipe": "v2",
+  "device": "cpu",
+  "params": 158464,
+  "flops": 2724608,
+  "latency_ms_median": 0.8118999976431951,
+  "latency_ms_p95": 2.0980300090741357
+ },
+ {
+  "config": "lstm_beam",
+  "recipe": "v2",
+  "device": "cpu",
+  "params": 243776,
+  "flops": 3686400,
+  "latency_ms_median": 0.4750500083900988,
+  "latency_ms_p95": 0.7103499796357929
+ },
+ {
+  "config": "tf_gps",
+  "recipe": "v2",
+  "device": "cpu",
+  "params": 159872,
+  "flops": 2808576,
+  "latency_ms_median": 1.0124499967787415,
+  "latency_ms_p95": 1.6964850146905515
+ },
+ {
+  "config": "tf_image",
+  "recipe": "v2",
+  "device": "cpu",
+  "params": 158720,
+  "flops": 2790144,
+  "latency_ms_median": 0.8136499964166433,
+  "latency_ms_p95": 1.7624950240133328
+ },
+ {
+  "config": "tf_all",
+  "recipe": "v2",
+  "device": "cpu",
+  "params": 168448,
+  "flops": 8010496,
+  "latency_ms_median": 1.1287999950582162,
+  "latency_ms_p95": 2.329099990311078
+ },
+ {
+  "config": "lstm_all",
+  "recipe": "v2",
+  "device": "cpu",
+  "params": 323392,
+  "flops": 4950016,
+  "latency_ms_median": 0.8808499987935647,
+  "latency_ms_p95": 1.629600004525855
+ },
+ {
+  "config": "tf_radar",
+  "recipe": "v2",
+  "device": "cpu",
+  "params": 190704,
+  "flops": 153592576,
+  "latency_ms_median": 10.200099990470335,
+  "latency_ms_p95": 17.91631000523921
+ },
+ {
+  "config": "tf_lidar",
+  "recipe": "v2",
+  "device": "cpu",
+  "params": 175344,
+  "flops": 229286656,
+  "latency_ms_median": 12.343649999820627,
+  "latency_ms_p95": 21.139789986773383
+ }
+]
