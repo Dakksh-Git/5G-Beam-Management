@@ -567,3 +567,41 @@ The user said to use more of the machine. State at 03:00:
 - **Process tree:** the chain powershells have no live parent and aren't in a job object, so they don't
   depend on the Claude Code session. The python children sit in the venv launcher's own job, which
   is normal.
+
+## 11o. 2026-11-06 09:50: S31 camera fix and soft-label results
+
+The overnight jobs all finished without a relaunch: the supervisor log shows none. The fine-tunes
+ended 04:38, the probe ran 04:38, the camprob CV ended 07:33 and the soft CV ended 03:30. The LiDAR
+CV started 04:38 (81 of 180 runs at 09:40, ~2.7 min/run alone, ETA ~14:30).
+
+**Probe passes** (`outputs/probe_s31_camprob.log`):
+- camprob: B - held-out -0.005; camprobm +0.009; frozen +0.017.
+- Held-out top-1 is 0.42-0.49 for camprob vs 0.25-0.27 frozen.
+
+**CV** (`results_camprob.jsonl`, rescored in `rescored_camprob.jsonl`/`_frames.npz`; soft in
+`results_soft.jsonl`/`rescored_soft.*`). Top-1, all frames / link frames (SNR >= 3 dB, ~19%):
+
+| config | h1 all | h1 link | h1 dB link | h5 all | h5 link | h5 dB link |
+|---|---|---|---|---|---|---|
+| tf_gps (GPS only) | 0.494 | 0.550 | 0.109 | 0.476 | 0.543 | 0.133 |
+| tf_all (frozen camera) | 0.475 | 0.565 | 0.086 | 0.439 | 0.554 | 0.111 |
+| tf_image_camprob | 0.481 | 0.587 | 0.096 | 0.456 | 0.554 | 0.126 |
+| **tf_all_camprob** | 0.490 | **0.598** | **0.067** | 0.461 | **0.569** | **0.083** |
+| tf_gps_soft1db | 0.484 | 0.569 | 0.073 | 0.462 | 0.553 | 0.081 |
+
+Paired, fold-level:
+
+- **tf_all_camprob vs tf_gps, link frames:**
+  - h1: +4.8 pts top-1 (5/5 folds), -0.043 dB (5/5).
+  - h5: +2.6 pts top-1 (4/5), -0.050 dB (5/5).
+  - All frames: GPS-only is 0.4 / 1.5 pts higher in top-1 (1/5 folds). About 80% of S31 frames sit on the noise floor, where the argmax label is close to random, and GPS position predicts that noise argmax slightly better. The dB loss on all frames is still lower for camprob (5/5).
+  - Report link frames as the headline for S31.
+- **tf_all_camprob vs tf_all:** +1.5 / +2.2 pts all frames (4/5); link +3.3 / +1.5 (4/5, 5/5).
+- **tf_image_camprob vs tf_image:** +7.0 / +6.9 pts (5/5).
+- **Radar** costs 1.7 / 0.9 pts again (0/5, 1/5).
+- **Soft 1 dB labels on S31:** top-1 on all frames falls (tf_all -3.0 / -2.4, 0/5). On link frames, tf_gps_soft1db's dB loss falls by 0.036 / 0.052 (5/5).
+  - On S9, soft labels won the dB KPIs at a cost in top-3. On S31 they help dB on the link frames and cost top-1.
+
+Next: when the LiDAR CV exits, rescore it (`--results outputs/crossval_s31/results_lidar.jsonl
+--out outputs/crossval_s31/rescored_lidar`). Then run a camprob + LiDAR config, then the README,
+figures and commit.
