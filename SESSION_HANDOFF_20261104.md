@@ -692,3 +692,16 @@ figures and commit.
 - tf_all_camlid2prob vs tf_all_camprob: all -0.8 / -0.2 pts (1/5, 2/5); link -1.1 / -0.3.
 - Late fusion: camprob + lid2 gives w = 0 in every fold. GPS + lid2 gives w 0.05-0.10, all +0.35 pts, link +0.97 pts, dB lower 5/5.
 - **Final LiDAR verdict for S31:** a better representation improves LiDAR alone by about 5 pts but adds nothing over the cross-fitted camera. The cause is physical (target invisible past about 42 m). README updated.
+
+## 11v. S9 -> S31 results (2026-11-06 20:48)
+
+`S31_XS_EXIT 0` at 20:47. Summary: `python scripts/cross_scenario.py --summarize`. Paired against in-domain S31 from scratch, 5 folds:
+- **Zero-shot fails.** Top-1 -42 / -41 pts on all frames and -50 / -54 on link frames (tf_beam_xs, h1 / h5). LSTM is the same. dB +0.8 to +3.4.
+  - Training S9 with reversed passes (`_rev`) and checking flipped beams both still fail (-40 pts).
+  - The cause is S9's beam dynamics: close range, about 1.3 beams per step, against about 0 on S31. They do not carry across sites.
+- **Fine-tuned vs from scratch: no meaningful gain.**
+  - tf_beam_xsft: all +0.3 / -0.2 pts, link +1.1 (s.e. 0.7) / +0.3.
+  - lstm_beam_xsft: all -0.1 / +0.6, link +1.2 (s.e. 0.4) / +0.8.
+  - The `_rev` variants are about 0.
+  - The 1-fold smoke-test gains (0.573, 0.614) were noise.
+- Reading: beam-history models learn site-specific dynamics. This motivates pretraining on a twin of the same site (DT31) instead of another real site.
