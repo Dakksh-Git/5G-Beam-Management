@@ -35,6 +35,57 @@ data/raw/              downloaded datasets (gitignored)
 outputs/                checkpoints + tensorboard logs (gitignored)
 ```
 
+## Status (2026-11-06)
+
+Details: **`SESSION_HANDOFF_20261104.md`** sections 11n to 11q. Same protocol as below (5 folds by pass x 3 seeds, paired by fold).
+
+### Scenario 31: the cross-fitted camera is the best model where the link is present
+
+The Scenario 9 camera fix carries over. Cross-fitted camera log-probs pass the leakage probe on Scenario 31 (gap -0.5 pts; frozen +1.7).
+
+| Scenario 31, transformer | 1 step: top-1 all / link | dB link | 5 steps: top-1 all / link | dB link |
+|---|---|---|---|---|
+| GPS only | **49.4%** / 55.0% | 0.109 | **47.6%** / 54.3% | 0.133 |
+| All inputs, frozen camera | 47.5% / 56.5% | 0.086 | 43.9% / 55.4% | 0.111 |
+| **All inputs, cross-fitted camera** | 49.0% / **59.8%** | **0.067** | 46.1% / **56.9%** | **0.083** |
+| Camera only, cross-fitted | 48.1% / 58.7% | 0.096 | 45.6% / 55.4% | 0.126 |
+| All inputs, cross-fitted camera + LiDAR | 48.3% / 58.5% | 0.071 | 45.5% / 56.9% | 0.080 |
+
+![Scenario 31 top-1 on all and link-present frames](docs/figures/s31_link_strata.png)
+
+- **Link-present frames (the 19% where there is a signal to steer):**
+  - Cross-fitted camera vs GPS only: +4.8 pts at 1 step (5/5 folds) and +2.6 at 5 steps (4/5).
+  - dB loss lower in 5/5 folds at both horizons.
+- **All frames:** GPS only stays 0.4 / 1.5 pts ahead. About 80% of frames sit on the noise floor, where the best-beam label is close to random. The dB loss over all frames is still lower with the camera (5/5).
+- **Soft 1 dB labels:** on Scenario 31 they cost top-1 (all inputs -3.0 / -2.4 pts, 0/5 folds). They lower link-frame dB loss for GPS only (5/5).
+
+### 3D LiDAR: a negative result on Scenario 31, in both forms tried
+
+The LiDAR input is a polar bird's-eye map of each scan, built by `scripts/extract_lidar_features.py`:
+- 64 range bins x 128 azimuth bins over the full circle;
+- above-ground points only;
+- stored as the log residual against the per-cell median scene, so it is label-free.
+
+| Form | Added to | Top-1 change, all / link frames (1 step) | Folds better |
+|---|---|---|---|
+| Raw map, conv encoder in the sequence model | all inputs, frozen camera | -0.1 / -0.4 pts | 3/5, 1/5 |
+| Raw map | all inputs, cross-fitted camera | -0.2 / -0.8 pts | 1/5, 2/5 |
+| Cross-fitted LiDAR log-probs (`scripts/make_lidarprob_features.py`) | all inputs, cross-fitted camera | -0.7 / -1.3 pts | 2/5, 0/5 |
+| Raw map | camera only (cross-fitted) | -0.9 / -2.4 pts | 0/5, 1/5 |
+
+- **Cross-fitting does what it should.** It is the same stacking as the camera fix: a small CNN per inner fold.
+  - Probe gap -2.3 pts, so it is leak-free.
+  - LiDAR-only top-1 on link frames rises from 29.1% to 32.5% (5/5 folds), and its dB loss falls by 0.25 dB.
+- **LiDAR alone is weak on Scenario 31.** A single scan picks the best beam 21 to 28% of the time.
+- **Whatever LiDAR knows, the camera and GPS already carry.** Added to them, it ties or slightly hurts in every pairing.
+- **Same pattern as radar:** a sensing input that tracks the beam on its own but adds variance once the camera is in.
+
+### Overhead (BM-Case1 style): measuring the top-K predicted beams on Scenario 31
+
+`scripts/overhead_curve.py` now takes `--scenario-dir`, cross-fitted inputs and `--link-db` (link-frame curves). It writes `outputs/crossval_s31/overhead_*.json`.
+
+On link frames at 1 step, measuring the cross-fitted-camera model's top 2 of 64 beams leaves 0.02 dB loss and 99.7% of frames within 1 dB. That is a 97% cut in sweep overhead.
+
 ## Status (2026-11-05)
 
 Details, commands and the full run log: **`SESSION_HANDOFF_20261104.md`** sections 9 to 11i.
@@ -108,7 +159,7 @@ Scenario 31 has 7,012 samples in 52 passes, with users 11 to 85 m away (Scenario
 ![Scenario 31 top-1 on all and link-present frames](docs/figures/s31_link_strata.png)
 
 - **GPS alone beats beam history** over all frames, because the users are far away and position predicts the beam; the beam history is noisy at low SNR. On link-present frames, beam history, GPS and all inputs are close (55.0 to 56.5%), with all inputs ahead.
-- The Scenario 31 camera numbers are still for the frozen backbone. The cross-fitted camera fine-tunes for Scenario 31 are running (`outputs/run_s31_camera_chain.ps1`).
+- The Scenario 31 camera numbers in this table are for the frozen backbone; the cross-fitted camera results are in Status (2026-11-06) above.
 
 ### Demo
 
