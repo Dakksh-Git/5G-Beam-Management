@@ -94,6 +94,7 @@ def main():
     parser.add_argument("--batch-size", type=int, default=128, help="crossval.py's; a different size can flip near-ties")
     parser.add_argument("--link-db", type=float, default=3.0)
     parser.add_argument("--recipe", choices=("v1", "v2"), default="v1", help="must match the crossval.py run")
+    parser.add_argument("--arch", choices=("v1", "v2"), default=None, help="model architecture switches; default = --recipe (ablations)")
     parser.add_argument("--strip-dim", type=int, default=64, help="v2 LSTM, must match crossval.py")
     args = parser.parse_args()
 
@@ -141,7 +142,7 @@ def main():
                     path = ckpt / f"{label}_h{horizon}_f{fold}_s{seed}_last.pt"
                     if key not in reported or not path.exists():
                         continue
-                    extra = model_extras(kind, cfg_mods, ds, args.recipe, args.strip_dim)
+                    extra = model_extras(kind, cfg_mods, ds, (args.arch or args.recipe), args.strip_dim)
                     model = build_model(kind, cfg_mods, ds.num_beams, args.seq_len, **extra).to(device)
                     model.load_state_dict(torch.load(path, map_location=device, weights_only=True))
                     model.eval()
