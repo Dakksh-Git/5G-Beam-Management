@@ -60,6 +60,11 @@ def run(args):
             gps_mode="geo" if args.recipe == "v2" else "std",
         )
         folds = kfold_indices(dataset, args.folds, seed=0)  # one fixed partition of the passes
+        budget_choice = {}  # (label, horizon, fold) -> (epochs, {budget: selection loss})
+        if results_path.exists():  # resumed runs reuse the budget already chosen for that fold
+            for r in map(json.loads, results_path.open()):
+                if r.get("horizon") == horizon and "budget" in r:
+                    budget_choice[(r["config"], horizon, r["fold"])] = (r["budget"], r["budget_select_loss"])
 
         for fold, (train_idx, val_idx) in enumerate(folds):
             if args.image_suffix_per_fold and "image" in modalities:
@@ -113,7 +118,42 @@ def run(args):
                         grad_clip=1.0 if args.recipe == "v2" else None,
                     )
                     fit_info = {}
-                    if args.recipe == "v2":
+                    if args.recipe == "v2" and args.budget_grid:
+                        # nested epoch-budget selection: cosine budgets tried on the inner split (seed 0 only,
+                        # once per config/horizon/fold), the lowest selection loss wins, then every seed is
+                        # refit on ALL training passes with that budget. The outer fold chooses nothing.
+                        key = (label, horizon, fold)
+                        if key not in budget_choice:
+                            select_loader = WindowBatches(dataset, select_idx, args.batch_size, shuffle=False, device=device,
+                                                          soft_tau_db=args.soft_tau_db)
+                            losses = {}
+                            for budget in args.budget_grid:
+                                set_seed(0)
+                                probe = build_model(kind, config_modalities, dataset.num_beams, args.seq_len, **extra)
+                                probe_trainer = Trainer(
+                                    model=probe, val_loader=select_loader, device=device, lr=args.lr, weight_decay=args.weight_decay,
+                                    train_loader=WindowBatches(dataset, fit_idx, args.batch_size, shuffle=True, device=device, seed=0,
+                                                               soft_tau_db=args.soft_tau_db),
+                                    log_dir=args.log_dir, checkpoint_dir=args.checkpoint_dir,
+                                    run_name=f"{label}_h{horizon}_f{fold}_budget{budget}", verbose=False, grad_clip=1.0,
+                                )
+                                probe_trainer.fit(budget)
+                                losses[budget] = probe_trainer.selection_loss(select_loader)
+                            budget_choice[key] = (min(losses, key=losses.get), losses)
+                        budget, losses = budget_choice[key]
+                        set_seed(seed)
+                        model = build_model(kind, config_modalities, dataset.num_beams, args.seq_len, **extra)
+                        trainer = Trainer(
+                            model=model, val_loader=val_loader, device=device, lr=args.lr, weight_decay=args.weight_decay,
+                            train_loader=WindowBatches(dataset, train_idx, args.batch_size, shuffle=True, device=device, seed=seed,
+                                                       soft_tau_db=args.soft_tau_db),
+                            log_dir=args.log_dir, checkpoint_dir=args.checkpoint_dir,
+                            run_name=f"{label}_h{horizon}_f{fold}_s{seed}", verbose=False, grad_clip=1.0,
+                        )
+                        trainer.fit(budget)
+                        fit_info = {"budget": budget, "budget_select_loss": {str(k): v for k, v in losses.items()},
+                                    "n_fit": len(fit_idx), "n_select": len(select_idx), "n_train": len(train_idx)}
+                    elif args.recipe == "v2":
                         select_loader = WindowBatches(dataset, select_idx, args.batch_size, shuffle=False, device=device,
                                                       soft_tau_db=args.soft_tau_db)
                         fit_info = trainer.fit_early_stopping(select_loader, max_epochs=args.max_epochs)
@@ -208,6 +248,8 @@ def main():
     parser.add_argument("--max-epochs", type=int, default=150, help="v2: early-stopping cap")
     parser.add_argument("--select-frac", type=float, default=0.15, help="v2: share of training passes held back for selection")
     parser.add_argument("--arch", choices=("v1", "v2"), default=None, help="model architecture switches; default = --recipe (ablations)")
+    parser.add_argument("--budget-grid", type=int, nargs="*", default=None,
+                        help="v2: nested cosine epoch-budget selection on the inner split, then refit on all training passes")
     parser.add_argument("--strip-dim", type=int, default=64, help="v2 LSTM: per-strip width (v1 used 16)")
     parser.add_argument("--seq-len", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=128)
