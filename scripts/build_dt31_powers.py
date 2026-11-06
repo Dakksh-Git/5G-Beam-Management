@@ -175,6 +175,17 @@ def sweep_orientations(dt_best, s31_best, mask, num_beams, shifts):
     return res
 
 
+def codebook_variants(base_cfg: dict) -> list[dict]:
+    """The 24 codebook variants the orientation sweep tries (combining x span x spacing x front-only)."""
+    variants = []
+    for combine in ("coherent", "incoherent", "los"):
+        for span in (45.0, 60.0):
+            for mode in ("angle", "sine"):
+                for front in (False, True):
+                    variants.append(dict(base_cfg, combine=combine, angle_min=-span, angle_max=span, spacing_mode=mode, front_only=front))
+    return variants
+
+
 def validate(paths, base_cfg, s31, seq, out_dir: Path, shifts=range(-8, 9)) -> dict:
     num_beams = base_cfg["num_beams"]
     s31_best = s31.argmax(axis=1)
@@ -183,12 +194,7 @@ def validate(paths, base_cfg, s31, seq, out_dir: Path, shifts=range(-8, 9)) -> d
     passes = np.unique(seq)
     even = np.isin(seq, passes[::2]); odd = ~even
 
-    variants = []
-    for combine in ("coherent", "incoherent", "los"):
-        for span in (45.0, 60.0):
-            for mode in ("angle", "sine"):
-                for front in (False, True):
-                    variants.append(dict(base_cfg, combine=combine, angle_min=-span, angle_max=span, spacing_mode=mode, front_only=front))
+    variants = codebook_variants(base_cfg)
     rows, cache = [], {}
     for i, cfg in enumerate(variants):
         powers = compute_powers(paths, cfg)

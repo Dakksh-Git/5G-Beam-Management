@@ -193,6 +193,41 @@ def link_mask(powers: np.ndarray, snr_db: float = 3.0) -> np.ndarray:
         return 10.0 * np.log10(np.maximum(peak, 1e-30) / floor) >= snr_db
 
 
+def per_fold_powers_path(fold: int, frac: float = 1.0, out_dir: str | Path = "data/processed/deepverse") -> Path:
+    """DT31 powers whose codebook was chosen on fold `fold`'s training passes only.
+
+    `frac < 1`: chosen on the passes the low-data arm keeps (scripts/sim_to_real.py
+    pass_subset). Built by scripts/build_dt31_perfold.py.
+    """
+    tag = f"_frac{frac:g}" if frac < 1 else ""
+    return Path(out_dir) / f"DT31_powers_fold{fold}{tag}.npy"
+
+
+def selection_mask(frame_pass: np.ndarray, allowed_passes: np.ndarray, link: np.ndarray) -> np.ndarray:
+    """Frames the codebook may be chosen on: link frames of the allowed (training) passes only."""
+    return np.asarray(link, bool) & np.isin(frame_pass, allowed_passes)
+
+
+def choose_orientation(candidate_beams: dict, s31_best: np.ndarray, mask: np.ndarray, num_beams: int,
+                       shifts=range(-8, 9)) -> tuple:
+    """(variant, mirror, shift, mae) minimising the mean |beam error| on `mask` frames.
+
+    `candidate_beams` maps a variant id to its as-built best beam per frame; each is tried
+    as built and mirrored with every shift (reorient_beams). Ties keep the first in
+    iteration order (variant, then mirror False before True, then shifts ascending).
+    """
+    if not np.any(mask):
+        raise ValueError("empty selection mask")
+    best_key, best_mae = None, np.inf
+    for i, b in candidate_beams.items():
+        for mirror in (False, True):
+            for k in shifts:
+                mae = float(np.abs(reorient_beams(b[mask], num_beams, mirror, k) - s31_best[mask]).mean())
+                if mae < best_mae:
+                    best_key, best_mae = (i, mirror, k), mae
+    return (*best_key, best_mae)
+
+
 def dt31_positions_m(meta_json: dict) -> np.ndarray:
     """(n, 2) UE x, y relative to the BS, metres, from the build script's metadata."""
     bs = np.asarray(meta_json["bs_xyz"])[:2]
@@ -212,6 +247,11 @@ class DeepVerseBeamDataset(DeepSense6GBeamDataset):
 
     `mirror`/`shift` re-map the beam order after the fact (see reorient_powers); leave
     them at the defaults when the powers file was built with the validated orientation.
+
+    `powers_path` selects the label file: the default DT31_powers.npy has its codebook
+    chosen on ALL S31 passes (validation passes included, docs/AUDIT_20261106.md finding
+    3); per_fold_powers_path(fold, frac) gives one chosen on a fold's training passes only.
+    Windows, passes and GPS do not depend on the file, only the beam labels do.
     """
 
     def __init__(

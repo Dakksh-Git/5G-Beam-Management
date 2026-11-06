@@ -129,6 +129,61 @@ def test_dataset_reuses_s31_passes_and_folds(tmp_path):
     assert np.array_equal(mirrored.beams, 63 - ds.beams)
 
 
+def _windowed_twin(tmp_path, seq, seq_len=4):
+    s31_index = np.arange(len(seq))
+    pd.DataFrame({"index": s31_index, "seq_index": seq}).to_csv(tmp_path / "s31.csv", index=False)
+    np.save(tmp_path / "p.npy", np.random.default_rng(3).uniform(size=(len(seq), 64)).astype(np.float32))
+    np.save(tmp_path / "i.npy", s31_index)
+    return DeepVerseBeamDataset(str(tmp_path / "p.npy"), str(tmp_path / "i.npy"), None, str(tmp_path / "s31.csv"), seq_len=seq_len)
+
+
+def test_per_fold_selection_never_sees_validation_passes(tmp_path):
+    from beammgmt.data.deepverse import choose_orientation, selection_mask
+
+    seq = np.repeat(np.arange(10) * 3 + 1, 20)  # 10 passes x 20 frames
+    ds = _windowed_twin(tmp_path, seq)
+    rng = np.random.default_rng(4)
+    link = rng.uniform(size=len(seq)) < 0.6
+    as_built = rng.integers(10, 54, len(seq))
+    for fold, (tr, va) in enumerate(kfold_indices(ds, 5, seed=0)):
+        train_p, val_p = np.unique(ds.group_ids[tr]), np.unique(ds.group_ids[va])
+        mask = selection_mask(ds.seq_index, train_p, link)
+        assert not np.isin(ds.seq_index[mask], val_p).any()
+        assert np.array_equal(mask, link & ~np.isin(ds.seq_index, val_p))
+        # measured labels: training passes agree with as-built shifted +2, validation passes with mirrored -3;
+        # the choice on the training mask must not move however the validation labels look
+        is_val = np.isin(seq, val_p)
+        s31_best = np.where(is_val, reorient_beams(as_built, 64, True, -3), reorient_beams(as_built, 64, False, 2))
+        assert choose_orientation({0: as_built}, s31_best, mask, 64)[:3] == (0, False, 2)
+        assert choose_orientation({0: as_built}, s31_best, link & is_val, 64)[:3] == (0, True, -3)
+        s31_best[is_val] = rng.integers(0, 64, is_val.sum())
+        assert choose_orientation({0: as_built}, s31_best, mask, 64)[:3] == (0, False, 2)
+
+
+def test_per_fold_frac_selection_matches_pass_subset_and_labels_do_not_collide(tmp_path):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from build_dt31_perfold import pass_subset_passes
+    from sim_to_real import arm_labels, pass_subset
+
+    from beammgmt.data.deepverse import per_fold_powers_path
+
+    seq = np.repeat(np.arange(12) * 2, 15)
+    ds = _windowed_twin(tmp_path, seq)
+    for fold, (tr, va) in enumerate(kfold_indices(ds, 5, seed=0)):
+        for frac in (0.1, 0.25, 0.5):
+            kept = pass_subset_passes(np.unique(ds.group_ids[tr]), frac, fold)
+            assert np.array_equal(kept, np.unique(ds.group_ids[pass_subset(tr, ds.group_ids, frac, fold)]))
+            assert not np.isin(kept, ds.group_ids[va]).any()
+    assert per_fold_powers_path(2).name == "DT31_powers_fold2.npy"
+    assert per_fold_powers_path(2, 0.25).name == "DT31_powers_fold2_frac0.25.npy"
+    old = set(arm_labels("tf_beam", "", False)) | set(arm_labels("tf_beam", "_frac0.1", False))
+    new = set(arm_labels("tf_beam", "", True)) | set(arm_labels("tf_beam", "_frac0.1", True))
+    assert len(new) == 8 and not old & new and all("_pf" in a for a in new)
+
+
 def test_pass_subset_keeps_whole_passes_and_is_fixed_per_fold():
     import sys
     from pathlib import Path
