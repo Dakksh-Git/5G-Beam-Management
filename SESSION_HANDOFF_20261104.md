@@ -739,3 +739,34 @@ Twin fine-tune = 30 twin + 30 real epochs, so every twin gain was re-checked aga
   `results_epochs_{A,B}.jsonl`, rescored `rescored_<cfg><label>.jsonl`. The S31 ranking
   (camera leads on link frames?) is only claimed after these. GPS twin low-data run
   (`sim_to_real_gps.jsonl`) continues. late_fusion.py takes `config:img:label:ckpt_dir`.
+
+## 11y. Audit -> protocol v2 (2026-11-07 ~01:10)
+
+Audit record: `docs/AUDIT_20261106.md` (3 auditors; S31 camera headline, DT31 and overhead claims
+undermined; README carries a notice). Fixes committed:
+* 44bfa99 outputs/*.ps1, *.jsonl, *.json tracked. Remote backup NOT done: `gh repo create` was
+  blocked by the permission classifier; the user must run it (`gh repo create Dakksh-Git/5G-Beam-Management
+  --private --source . --remote origin --push`).
+* 274c71b protocol v2: `crossval.py --recipe v2` = `gps_mode="geo"` (causal fixes: interpolated
+  S31 fixes replaced by constant-velocity extrapolation from past real fixes; fixed-scale
+  position/range/bearing Fourier harmonics 1..32/displacement/valid flag), pre-LN + token LayerNorm,
+  warmup 3 ep, grad clip 1.0, early stopping on an inner 15% pass split (seed 1000+fold, patience 12,
+  reduce-on-plateau, max 150), best weights saved as last.pt. `protocol.model_extras` shared by
+  crossval / rescore (`--recipe v2`) / late_fusion (`--recipe v2`).
+* fcef765 (agent) DT31 codebook per fold on training passes (`scripts/build_dt31_perfold.py`,
+  `sim_to_real.py --per-fold-codebook`). Leak small at full data (32.8 -> 32.5% held-out exact),
+  up to 10 pts at 10-25%. Reverse-direction bias (-1.7 beams) is NOT the codebook: a 1-2 frame
+  timing offset between measured beams and GPS fits it (lag 1 cuts MAE 0.99 -> 0.91 beams).
+* 7e53913 (agent) `sim_to_real.py --recipe v2` (early stopping everywhere, ft lr 3e-4, persistence rows).
+* 9361299 (agent) BM-Case2: Set-B L1-RSRP history -> future best of 64, closed-loop K+M beams
+  (`scripts/crossval_case2.py`, `src/beammgmt/{data,models,eval}/case2.py`).
+* d229213 `scripts/compare_models.py`: pass-bootstrap CI + sign-flip p from *_frames.npz.
+  Old camera vs tf_gps_e60: link top1 +1.7 (p 0.20), link dB -0.010 (p 0.03); all top1 -1.6 (p 0.004).
+
+Running (2026-11-07 01:10): `run_s31_v2_{a,b}.ps1` (S31 v2: tf_gps tf_beam lstm_beam / camprob
+tf_all tf_image lstm_all tf_beam_image), `run_s31_s2r_v2.ps1` (DT31 v2 per-fold, fracs 1.0..0.1),
+`run_s31_case2.ps1` (K 8/16 x rsrp, rsrp+gps, rsrp+gps+camprob). Stopped: e120 GPS (superseded),
+step-matched control (superseded). Scenario 32 zip downloading via Chrome (Dropbox, no sign-in)
+for the untouched confirmatory test (S32-34 College Ave: 3235 / 3981 / 4439 samples).
+Plan: freeze v2 pipeline on S9/S31 dev, pre-register comparisons, run once on S32(-34).
+Pending robustness: GPS lag sensitivity (timing offset), missing-modality, latency/params.
