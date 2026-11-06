@@ -184,6 +184,31 @@ def test_per_fold_frac_selection_matches_pass_subset_and_labels_do_not_collide(t
     assert len(new) == 8 and not old & new and all("_pf" in a for a in new)
 
 
+def test_geo_gps_matches_the_s31_pipeline(tmp_path):
+    import json
+
+    from beammgmt.data.deepsense6g import causal_positions, geo_features
+
+    seq = np.repeat([2, 5, 8], [12, 10, 11])
+    n = len(seq)
+    flag = np.zeros(n, bool)
+    flag[[0, 4, 5, 15, 30]] = True  # pass 2 starts interpolated
+    pd.DataFrame({"index": np.arange(n), "seq_index": seq, "unit2_interpolated_position": flag}).to_csv(tmp_path / "s31.csv", index=False)
+    np.save(tmp_path / "p.npy", np.random.default_rng(5).uniform(size=(n, 64)).astype(np.float32))
+    np.save(tmp_path / "i.npy", np.arange(n))
+    rng = np.random.default_rng(6)
+    ue = np.c_[rng.uniform(-30, 30, (n, 2)), np.zeros(n)]
+    (tmp_path / "m.json").write_text(json.dumps({"bs_xyz": [1.0, 2.0, 5.0], "scenes": [{"ue_xyz": u.tolist()} for u in ue]}))
+    args = (str(tmp_path / "p.npy"), str(tmp_path / "i.npy"), str(tmp_path / "m.json"), str(tmp_path / "s31.csv"))
+    ds = DeepVerseBeamDataset(*args, seq_len=4, modalities=("beam", "gps"), gps_mode="geo")
+    rel = ue[:, :2] - [1.0, 2.0]
+    want = geo_features(*causal_positions(rel, seq, flag), seq)
+    np.testing.assert_allclose(ds.gps_features, want)
+    assert ds.gps_features[0, -1] == 0  # no causal fix yet at the first frame, as on S31
+    exact = DeepVerseBeamDataset(*args, seq_len=4, modalities=("beam", "gps"), gps_mode="geo", gps_s31_flags=False)
+    np.testing.assert_allclose(exact.gps_features, geo_features(rel, np.ones(n, bool), seq))
+
+
 def test_pass_subset_keeps_whole_passes_and_is_fixed_per_fold():
     import sys
     from pathlib import Path

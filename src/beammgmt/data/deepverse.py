@@ -43,7 +43,7 @@ import numpy as np
 import pandas as pd
 import scipy.io as sio
 
-from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, _build_windows
+from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, _build_windows, causal_positions, geo_features
 
 LIGHTSPEED = 299_792_458.0
 
@@ -252,6 +252,13 @@ class DeepVerseBeamDataset(DeepSense6GBeamDataset):
     chosen on ALL S31 passes (validation passes included, docs/AUDIT_20261106.md finding
     3); per_fold_powers_path(fold, frac) gives one chosen on a fold's training passes only.
     Windows, passes and GPS do not depend on the file, only the beam labels do.
+
+    `gps_mode`: "std" (v1) standardises the twin positions on their own statistics; "geo"
+    (protocol v2) runs them through the same causal_positions / geo_features as
+    DeepSense6GBeamDataset(gps_mode="geo"), with S31's `unit2_interpolated_position` flags
+    mapped frame-for-frame (`gps_s31_flags=True`), so a flagged frame gets the same
+    constant-velocity extrapolation the real data gets at deployment. `gps_s31_flags=False`
+    keeps every twin position exact.
     """
 
     def __init__(
@@ -266,6 +273,8 @@ class DeepVerseBeamDataset(DeepSense6GBeamDataset):
         modalities: tuple[str, ...] = ("beam",),
         mirror: bool = False,
         shift: int = 0,
+        gps_mode: str = "std",
+        gps_s31_flags: bool = True,
     ):
         powers = np.load(powers_path).astype(np.float64)
         s31_index = np.load(index_path).astype(np.int64)
@@ -273,7 +282,8 @@ class DeepVerseBeamDataset(DeepSense6GBeamDataset):
             raise ValueError(f"{powers_path} has {len(powers)} rows, {index_path} has {len(s31_index)}")
         if powers.shape[1] != num_beams:
             raise ValueError(f"power vectors have {powers.shape[1]} beams, config says {num_beams}")
-        df = pd.read_csv(s31_csv, usecols=["index", "seq_index"])
+        flag_col = "unit2_interpolated_position"
+        df = pd.read_csv(s31_csv, usecols=lambda c: c in ("index", "seq_index", flag_col))
         seq_of = dict(zip(df["index"].to_numpy(), df["seq_index"].to_numpy()))
         missing = [i for i in s31_index if i not in seq_of]
         if missing:
@@ -310,4 +320,14 @@ class DeepVerseBeamDataset(DeepSense6GBeamDataset):
             meta = json.loads(Path(meta_path).read_text())
             position = dt31_positions_m(meta)[order]
             self.ue_positions_m = position
-            self.gps_features = ((position - position.mean(axis=0)) / position.std(axis=0)).astype(np.float32)
+            if gps_mode == "std":
+                self.gps_features = ((position - position.mean(axis=0)) / position.std(axis=0)).astype(np.float32)
+            elif gps_mode == "geo":
+                flag = None
+                if gps_s31_flags and flag_col in df:
+                    flag_of = dict(zip(df["index"].to_numpy(), df[flag_col].to_numpy(dtype=bool)))
+                    flag = np.array([flag_of[i] for i in s31_index], dtype=bool)
+                position, valid = causal_positions(position, self.seq_index, flag)
+                self.gps_features = geo_features(position, valid, self.seq_index)
+            else:
+                raise ValueError(f"gps_mode must be 'std' or 'geo', got {gps_mode!r}")
