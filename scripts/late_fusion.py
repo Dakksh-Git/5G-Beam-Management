@@ -32,12 +32,12 @@ from beammgmt.eval.protocol import CONFIGS, build_model
 from rescore_checkpoints import frame_metrics, noise_floor, summarise
 
 
-def parse_model(spec: str) -> tuple[str, str, str]:
-    """'config:image_suffix_per_fold:label_suffix' (empty parts allowed)."""
-    parts = (spec.split(":") + ["", ""])[:3]
+def parse_model(spec: str) -> tuple[str, str, str, str]:
+    """'config:image_suffix_per_fold:label_suffix[:checkpoint_dir]' (empty parts allowed; no dir = --checkpoint-dir)."""
+    parts = (spec.split(":", 3) + ["", "", ""])[:4]
     if parts[0] not in CONFIGS:
         raise ValueError(f"unknown config {parts[0]}")
-    return parts[0], parts[1], parts[2]
+    return parts[0], parts[1], parts[2], parts[3]
 
 
 def choose_weight(logp_a: dict, logp_b: dict, targets: dict, fold: int, grid) -> float:
@@ -58,9 +58,9 @@ def choose_weight(logp_a: dict, logp_b: dict, targets: dict, fold: int, grid) ->
 
 
 @torch.no_grad()
-def predict(ds, val_idx, config, image_suffix, label, horizon, fold, seed, args, device):
+def predict(ds, val_idx, config, image_suffix, label, ckpt_dir, horizon, fold, seed, args, device):
     kind, mods = CONFIGS[config]
-    path = Path(args.checkpoint_dir) / f"{config}{label}_h{horizon}_f{fold}_s{seed}_last.pt"
+    path = Path(ckpt_dir or args.checkpoint_dir) / f"{config}{label}_h{horizon}_f{fold}_s{seed}_last.pt"
     if not path.exists():
         return None
     if image_suffix:
@@ -80,7 +80,7 @@ def main():
     parser.add_argument("--scenario-dir", default="data/raw/deepsense6g/scenario31")
     parser.add_argument("--csv-name", default="scenario31_dev.csv")
     parser.add_argument("--checkpoint-dir", default="outputs/crossval_s31/checkpoints")
-    parser.add_argument("--a", required=True, help="base model config:image_suffix_per_fold:label_suffix")
+    parser.add_argument("--a", required=True, help="base model config:image_suffix_per_fold:label_suffix[:checkpoint_dir]")
     parser.add_argument("--b", required=True, help="added model, same format")
     parser.add_argument("--horizons", nargs="+", type=int, default=[1, 5])
     parser.add_argument("--grid", nargs="+", type=float, default=[0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0, 1.5])
@@ -111,8 +111,8 @@ def main():
             powers[fold] = ds.powers[rows]
             link[fold] = (powers[fold].max(axis=1) > 0) & (snr_all[rows] >= args.link_db)
             for seed in range(args.seeds):
-                la = predict(ds, val_idx, a[0], a[1], a[2], horizon, fold, seed, args, device)
-                lb = predict(ds, val_idx, b[0], b[1], b[2], horizon, fold, seed, args, device)
+                la = predict(ds, val_idx, *a, horizon, fold, seed, args, device)
+                lb = predict(ds, val_idx, *b, horizon, fold, seed, args, device)
                 if la is None or lb is None:
                     raise SystemExit(f"missing checkpoint for h{horizon} f{fold} s{seed}")
                 logp_a[fold].append(la)
