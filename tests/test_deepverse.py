@@ -1,0 +1,129 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from beammgmt.data.deepverse import (
+    DeepVerseBeamDataset, beam_angles_deg, beam_codebook, beam_powers, link_mask, local_azimuth_deg,
+    reorient_beams, reorient_powers, spatial_frequency,
+)
+from beammgmt.data.splitting import kfold_indices
+
+N_ANT, N_BEAMS = 16, 64
+
+
+def _paths(phi_deg, theta_deg=90.0, power_dbm=-90.0, los=1.0, phase=0.0, toa=0.0):
+    as_arr = lambda v: np.atleast_1d(np.asarray(v, dtype=np.float64))
+    return {"power_dbm": as_arr(power_dbm), "dod_phi": as_arr(phi_deg), "dod_theta": as_arr(theta_deg),
+            "los": as_arr(los), "phase_deg": as_arr(phase), "toa_s": as_arr(toa)}
+
+
+@pytest.mark.parametrize("mode", ["angle", "sine"])
+@pytest.mark.parametrize("beam", [0, 10, 31, 50, 63])
+def test_codebook_gain_peaks_at_the_steered_angle(mode, beam):
+    yaw = -45.04
+    angles = beam_angles_deg(N_BEAMS, -45, 45, mode)
+    cb = beam_codebook(N_ANT, N_BEAMS, -45, 45, mode)
+    for combine in ("coherent", "incoherent", "los"):
+        g = beam_powers(_paths(angles[beam] + yaw), cb, yaw, combine)
+        assert g.argmax() == beam
+        # full array gain N on the steered beam, path power -90 dBm = 1e-9 mW
+        assert g[beam] == pytest.approx(N_ANT * 1e-9, rel=1e-6)
+
+
+def test_codebook_is_unit_norm_and_spans_the_range():
+    cb = beam_codebook(N_ANT, N_BEAMS, -45, 45)
+    assert np.allclose(np.linalg.norm(cb, axis=1), 1.0)
+    a = beam_angles_deg(N_BEAMS, -45, 45, "angle")
+    assert a[0] == -45 and a[-1] == 45 and np.allclose(np.diff(a), 90 / 63)
+    s = np.sin(np.radians(beam_angles_deg(N_BEAMS, -45, 45, "sine")))
+    assert np.allclose(np.diff(s), np.diff(s)[0])
+    assert np.allclose(beam_angles_deg(N_BEAMS, 45, -45), a[::-1])  # reversed span = mirrored order
+
+
+@pytest.mark.parametrize("mode", ["angle", "sine"])
+@pytest.mark.parametrize("shift", [-5, 3])
+def test_physical_grid_shift_matches_index_shift(mode, shift):
+    base = beam_angles_deg(N_BEAMS, 45, -45, mode)  # mirrored order
+    moved = beam_angles_deg(N_BEAMS, 45, -45, mode, shift)
+    inner = np.arange(max(0, shift), N_BEAMS + min(0, shift))
+    assert np.allclose(moved[inner], base[inner - shift])
+    cb, cb_moved = beam_codebook(N_ANT, N_BEAMS, 45, -45, mode), beam_codebook(N_ANT, N_BEAMS, 45, -45, mode, shift=shift)
+    for b in (20, 30, 40):
+        p = _paths(base[b])
+        assert beam_powers(p, cb_moved, 0.0).argmax() == reorient_beams(np.array([beam_powers(p, cb, 0.0).argmax()]), N_BEAMS, shift=shift)[0]
+
+
+def test_yaw_and_elevation_conventions():
+    # broadside (local azimuth 0) is the global azimuth == yaw; zenith pi/2 is horizontal
+    assert spatial_frequency(30.0, 90.0, 30.0) == pytest.approx(0.0)
+    assert spatial_frequency(120.0, 90.0, 30.0) == pytest.approx(1.0)
+    assert spatial_frequency(60.0, 30.0, 30.0) == pytest.approx(0.25)
+    assert local_azimuth_deg(-170.0, 45.0) == pytest.approx(145.0)
+
+
+def test_front_only_drops_paths_behind_the_array():
+    yaw = 0.0
+    cb = beam_codebook(N_ANT, N_BEAMS)
+    behind = _paths(180.0 - 20.0)  # aliases onto +20 deg for a ULA
+    assert beam_powers(behind, cb, yaw).max() > 0
+    assert beam_powers(behind, cb, yaw, front_only=True).max() == 0
+
+
+def test_batched_powers_match_per_scene_and_padding_is_ignored():
+    rng = np.random.default_rng(0)
+    cb = beam_codebook(N_ANT, N_BEAMS)
+    scenes = [_paths(rng.uniform(-60, 60, 5), rng.uniform(80, 100, 5), rng.uniform(-120, -90, 5),
+                     (np.arange(5) == 0).astype(float), rng.uniform(-180, 180, 5), rng.uniform(1e-7, 3e-7, 5))
+              for _ in range(3)]
+    batch = {k: np.full((3, 7), -np.inf if k == "power_dbm" else np.nan) for k in scenes[0]}
+    for i, s in enumerate(scenes):
+        for k in s:
+            batch[k][i, :5] = s[k]
+    freqs = np.arange(8) * 0.05e9 / 512
+    for combine in ("coherent", "incoherent", "los"):
+        got = beam_powers(batch, cb, 10.0, combine, subcarrier_freqs_hz=freqs)
+        want = np.stack([beam_powers(s, cb, 10.0, combine, subcarrier_freqs_hz=freqs) for s in scenes])
+        assert np.allclose(got, want)
+
+
+def test_mirroring_and_shift_are_consistent_on_beams_and_powers():
+    assert reorient_beams(np.array([0, 5, 63]), 64, mirror=True).tolist() == [63, 58, 0]
+    assert reorient_beams(np.array([0, 5, 63]), 64, shift=3).tolist() == [3, 8, 63]
+    assert reorient_beams(np.array([10]), 64, mirror=True, shift=-2).tolist() == [51]
+    rng = np.random.default_rng(1)
+    p = rng.uniform(size=(50, 64))
+    p[np.arange(50), rng.integers(8, 56, 50)] = 5.0  # peaks away from the edges
+    for mirror in (False, True):
+        for shift in (-4, 0, 3):
+            assert np.array_equal(reorient_powers(p, mirror, shift).argmax(1), reorient_beams(p.argmax(1), 64, mirror, shift))
+    assert np.array_equal(reorient_powers(reorient_powers(p, mirror=True), mirror=True), p)
+
+
+def test_link_mask_uses_the_scenario_noise_floor():
+    p = np.full((10, 64), 0.1)
+    p[:3, 5] = 0.1 * 10 ** 0.35  # 3.5 dB above the floor
+    p[3, 5] = 0.1 * 10 ** 0.25  # 2.5 dB
+    assert link_mask(p, 3.0).tolist() == [True] * 3 + [False] * 7
+
+
+def test_dataset_reuses_s31_passes_and_folds(tmp_path):
+    rng = np.random.default_rng(2)
+    seq = np.repeat([3, 4, 7, 9, 12, 15], [12, 9, 15, 10, 11, 14])
+    n = len(seq)
+    s31_index = np.arange(100, 100 + n)
+    pd.DataFrame({"index": s31_index[::-1], "seq_index": seq[::-1]}).to_csv(tmp_path / "s31.csv", index=False)
+    powers = rng.uniform(size=(n, 64)).astype(np.float32)
+    np.save(tmp_path / "p.npy", powers)
+    np.save(tmp_path / "i.npy", s31_index)
+    ds = DeepVerseBeamDataset(str(tmp_path / "p.npy"), str(tmp_path / "i.npy"), None, str(tmp_path / "s31.csv"), seq_len=4)
+    assert np.array_equal(ds.seq_index, seq)
+    assert np.array_equal(ds.beams, powers.argmax(1))
+    assert np.array_equal(ds.sequences[:, -1], ds.beams[ds.target_index])
+    for start, g in zip(ds.window_starts, ds.group_ids):
+        assert set(ds.seq_index[start : start + 5]) == {g}
+    history, target = ds[0]
+    assert history.shape == (4,) and int(target) == ds.beams[ds.target_index[0]]
+    folds = kfold_indices(ds, 3, seed=0)
+    assert sorted(np.concatenate([v for _, v in folds]).tolist()) == list(range(len(ds)))
+    mirrored = DeepVerseBeamDataset(str(tmp_path / "p.npy"), str(tmp_path / "i.npy"), None, str(tmp_path / "s31.csv"), seq_len=4, mirror=True)
+    assert np.array_equal(mirrored.beams, 63 - ds.beams)
