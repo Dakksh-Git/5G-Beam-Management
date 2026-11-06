@@ -103,7 +103,7 @@ def main():
                     d = cache[a][metric][mask] - cache[b][metric][mask]
                     obs, lo, hi, p, n_pass = pass_stats(d, groups[mask], rng)
                     fold_d = [d[fold_id[mask] == f].mean() for f in range(args.folds) if (fold_id[mask] == f).any()]
-                    wins = sum(better * x > 0 for x in fold_d)
+                    wins = int(sum(better * x > 0 for x in fold_d))
                     unit = "pts" if metric == "top1" else "dB "
                     print(f"  {a} - {b} {stratum:4} {metric:4}: {scale * obs:+7.3f} {unit} CI [{scale * lo:+.3f}, {scale * hi:+.3f}]"
                           f"  p={p:.4f}  A better in {wins}/{len(fold_d)} folds"
