@@ -23,7 +23,8 @@ import numpy as np
 import torch
 
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches
-from beammgmt.data.splitting import inner_pass_split, kfold_indices
+from beammgmt.data.splitting import (inner_pass_split, kfold_indices, random_inner_split, random_kfold_indices,
+                                     subsample_train_passes)
 from beammgmt.eval.metrics import linear_extrapolation_logits, persistence_logits
 from beammgmt.eval.protocol import (CONFIGS, METRICS, build_model, fit_linear_baseline, initial_image_suffix,
                                     model_extras, score)
@@ -60,7 +61,14 @@ def run(args):
             image_suffix=initial_image_suffix(args),
             gps_mode="geo" if args.recipe == "v2" else "std",
         )
-        folds = kfold_indices(dataset, args.folds, seed=0)  # one fixed partition of the passes
+        if args.split == "random":  # leaky control only: windows of one pass land on both sides
+            folds = random_kfold_indices(len(dataset.group_ids), args.folds, seed=0)
+        else:
+            folds = kfold_indices(dataset, args.folds, seed=0)  # one fixed partition of the passes
+        if args.train_passes:  # small-data experiment: shrink each fold's training passes, keep its val fold
+            folds = [(tr[np.isin(dataset.group_ids[tr], subsample_train_passes(
+                dataset.seq_index, np.unique(dataset.group_ids[va]), args.train_passes, f))], va)
+                for f, (tr, va) in enumerate(folds)]
         budget_choice = {}  # (label, horizon, fold) -> (epochs, {budget: selection loss})
         if results_path.exists():  # resumed runs reuse the budget already chosen for that fold
             for r in map(json.loads, results_path.open()):
@@ -100,7 +108,10 @@ def run(args):
                     fit_idx, select_idx = train_idx, None
                     if args.recipe == "v2":
                         # inner pass split, fixed per fold (not per seed), so every config selects on the same passes
-                        fit_idx, select_idx = inner_pass_split(train_idx, dataset.group_ids, args.select_frac, seed=1000 + fold)
+                        if args.split == "random":
+                            fit_idx, select_idx = random_inner_split(train_idx, args.select_frac, seed=1000 + fold)
+                        else:
+                            fit_idx, select_idx = inner_pass_split(train_idx, dataset.group_ids, args.select_frac, seed=1000 + fold)
                     model = build_model(kind, config_modalities, dataset.num_beams, args.seq_len, **extra)
                     train_loader = WindowBatches(
                         dataset, fit_idx, args.batch_size, shuffle=True, device=device, seed=seed, soft_tau_db=args.soft_tau_db
@@ -171,6 +182,8 @@ def run(args):
                         "n_val": len(val_idx),
                         "n_params": sum(p.numel() for p in model.parameters()),
                         "recipe": args.recipe,
+                        **({"split": args.split} if args.split != "pass" else {}),
+                        **({"train_passes": int(len(np.unique(dataset.group_ids[train_idx])))} if args.train_passes else {}),
                         **fit_info,
                     }
                     record.update(score(logits, targets, powers))
@@ -262,6 +275,10 @@ def main():
     parser.add_argument(
         "--soft-tau-db", type=float, default=None, help="train on power-derived soft targets (see power_soft_targets)"
     )
+    parser.add_argument("--split", choices=("pass", "random"), default="pass",
+                        help="random: leaky window-level folds, only for the random-split control experiment")
+    parser.add_argument("--train-passes", type=int, default=None,
+                        help="small-data experiment: keep N training passes per fold (subsample_train_passes)")
     parser.add_argument("--summarize", action="store_true")
     parser.add_argument(
         "--pairs",

@@ -41,7 +41,7 @@ import torch
 
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, image_feature_path
 from beammgmt.data.image_features import extract_strip_features
-from beammgmt.data.splitting import kfold_indices
+from beammgmt.data.splitting import kfold_indices, subsample_train_passes
 from beammgmt.eval.metrics import topk_accuracy
 from finetune_image_backbone import fine_tune, predict_logits
 
@@ -80,7 +80,12 @@ def main():
     parser.add_argument("--logits-only", action="store_true",
                         help="skip the outer _ft backbone and the 512-d feature file; keep the inner logits that "
                              "scripts/make_camprob_features.py needs (the 512-d OOF features failed the probe)")
+    parser.add_argument("--train-passes", type=int, default=None,
+                        help="small-data experiment: fine-tune on N training passes per outer fold (subsample_train_passes)")
+    parser.add_argument("--feature-tag", default="", help="inserted into output names, e.g. _n12 (keeps full-data files intact)")
     args = parser.parse_args()
+    if args.train_passes and not args.feature_tag:
+        parser.error("--train-passes needs --feature-tag, so the full-data files are not overwritten")
 
     device = args.device
     scenario_dir = Path(args.scenario_dir)
@@ -95,8 +100,8 @@ def main():
     for fold, (_, val_windows) in enumerate(folds):
         if args.only_folds is not None and fold not in args.only_folds:
             continue
-        feat_out = image_feature_path(scenario_dir, args.cache_dir, args.width_bins, f"_oof_fold{fold}")
-        logit_out = logits_path(args.cache_dir, args.scenario_dir, f"_oof_fold{fold}")
+        feat_out = image_feature_path(scenario_dir, args.cache_dir, args.width_bins, f"{args.feature_tag}_oof_fold{fold}")
+        logit_out = logits_path(args.cache_dir, args.scenario_dir, f"{args.feature_tag}_oof_fold{fold}")
         if feat_out.exists() and logit_out.exists():
             print(f"fold {fold}: {feat_out.name} exists, skipping", flush=True)
             continue
@@ -108,6 +113,8 @@ def main():
         val_passes = np.unique(dataset.group_ids[val_windows])
         is_val = np.isin(dataset.seq_index, val_passes)
         train_passes = np.unique(dataset.seq_index[~is_val])
+        if args.train_passes:  # small-data experiment: the backbone sees only the subsampled passes
+            train_passes = subsample_train_passes(dataset.seq_index, val_passes, args.train_passes, fold)
         groups = inner_pass_groups(train_passes, args.inner_folds, fold)
         assert not set(np.concatenate(groups)) & set(val_passes)
 
@@ -120,7 +127,7 @@ def main():
             part_val = ckpt_dir / f"fold{fold}_inner{j}_vallogits.npy"
             held_idx = np.where(np.isin(dataset.seq_index, held))[0]
             if not (part_feat.exists() and part_logit.exists() and part_val.exists()):
-                fit_idx = np.where(~is_val & ~np.isin(dataset.seq_index, held))[0]
+                fit_idx = np.where(~is_val & ~np.isin(dataset.seq_index, held) & np.isin(dataset.seq_index, train_passes))[0]
                 assert len(np.intersect1d(fit_idx, held_idx)) == 0 and len(np.intersect1d(fit_idx, val_idx)) == 0
                 model = fine_tune(
                     dataset, paths, fit_idx, args, device, log_prefix=f"fold {fold} inner {j}", seed=fold * 10 + j

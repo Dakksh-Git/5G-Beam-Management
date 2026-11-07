@@ -32,7 +32,7 @@ import numpy as np
 import torch
 
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches
-from beammgmt.data.splitting import kfold_indices
+from beammgmt.data.splitting import kfold_indices, random_kfold_indices
 from beammgmt.eval.protocol import CONFIGS, build_model, initial_image_suffix, model_extras
 
 SNR_BINS = [(-np.inf, 3.0), (3.0, 6.0), (6.0, 10.0), (10.0, np.inf)]
@@ -96,6 +96,7 @@ def main():
     parser.add_argument("--recipe", choices=("v1", "v2"), default="v1", help="must match the crossval.py run")
     parser.add_argument("--arch", choices=("v1", "v2"), default=None, help="model architecture switches; default = --recipe (ablations)")
     parser.add_argument("--strip-dim", type=int, default=64, help="v2 LSTM, must match crossval.py")
+    parser.add_argument("--split", choices=("pass", "random"), default="pass", help="must match the crossval.py run")
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -122,7 +123,9 @@ def main():
         snr_all = 10.0 * np.log10(np.maximum(ds.powers.max(axis=1), 1e-12) / floor)
         print(f"h{horizon}: noise floor {floor:.4g}; link-present (>= {args.link_db} dB) "
               f"{(snr_all >= args.link_db).mean():.1%} of frames", flush=True)
-        for fold, (_, val_idx) in enumerate(kfold_indices(ds, args.folds, seed=0)):
+        folds = (random_kfold_indices(len(ds.group_ids), args.folds, seed=0) if args.split == "random"
+                 else kfold_indices(ds, args.folds, seed=0))  # val folds only; --train-passes does not change them
+        for fold, (_, val_idx) in enumerate(folds):
             if args.image_suffix_per_fold and "image" in modalities:
                 ds.load_image_features(f"{args.image_suffix_per_fold}{fold}")
             loader = WindowBatches(ds, val_idx, args.batch_size, shuffle=False, device=device)
