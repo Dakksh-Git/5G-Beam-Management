@@ -59,6 +59,9 @@ class Trainer:
             self.optimizer.zero_grad()
             logits = self.model(history)
             loss = self.criterion(logits, target)
+            aux = getattr(self.model, "aux_logits", None)  # per-branch supervision (GatedFusionBeamModel)
+            if aux:
+                loss = loss + self.model.aux_weight * sum(self.criterion(a, target) for a in aux)
             loss.backward()
             if self.grad_clip:
                 nn.utils.clip_grad_norm_(self.model.parameters(), self.grad_clip)
