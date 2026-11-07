@@ -72,11 +72,15 @@ def main():
     ds = DeepSense6GBeamDataset(args.scenario_dir, args.csv_name, seq_len=8, horizon=1)
     folds = kfold_indices(ds, 5, seed=0)
     scenario_dir, cache_dir, bins = args.scenario_dir, "data/processed/deepsense6g", 16
-    frozen = np.load(image_feature_path(scenario_dir, cache_dir, bins))
+    frozen_path = image_feature_path(scenario_dir, cache_dir, bins)
+    # the frozen-ImageNet baseline exists only for S9/S31; S32-S34 go straight to the cross-fitted features
+    frozen = np.load(frozen_path) if frozen_path.exists() else None
+    if frozen is None:
+        print(f"{frozen_path.name} not found: frozen baseline skipped", flush=True)
 
     print(f"{'fold':>4} {'features':>10} {'B (bb-seen)':>12} {'held-out':>10} {'B - held':>9}")
     names = {"_ft_fold": "finetuned", "_oof_fold": "oof"}
-    gaps = {"frozen": [], **{names.get(v, v): [] for v in args.variants}}
+    gaps = {**({"frozen": []} if frozen is not None else {}), **{names.get(v, v): [] for v in args.variants}}
     rng = np.random.default_rng(0)
     for fold in args.folds:
         train_idx, _ = folds[fold]
@@ -85,7 +89,7 @@ def main():
         frames_a = np.flatnonzero(np.isin(ds.seq_index, half_a))
         frames_b = np.flatnonzero(np.isin(ds.seq_index, half_b))
         held_out = np.flatnonzero(~np.isin(ds.seq_index, train_passes))
-        variants = [("frozen", frozen)] + [
+        variants = ([("frozen", frozen)] if frozen is not None else []) + [
             (names.get(v, v), np.load(image_feature_path(scenario_dir, cache_dir, bins, f"{v}{fold}")))
             for v in args.variants
         ]
