@@ -41,7 +41,8 @@ import torch
 from beammgmt.data.case2 import RSRP_CLIP_DB, RSRP_SCALE_DB, SET_B_PATTERNS, Case2Batches, case2_set_b, rsrp_features
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset
 from beammgmt.data.splitting import inner_pass_split, kfold_indices
-from beammgmt.eval.case2 import (closed_loop, closed_loop_summary, floor_unmeasured, refine_summary, refine_window,
+from beammgmt.eval.case2 import (closed_loop, closed_loop_summary, floor_unmeasured, quantise_inputs, quantise_reports,
+                                 refine_summary, refine_window,
                                  setb_argmax_logits)
 from beammgmt.eval.metrics import persistence_logits
 from beammgmt.eval.protocol import initial_image_suffix
@@ -66,7 +67,7 @@ def model_metrics(logits: torch.Tensor, targets: np.ndarray, raw: np.ndarray, st
 
 
 def write_frames(frames_dir, name, horizon, fold, seed, groups, link, logits=None, ms=(), powers=None, set_b=None,
-                 refine=None):
+                 refine=None, select=None):
     """Per-frame closed-loop dB loss (loss_m{M}, or loss_refine) + pass id + link flag for one run."""
     if frames_dir is None:
         return
@@ -74,9 +75,9 @@ def write_frames(frames_dir, name, horizon, fold, seed, groups, link, logits=Non
     for m in ms:
         if m > 0 and logits is None:
             continue
-        out[f"loss_m{m}"] = closed_loop(logits, powers, set_b, m)[0].cpu().numpy()
+        out[f"loss_m{m}"] = closed_loop(logits, powers, set_b, m, select)[0].cpu().numpy()
     if refine is not None:
-        out["loss_refine"] = refine_window(refine[0], powers, set_b, refine[1])[0].cpu().numpy()
+        out["loss_refine"] = refine_window(refine[0], powers, set_b, refine[1], select)[0].cpu().numpy()
     if logits is not None:
         out["top1"] = logits.argmax(1).cpu().numpy()
     np.savez_compressed(frames_path(frames_dir, name, horizon, fold, seed), **out)
@@ -133,9 +134,13 @@ def run(args):
             strata = {k: torch.from_numpy(v).to(device) for k, v in strata_np.items()}
             groups_val, link_val = ds.group_ids[val_idx], strata_np["link"]
             p_score = torch.from_numpy(scoring[rows]).to(device)
-            p_last = torch.from_numpy(ds.powers[last_rows]).to(device)
-            p_now = torch.from_numpy(raw).to(device)
-            base = {"horizon": horizon, "fold": fold, "seed": 0, "n_val": int(len(val_idx)), "pattern": args.pattern}
+            # what the network sees: exact by default (TR 38.843 assumption), quantised reports with --rsrp-quant
+            seen = quantise_reports(ds.powers, 1.0) if args.rsrp_quant else ds.powers
+            p_sel = torch.from_numpy(floor_unmeasured(seen[rows])).to(device) if args.rsrp_quant else None
+            p_last = torch.from_numpy(seen[last_rows]).to(device)
+            p_now = torch.from_numpy(seen[rows]).to(device)
+            base = {"horizon": horizon, "fold": fold, "seed": 0, "n_val": int(len(val_idx)), "pattern": args.pattern,
+                    **({"rsrp_quant": args.rsrp_quant} if args.rsrp_quant else {})}
 
             for k in args.sizes:
                 set_b = case2_set_b(ds.num_beams, k, args.pattern, args.pattern_seed)
@@ -154,25 +159,27 @@ def run(args):
                 }
                 for name, (logits, input_beams, note) in baselines.items():
                     if not has_frames(fdir, name, horizon, fold, 0):
-                        write_frames(fdir, name, horizon, fold, 0, groups_val, link_val, logits, BASELINE_MS, p_score, set_b)
+                        write_frames(fdir, name, horizon, fold, 0, groups_val, link_val, logits, BASELINE_MS, p_score, set_b,
+                                     select=p_sel)
                     if (name, horizon, fold, 0) in done:
                         continue
                     rec = {"config": name, **kb, "kind": "baseline", "note": note, "input_beams_per_step": input_beams}
                     rec.update(model_metrics(logits, targets, raw, strata_np))
-                    rec.update(closed_loop_summary(logits, p_score, set_b, strata, BASELINE_MS))
+                    rec.update(closed_loop_summary(logits, p_score, set_b, strata, BASELINE_MS, select=p_sel))
                     write_record(results, rec)
                 for name, logits, note in ((f"refine_last_{tag}", hold, "Set B + window +/- r around last-step Set B peak"),
                                            (f"refine_now_{tag}", now, "two-stage: Set B now + window +/- r around its peak")):
                     if not has_frames(fdir, name, horizon, fold, 0):
                         write_frames(fdir, name, horizon, fold, 0, groups_val, link_val, powers=p_score, set_b=set_b,
-                                     refine=(logits.argmax(1), radius))
+                                     refine=(logits.argmax(1), radius), select=p_sel)
                     if (name, horizon, fold, 0) in done:
                         continue
                     rec = {"config": name, **kb, "kind": "baseline", "note": note, "radius": radius,
-                           "input_beams_per_step": k, "refine": refine_summary(logits.argmax(1), p_score, set_b, radius, strata)}
+                           "input_beams_per_step": k, "refine": refine_summary(logits.argmax(1), p_score, set_b, radius, strata, select=p_sel)}
                     write_record(results, rec)
 
-                rsrp = rsrp_features(ds.powers, set_b, floor_train)
+                rsrp = rsrp_features(quantise_inputs(ds.powers, set_b, args.rsrp_quant) if args.rsrp_quant else ds.powers,
+                                     set_b, floor_train)
                 for in_name in args.inputs:
                     mods = INPUT_SETS[in_name]
                     label = f"c2_{in_name}_{tag}{args.label_suffix}"
@@ -203,7 +210,7 @@ def run(args):
                             with torch.no_grad():
                                 logits = torch.cat([model(_to_dev(h, device)) for h, _ in val_loader])
                             write_frames(fdir, label, horizon, fold, seed, groups_val, link_val, logits, MODEL_MS,
-                                         p_score, set_b)
+                                         p_score, set_b, select=p_sel)
                             continue
                         trainer = Trainer(model, mk(fit_idx, True), val_loader, device=device, lr=args.lr,
                                           weight_decay=args.weight_decay, log_dir=args.log_dir,
@@ -220,9 +227,10 @@ def run(args):
                                "rsrp_scale_db": RSRP_SCALE_DB, **fit_info, "n_fit": len(fit_idx), "n_select": len(select_idx),
                                "seconds": round(time.time() - t0, 1)}
                         rec.update(model_metrics(logits, targets, raw, strata_np))
-                        rec.update(closed_loop_summary(logits, p_score, set_b, strata, MODEL_MS))
+                        rec.update(closed_loop_summary(logits, p_score, set_b, strata, MODEL_MS, select=p_sel))
                         write_record(results, rec)
-                        write_frames(fdir, label, horizon, fold, seed, groups_val, link_val, logits, MODEL_MS, p_score, set_b)
+                        write_frames(fdir, label, horizon, fold, seed, groups_val, link_val, logits, MODEL_MS, p_score, set_b,
+                                     select=p_sel)
                         lk = rec["top1_link"]
                         print(f"h{horizon} f{fold} s{seed} {label:>24} | ep {fit_info['best_epoch']}/{fit_info['epochs_run']} "
                               f"| top1 all {rec['top1_all']['top1']:.4f} link {lk.get('top1', float('nan')):.4f} "
@@ -328,6 +336,8 @@ def main():
     parser.add_argument("--refine-radius", type=int, default=None, help="default: half the Set B spacing")
     parser.add_argument("--link-db", type=float, default=3.0)
     parser.add_argument("--device", default=None)
+    parser.add_argument("--rsrp-quant", choices=("abs1", "diff2"), default=None,
+                        help="exploratory: quantised L1-RSRP reports for inputs and every serving decision (loss on true power)")
     parser.add_argument("--summarize", action="store_true")
     parser.add_argument("--frames-dir", default=None, help="write per-frame closed-loop losses per run (pass-level CIs)")
     parser.add_argument("--closed-loop-out", default=None, help="write the averaged closed-loop table as JSON")
