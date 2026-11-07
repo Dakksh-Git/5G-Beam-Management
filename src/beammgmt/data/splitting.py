@@ -74,3 +74,34 @@ def inner_pass_split(train_idx: np.ndarray, group_ids: np.ndarray, frac: float, 
     held = rng.permutation(passes)[:n_sel]
     is_sel = np.isin(group_ids[train_idx], held)
     return train_idx[~is_sel], train_idx[is_sel]
+
+
+def random_kfold_indices(n_windows: int, n_folds: int, seed: int) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Plain random k-fold over windows, ignoring passes: the leaky split common in the literature.
+
+    Only for measuring how much that split inflates scores (the "random-split control");
+    every real result here uses `kfold_indices`.
+    """
+    order = np.random.default_rng(seed).permutation(n_windows)
+    return [(np.sort(np.setdiff1d(order, val)), np.sort(val)) for val in np.array_split(order, n_folds)]
+
+
+def random_inner_split(train_idx: np.ndarray, frac: float, seed: int) -> tuple[np.ndarray, np.ndarray]:
+    """Random (fit, select) split of a fold's training windows, the random-split analogue of inner_pass_split."""
+    perm = np.random.default_rng(seed).permutation(len(train_idx))
+    n_sel = max(1, int(round(frac * len(train_idx))))
+    return np.sort(train_idx[perm[n_sel:]]), np.sort(train_idx[perm[:n_sel]])
+
+
+def subsample_train_passes(seq_index: np.ndarray, val_passes: np.ndarray, n: int, fold: int) -> np.ndarray:
+    """`n` of one outer fold's training passes, drawn at random but fixed per fold (seed 500 + fold).
+
+    Used by the small-data experiment, which shrinks the training set to the new scenarios' size
+    while keeping the full validation folds. Candidates are every pass in the frame-level
+    `seq_index` that is not a validation pass, so the camera fine-tune (frame level) and the
+    sequence models (window level) draw exactly the same passes.
+    """
+    candidates = np.setdiff1d(np.unique(seq_index), val_passes)
+    if n >= len(candidates):
+        return candidates
+    return np.sort(np.random.default_rng(500 + fold).permutation(candidates)[:n])

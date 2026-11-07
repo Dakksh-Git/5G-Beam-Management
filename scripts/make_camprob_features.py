@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, image_feature_path
-from beammgmt.data.splitting import kfold_indices
+from beammgmt.data.splitting import kfold_indices, subsample_train_passes
 from finetune_image_backbone_oof import inner_pass_groups
 
 LOGP_FLOOR = np.log(1e-4)  # keeps float16 finite and stops near-zero classes dominating LayerNorm
@@ -50,6 +50,8 @@ def main():
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--inner-folds", type=int, default=4)
     parser.add_argument("--width-bins", type=int, default=16, help="only for the file-name stem")
+    parser.add_argument("--train-passes", type=int, default=None, help="must match finetune_image_backbone_oof.py")
+    parser.add_argument("--feature-tag", default="", help="must match finetune_image_backbone_oof.py, e.g. _n12")
     args = parser.parse_args()
 
     dataset = DeepSense6GBeamDataset(args.scenario_dir, args.csv_name, cache_dir=args.cache_dir)
@@ -62,6 +64,8 @@ def main():
         is_val = np.isin(dataset.seq_index, val_passes)
         val_idx = np.where(is_val)[0]
         train_passes = np.unique(dataset.seq_index[~is_val])
+        if args.train_passes:
+            train_passes = subsample_train_passes(dataset.seq_index, val_passes, args.train_passes, fold)
         groups = inner_pass_groups(train_passes, args.inner_folds, fold)
 
         train_logp = np.full((n, dataset.num_beams), np.nan, dtype=np.float32)
@@ -79,8 +83,10 @@ def main():
         pick = np.array([rank[p] % len(groups) for p in dataset.seq_index[val_idx]])
         matched[val_idx] = np.stack(val_lp)[pick, np.arange(len(val_idx))]
 
-        for suffix, arr in (("_camprob_oof", mean_variant), ("_camprobm_oof", matched)):
-            assert np.isfinite(arr).all(), f"fold {fold} {suffix}: frames without log-probs"
+        used = is_val | np.isin(dataset.seq_index, train_passes)  # with --train-passes some passes are unused
+        for suffix, arr in ((f"_camprob{args.feature_tag}_oof", mean_variant), (f"_camprobm{args.feature_tag}_oof", matched)):
+            assert np.isfinite(arr[used]).all(), f"fold {fold} {suffix}: frames without log-probs"
+            arr = np.where(used[:, None], arr, np.log(1.0 / dataset.num_beams))  # never read: no window spans unused passes
             out = image_feature_path(Path(args.scenario_dir), args.cache_dir, args.width_bins, f"{suffix}_fold{fold}")
             np.save(out, to_feature(arr))
             top1 = (arr[val_idx].argmax(1) == dataset.beams[val_idx]).mean()
