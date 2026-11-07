@@ -66,9 +66,10 @@ received-power metrics.
 - **Standards framing:** 3GPP Rel-18 Study Item `FS_NR_AIML_air` (TR 38.843) defines
   the AI/ML functional framework (data collection → training → inference → monitoring)
   and two beam-management sub-use-cases: **BM-Case1** spatial prediction (predict the
-  best beam in Set B from measurements of a smaller Set A) and **BM-Case2** temporal
-  prediction (predict future best beams from past measurements). **This project
-  currently addresses BM-Case2.** Rel-19 makes it normative (`NR_AIML_air`).
+  best beam of the full Set A from measurements of a smaller Set B) and **BM-Case2**
+  temporal prediction (predict future best beams of Set A from historic Set B
+  measurements; TR 38.843 V18.0.0 cl. 5.2). **This project addresses both** (README:
+  BM-Case1 on Scenario 9, BM-Case2 closed loop). Rel-19 makes it normative (`NR_AIML_air`).
 - 3GPP KPIs for AI/ML beam management: top-K beam prediction accuracy, **L1-RSRP
   difference (dB)** between predicted and best beam, **top-1 within 1 dB margin**,
   plus link-level KPIs (throughput, L1-RSRP). A standardisation overview
@@ -280,7 +281,7 @@ communication (ISAC), reduced UE power consumption from fewer beam measurements.
 - DeepMIMO as currently configured is dominated by the persistence baseline.
 - Scenario 9's `unit2_direction` field is constant in the download, so travel direction
   cannot be used.
-- Only BM-Case2 (temporal) is addressed so far; BM-Case1 (spatial) is not.
+- BM-Case1 (spatial) and BM-Case2 (temporal) are both implemented; see README.
 
 ---
 
