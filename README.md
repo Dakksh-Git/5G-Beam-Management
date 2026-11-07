@@ -128,7 +128,9 @@ On link frames at 1 step, measuring the cross-fitted-camera model's top 2 of 64 
 Details, commands and the full run log: **`SESSION_HANDOFF_20261104.md`** sections 9 to 11i.
 All numbers are 5-fold cross-validation over whole passes x 3 seeds (15 runs per
 configuration), last-epoch weights, and paired comparisons on the same folds and seeds.
-"dB" is the 3GPP TR 38.843 L1-RSRP difference of the top-1 predicted beam (lower is better).
+"dB" is the 3GPP TR 38.843 L1-RSRP difference of the top-1 predicted beam (lower is better),
+computed on measured powers (the TR uses ideal RSRP). Closed-loop BM-Case2 tables report the
+dB loss of the *served* beam (best of the beams actually measured) and are labelled so.
 
 ### Camera: leak-free fine-tuned camera is now the strongest input (Scenario 9)
 

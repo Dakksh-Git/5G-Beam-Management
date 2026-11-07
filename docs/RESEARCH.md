@@ -25,8 +25,12 @@ This is exactly the cost a predictive model shortcuts.
 in **TR 38.843** ("AI/ML for NR Air Interface"), names beam management as one of
 three standardized AI/ML use cases (with CSI compression and positioning), and
 defines the functional framework (Data Collection -> Training -> Inference ->
-Monitoring). **Release 19** converts this into the normative `NR_AIML_air` work item
-(UE-initiated beam reporting, CSI port expansion 32->128 for larger arrays).
+Monitoring). **Release 19** converts the beam-management part into the normative
+`NR_AIML_air` work item: UE-side beam prediction reports (P-CRI / P-SSBRI / P-L1-RSRP,
+up to 4 predicted beams, up to 64 prediction resources) and RS-PAI performance
+monitoring in TS 38.214 V19.5.0 cl. 5.2.1.4.3a/b and TS 38.331 V19.4.0 (see
+docs/RESEARCH_NOTES.md). The larger CSI-port codebooks and UE-initiated CSI reporting
+are separate Rel-19 MIMO/CSI features, not part of the AI/ML work item.
 
 Anchor citations:
 - Xue et al., "AI/ML for Beam Management in 5G-Advanced: A Standardization
@@ -115,8 +119,10 @@ metric and seen/unseen, day/night generalization splits.
   The challenge trains on scenarios 32-34 and tests on those plus unseen scenario 31.
 - **Spectral efficiency vs. genie/exhaustive-search upper bound** — literature
   reaches ~94% of optimal capacity with top-1 prediction in some setups.
-- **Overhead reduction (%)** — TR 38.843 discussions cite up to 87.5% measurement
-  overhead reduction while keeping >90% accuracy.
+- **Overhead reduction (%)** — TR 38.843 counts overhead as 1 - N/M with extra
+  measurements included in N. Its BM-Case2 summary (ideal measurements) gives 55.6-59.5%
+  top-1 at 87.5% reduction (160-960 ms), and >90% top-1 only for single-source rows
+  at smaller reductions; quote rows, not a combined "87.5% at >90%".
 - Critically: evaluate **seen vs. unseen scenarios / day vs. night**, not just a
   random split — this is the hard part of the problem and the credibility marker in
   this field.
@@ -167,11 +173,16 @@ pdftotext):
   results with Set B = Set A assume ideal measurements (no measurement error, no
   quantisation). KPIs: top-1 accuracy, top-1 with 1 dB margin, average L1-RSRP
   difference vs the genie beam. Example single-source results: 86.4% / 83.5% at
-  40 / 160 ms with 32 Tx beams; >80% RS-overhead reduction claimed at 80-160 ms.
+  40 / 160 ms with 32 Tx beams (Set B = 1/2). The TR's 80% RS-overhead row (Case B+)
+  is for 160-960 ms prediction time at 200-1000 ms measurement periodicity, not 80 ms.
+  Now checked against the official TR 38.843 V18.0.0 text (docs/RESEARCH_NOTES.md).
   Our `rsrp_difference_db` / `within_db_rate` / `beammgmt.eval.overhead` follow these
   definitions (measured powers, so the noise floor is included as in a real report).
-- **Soft (power-derived) training targets**: no source found that builds soft labels
-  from the measured power vector for this task; the nearest is the KD paper's
+- **Soft (power-derived) training targets**: arXiv 2607.00936 (Ma, Alkhateeb et al.,
+  Jul 2026, DeepSense S9 + S31) mixes a focal hard loss with CE to a power-based soft
+  target, (1-lambda) L_hard + lambda L_soft, T = 2, ResNet-GRU top-1 38.1% -> 40.4%
+  (random 80/20 split). Our earlier test was pure soft CE at 1 dB, a sharper and
+  different variant (see docs/RESEARCH_NOTES.md). Earlier note: the nearest is the KD paper's
   temperature-softened teacher outputs, and a MILCOM 2024 paper (lcwnlab.eecs.ucf.edu)
   that motivates power-aware metrics because near-equal beams make top-1 misleading.
   `power_soft_targets` (softmax of power in dB / tau) is therefore this project's own
