@@ -35,7 +35,7 @@ data/raw/              downloaded datasets (gitignored)
 outputs/                checkpoints + tensorboard logs (gitignored)
 ```
 
-## Audit (2026-11-07): results under re-evaluation, confirmatory test pre-registered
+## Audit (2026-11-07) and confirmatory test (2026-11-08)
 
 A project audit (`docs/AUDIT_20261106.md`) found that the S31 results were tuned on the folds
 they were reported on, and that three headline claims were undermined: the S31 camera lead (GPS
@@ -60,10 +60,31 @@ S31 development results under v2g (1 step, link frames, dB loss of the served be
 - **Camera on S31:** a small, significant gain on link frames, not a large one. No significant top-1 gain, and worse than GPS on all frames at 5 steps.
 - **BM-Case2 (the honest overhead claim):** the model reads only the measured power of 8 fixed beams, never the full sweep. Measuring those 8 plus its top 2 (10 of 64 beams, 84% fewer than a full sweep) loses 0.011 dB on link frames.
 
-These are development numbers. **The claims are tested once on the untouched scenarios S32,
-S33 and S34**, with the recipe, configurations, tests, Holm correction and 2-of-3 decision rule
-frozen beforehand: `docs/PREREGISTRATION_S32_S34.md` (commit 1f06795) and
-`scripts/confirmatory_analysis.py`. Results go to `docs/CONFIRMATORY_RESULTS.md`.
+These are development numbers. **The claims were then tested once on the untouched scenarios
+S32, S33 and S34.** The recipe, configurations, tests, Holm correction and 2-of-3 decision rule
+were frozen beforehand: `docs/PREREGISTRATION_S32_S34.md` (commit 1f06795) and
+`scripts/confirmatory_analysis.py`.
+
+### Confirmatory result (2026-11-08): `docs/CONFIRMATORY_RESULTS.md`
+
+All rows are at horizon 1, on link frames, using dB loss. S32 and S33 share a site; S34 is a
+separate site.
+
+| Claim | Verdict | S32 | S33 | S34 |
+|---|---|---|---|---|
+| GPS model beats beam-history model | **confirmed** | -0.172 dB (-69%) | -0.066 (-44%) | -0.050 (-44%) |
+| Camera + beams on top of GPS | **inconclusive** (direction: worse) | +0.026 (+34%) | +0.010 (+12%, n.s.) | +0.018 (+29%) |
+| BM-Case2, 10 beams: learned vs Set B + neighbours | **confirmed** | -0.331 (-96%) | -0.131 (-90%) | -0.181 (-92%) |
+| BM-Case2, 10 learned vs ~16-beam refinement | **confirmed** | -0.021 (-59%) | -0.016 (-51%) | -0.030 (-66%) |
+
+- **The S31 camera gain did not transfer.** Adding the camera made both the dB loss and top-1
+  worse on all three new scenarios (significant on S32 and S34). The pre-registered rule has no
+  "camera hurts" outcome, so the formal label is inconclusive.
+- **Best model on the new sites:** the GPS transformer.
+  - Top-1 is 47-49% and top-3 is 84-86%, with 0.06-0.08 dB loss on link frames.
+  - Measuring its top 4 beams (the Rel-19 maximum) finds the best beam 90-92% of the time at
+    about 0.01 dB loss. This figure is exploratory.
+- **Beam history alone is no better than "keep the current beam" on the new sites.**
 
 Still holding from before: the Scenario 9 camera fix, the cross-fitted vs frozen camera on
 Scenario 31, LiDAR adding nothing over the camera, and the leak-free cross-fitting itself.
