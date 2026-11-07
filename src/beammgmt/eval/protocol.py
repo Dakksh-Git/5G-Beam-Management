@@ -15,6 +15,7 @@ from beammgmt.eval.metrics import (
     topk_accuracy,
     within_db_rate,
 )
+from beammgmt.models.gated import GatedFusionBeamModel
 from beammgmt.models.lstm import MultimodalBeamLSTM
 from beammgmt.models.multimodal import MultimodalBeamTransformer
 
@@ -41,6 +42,8 @@ CONFIGS = {
     "tf_image_lidar": ("transformer", ("image", "lidar")),
     "lstm_all_lidar": ("lstm", ("beam", "gps", "image", "lidar")),
     "tf_all_lidar": ("transformer", ("beam", "gps", "image", "lidar")),
+    # exploratory, after the confirmatory camera result: GPS branch + camera branch, learned per-sample gate
+    "gate_gps_cam": ("gated", ("gps", "image")),
 }
 
 # Order of the summary-table columns. `rsrp_diff_db` and `within_1db` are the 3GPP TR
@@ -52,6 +55,9 @@ METRICS = ("top1", "top3", "top5", "dba", "power_ratio", "rsrp_diff_db", "within
 def build_model(kind: str, modalities: tuple[str, ...], num_beams: int, seq_len: int, **extra):
     if kind == "lstm":
         return MultimodalBeamLSTM(num_beams=num_beams, modalities=modalities, **extra)
+    if kind == "gated":
+        main = tuple(m for m in modalities if m != "image")
+        return GatedFusionBeamModel(num_beams=num_beams, main_modalities=main, max_seq_len=seq_len, **extra)
     return MultimodalBeamTransformer(num_beams=num_beams, modalities=modalities, max_seq_len=seq_len, **extra)
 
 
@@ -66,7 +72,7 @@ def model_extras(kind: str, modalities: tuple[str, ...], dataset, recipe: str = 
         extra["gps_dim"] = dataset.gps_features.shape[1]
     if recipe == "v2":
         extra["token_norm"] = True
-        extra.update({"norm_first": True} if kind == "transformer" else {"strip_dim": strip_dim})
+        extra.update({"norm_first": True} if kind in ("transformer", "gated") else {"strip_dim": strip_dim})
     return extra
 
 
