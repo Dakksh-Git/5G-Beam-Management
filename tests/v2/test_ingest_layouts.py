@@ -102,7 +102,7 @@ def test_s35_layout_parses(tmp_path, monkeypatch):
     reg = _registry(tmp_path, monkeypatch, S35={"layout": "csv_s35", "beam_base": 1})
     t = load_scenario("S35", reg)
     assert len(t) == 12 and set(t.seq_index) == {1, 2} and t.pass_uid[0] == 35_000_001
-    assert t.meta["S35"]["n_published_beam_relabelled"] == 0 and t.meta["S35"]["published_beam_available"]
+    assert t.meta["S35"]["anomalies"]["n_published_beam_relabelled"] == 0 and t.meta["S35"]["published_beam_available"]
     assert np.allclose(np.diff(t.t_s)[:5], 0.1)
     assert np.array_equal(t.beam, (np.arange(12) * 5) % 64)
 
@@ -110,9 +110,9 @@ def test_s35_layout_parses(tmp_path, monkeypatch):
 def test_s35_zero_based_beam_column(tmp_path, monkeypatch):
     _write_scenario(tmp_path, "S35d", "csv_s35", beam_base=0)
     reg = _registry(tmp_path, monkeypatch, S35={"layout": "csv_s35", "beam_base": 0})
-    assert load_scenario("S35", reg).meta["S35"]["n_published_beam_relabelled"] == 0
+    assert load_scenario("S35", reg).meta["S35"]["anomalies"]["n_published_beam_relabelled"] == 0
     reg2 = _registry(tmp_path, monkeypatch, S35={"layout": "csv_s35", "beam_base": 1})
-    assert load_scenario("S35", reg2, use_cache=False).meta["S35"]["n_published_beam_relabelled"] == 12
+    assert load_scenario("S35", reg2, use_cache=False).meta["S35"]["anomalies"]["n_published_beam_relabelled"] == 12
 
 
 def test_s4_no_beam_column_derives_beam_from_power(tmp_path, monkeypatch):
@@ -120,7 +120,7 @@ def test_s4_no_beam_column_derives_beam_from_power(tmp_path, monkeypatch):
     reg = _registry(tmp_path, monkeypatch, S4={})
     t = load_scenario("S4", reg)
     assert np.array_equal(t.beam, (np.arange(12) * 5) % 64)
-    assert t.meta["S4"]["published_beam_available"] is False and t.meta["S4"]["n_published_beam_relabelled"] is None
+    assert t.meta["S4"]["published_beam_available"] is False and t.meta["S4"]["anomalies"]["n_published_beam_relabelled"] is None
 
 
 def test_seconds_only_timestamps_are_spread(tmp_path, monkeypatch):
@@ -130,7 +130,7 @@ def test_seconds_only_timestamps_are_spread(tmp_path, monkeypatch):
     same = t.pass_uid[1:] == t.pass_uid[:-1]
     dt = np.diff(t.t_s)[same]
     assert (dt > 0).all() and t.meta["S6"]["timestamp_resolution"] == "seconds"
-    assert t.meta["S6"]["median_dt_s"] == pytest.approx(0.1, abs=0.02)
+    assert t.meta["S6"]["median_dt_s"] == pytest.approx(1 / 6 + 0.0417, abs=0.01)  # 6 frames in the first second, then 4+2
 
 
 def test_ue_loc_column_override(tmp_path, monkeypatch):
