@@ -1,0 +1,117 @@
+"""Closed-loop replay on a synthetic drive: only swept beams are measured, errors compound, fallbacks count."""
+
+import numpy as np
+
+from beammgmt.v2.deploy.monitor import DriftMonitor, MonitorConfig
+from beammgmt.v2.deploy.policy import PolicyConfig
+from beammgmt.v2.deploy.replay import (
+    Adaptive,
+    Context,
+    Drive,
+    FullSweep,
+    Hold,
+    ReplayConfig,
+    compare,
+    pool,
+    replay_drive,
+)
+
+T = 80
+CFG = ReplayConfig(noise_floor=1e-3)
+
+
+def synthetic_drive(speed: float = 0.5, valid: bool = True, name: str = "syn") -> Drive:
+    """The best beam moves `speed` beams per frame from beam 5; Gaussian power profile, floor 1e-4."""
+    centre = 5.0 + speed * np.arange(T)
+    beams = np.arange(64)[None, :]
+    powers = np.exp(-0.5 * ((beams - centre[:, None]) / 1.5) ** 2) + 1e-4
+    t = np.arange(T) * 0.1
+    pos = np.column_stack([centre, np.full(T, 20.0)])
+    return Drive(name, powers, pos, np.full(T, valid), t, np.ones(T, bool))
+
+
+def extrapolating_scorer(beam: np.ndarray, gps: np.ndarray) -> np.ndarray:
+    """Peak at last + (last - previous) served beam: a stand-in learned model that tracks the motion."""
+    pred = int(np.clip(beam[-1] + (beam[-1] - beam[-2]), 0, 63))
+    s = np.zeros(64)
+    s[pred], s[min(pred + 1, 63)], s[max(pred - 1, 0)] = 10.0, 8.0, 8.0
+    return s
+
+
+def test_full_sweep_is_the_oracle():
+    r = replay_drive(synthetic_drive(), FullSweep(), CFG)
+    assert r.mean_overhead == 1.0 and r.mean_loss_db == 0.0 and r.outage_frac == 0.0 and r.n_fallback == 0
+
+
+def test_sample_and_hold_gets_stuck_and_local_sweep_tracks():
+    drive = synthetic_drive(speed=0.5)
+    hold = replay_drive(drive, Hold(0), CFG)
+    local = replay_drive(drive, Hold(2), CFG)
+    assert hold.mean_loss_db > 3.0 and hold.outage_frac > 0.2  # never re-measures: the error compounds
+    assert local.mean_loss_db < 0.05 and local.outage_frac == 0.0  # +-2 beams per frame covers 0.5 beam/frame
+    assert abs(local.mean_overhead - (79 * 5 + 64) / (80 * 64)) < 1e-9 and hold.mean_overhead < local.mean_overhead < 1.0
+    assert hold.n_fallback == 1 and local.n_fallback == 1  # only the first frame has no history
+
+
+def test_history_never_includes_the_frame_being_served():
+    drive = synthetic_drive()
+    served = np.arange(T, dtype=np.int64)
+    ctx = Context(drive, CFG, 10, served)
+    beams, pos, valid, age = ctx.history()
+    assert beams[-1] == 9 and len(beams) <= CFG.seq_len + 1 and age == 0.0
+    assert pos[-1][0] == drive.pos[9][0]
+
+
+def test_only_swept_beams_are_visible_and_served_beam_is_best_of_swept():
+    seen: list[tuple[int, np.ndarray]] = []
+
+    def stuck_scorer(beam: np.ndarray, gps: np.ndarray) -> np.ndarray:
+        seen.append((int(beam[-1]), beam.copy()))
+        s = np.zeros(64)
+        s[40] = 20.0  # confidently wrong: always beam 40
+        return s
+
+    drive = synthetic_drive()
+    r = replay_drive(drive, Adaptive(stuck_scorer, PolicyConfig()), CFG)
+    # the model keeps seeing the beam it served (40 after the first sweep) -- never the genie best beam
+    assert all(last == 40 for last, _ in seen[1:])
+    assert r.mean_loss_db > 3.0 and r.mean_overhead < 0.05  # wrong and confident: error compounds, no recovery
+
+
+def test_adaptive_policy_with_a_tracking_scorer_is_cheap_and_accurate():
+    r = replay_drive(synthetic_drive(), Adaptive(extrapolating_scorer, PolicyConfig(min_conf=0.05)), CFG)
+    assert r.mean_loss_db < 0.1 and r.mean_overhead < 0.25 and r.outage_frac == 0.0
+
+
+def test_invalid_gps_forces_full_sweeps_after_the_first_frame():
+    drive = synthetic_drive(valid=False)
+    r = replay_drive(drive, Adaptive(extrapolating_scorer, PolicyConfig()), CFG)
+    assert r.mean_overhead == 1.0 and r.mean_loss_db == 0.0
+    assert r.n_fallback == T and r.reasons.get("no_gps_fix", 0) == T - 1  # frame 0: no history
+
+
+def test_refresh_recovers_a_stuck_hold():
+    drive = synthetic_drive(speed=0.5)
+    plain = replay_drive(drive, Hold(0), CFG)
+    fresh = replay_drive(drive, Hold(0, refresh_every=10), CFG)
+    assert fresh.n_refresh == T // 10 - 1 and fresh.mean_loss_db < plain.mean_loss_db
+    assert fresh.n_fallback == 1  # refreshes are scheduled, not fallbacks
+
+
+def test_monitor_forced_fallback_is_a_full_sweep_and_counted():
+    mon = DriftMonitor(MonitorConfig(reference_size=10, window=10, check_every=1, flag_streams=("loss_db",)))
+    mon.set_reference({"loss_db": np.zeros(50)})
+    for _ in range(10):
+        mon.update({"loss_db": 9.0})
+    assert mon.drifting
+    r = replay_drive(synthetic_drive(), Adaptive(extrapolating_scorer, PolicyConfig(min_conf=0.05), monitor=mon), CFG)
+    assert r.reasons.get("drift", 0) > 0 and r.mean_loss_db < 0.1
+
+
+def test_compare_and_pool():
+    drives = [synthetic_drive(0.5, name="a"), synthetic_drive(0.3, name="b")]
+    per, pooled = compare(drives, [FullSweep(), Hold(2)], CFG)
+    assert [p["strategy"] for p in pooled] == ["full_sweep", "hold_local_n2"]
+    assert pooled[0]["n_frames"] == 2 * T and pooled[0]["mean_overhead"] == 1.0
+    assert pool(per["hold_local_n2"])["mean_overhead"] < 0.1
+    assert set(per["full_sweep"][0].as_dict()) >= {"mean_overhead", "mean_loss_db", "outage_frac", "n_fallback"}
