@@ -1,0 +1,34 @@
+[
+ {
+  "engine": "v1 Trainer",
+  "M": 1,
+  "s_per_epoch": 0.3787269200081937,
+  "watts": 13.375,
+  "s_per_replica_epoch": 0.3787269200081937,
+  "speedup_vs_v1": 1.0
+ },
+ {
+  "engine": "batched",
+  "M": 1,
+  "s_per_epoch": 0.5525061599910259,
+  "watts": 11.399999999999999,
+  "s_per_replica_epoch": 0.5525061599910259,
+  "speedup_vs_v1": 0.6854709457254652
+ },
+ {
+  "engine": "batched",
+  "M": 5,
+  "s_per_epoch": 0.660501599998679,
+  "watts": 29.231111111111115,
+  "s_per_replica_epoch": 0.1321003199997358,
+  "speedup_vs_v1": 2.8669644404264214
+ },
+ {
+  "engine": "batched",
+  "M": 15,
+  "s_per_epoch": 0.6805275200051255,
+  "watts": 66.064,
+  "s_per_replica_epoch": 0.04536850133367503,
+  "speedup_vs_v1": 8.347794369991266
+ }
+]
