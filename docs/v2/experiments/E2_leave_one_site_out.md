@@ -91,3 +91,49 @@ elsewhere beat the non-learned baselines there?
 5. **Gradient boosting (LOSO)** uses the calibrated site-agnostic GPS features plus the last beam.
 6. **The secondary family** is one Holm family of 36 tests per site: calibrated − zero-shot,
    `tf_beam` − hold, and calibrated − GBM, each at K = 1, 3, 5 and every Δ.
+
+## E2b site list (fixed 2026-11-08, after ingesting S1-S8 and S35, before any E2 result)
+
+Evidence for the sites: `docs/v2/notes/site_clustering.md` (BS GPS positions) and the addendum to
+`docs/v2/notes/beam_orientation.md`.
+
+**Sites** (one site = one BS location within about 15 m):
+
+| Site | Scenarios |
+|---|---|
+| tempe_s31 | S1, S2, S31 |
+| tempe_s3_s4 | S3, S4 |
+| tempe_s5 | S5 |
+| tempe_s6 | S6 |
+| az_s7 | S7 |
+| tempe_mcallister_s8s9 | S8, S9 |
+| S32+S33 | S32, S33 |
+| S34 | S34 |
+
+That is 8 sites. Each is held out in turn, and its scenarios are held out together.
+
+**Excluded:** S35. Its power vectors span less than 2 dB, so no frame passes the 3 dB link rule and the
+primary metric is undefined. It is reported only descriptively.
+
+**Calibration** is done **per scenario**, not per site. S1/S2 and S31 share a BS position, but their
+boresights differ (about 83-90° vs 143°). The calibration pass is the first pass in time of each held-out
+scenario, and it is excluded from scoring.
+
+**Flags fixed in advance:** S3, S4 and S7 have poor or weak beam-vs-bearing fits (R² 0.59 / 0.85 / 0.64).
+* Their calibrated-GPS results are reported with this flag.
+* A family-T "transfer" at those sites is still counted, but the summary says that GPS calibration there
+  is unreliable.
+
+**Other details:**
+* S6 timestamps are estimated within each second. Its horizons carry that caveat.
+* Rates differ between scenarios (5-10.9 Hz). Horizons are in seconds and windows use the last 8 frames
+  within 1.0 s, as before.
+
+**Everything else is unchanged:**
+* families T and G and the secondary family;
+* Holm per held-out site;
+* the reading rules;
+* the E1 reference.
+
+E1 covers only the original four sites, so family G exists only for S9 / S31 / S32+S33 / S34. For sites
+without an E1 model, family G is reported as "not available".
