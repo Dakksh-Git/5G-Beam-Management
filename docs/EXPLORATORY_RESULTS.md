@@ -241,7 +241,7 @@ points on all frames in brackets.
    This was designed after the confirmatory verdict, so it is a candidate for a future
    pre-registered test, not a claim.
 
-## 5. Soft labels in the arXiv 2607.00936 form, with a label-smoothing control (running)
+## 5. Soft labels in the arXiv 2607.00936 form, with a label-smoothing control
 
 **Design, fixed 2026-11-08 before any soft-label result** (RESEARCH_NOTES follow-up 4).
 
@@ -290,3 +290,36 @@ points on all frames in brackets.
     It holds only on commit headroom, because the CPU queue keeps CPU near 90%.
   * Results go to `outputs/soft_labels/s9/`. S9 is reported as its own scenario, not pooled with
     S31-S34.
+
+### Results (2026-11-08, all 15 units finished; `scripts/soft_label_analysis.py`)
+
+Outputs: `outputs/soft_labels/analysis_s9_31.json`, `outputs/soft_labels/analysis_s32_33_34.json`. Pass-level
+bootstrap CIs and sign-flip p-values; dB is link-frame loss (lower is better), top-1 is over all frames.
+
+* **Control check.** The retrained `hard` arm reproduces the reference runs bit-exactly on the GPU (S9, S31:
+  difference 0.000 in all 16 cells). On the CPU (S32-S34) it differs from the GPU reference by up to
+  ±0.57 top-1 points and ±0.011 dB (one cell at p < 0.05 of 24). That device and run noise is about the
+  same size as every soft-label effect below.
+* **Primary: mix − ls (40 cells: 5 scenarios × 2 horizons × 2 models × 2 metrics).**
+  * 2 of 40 cells reach p < 0.05, about the 2 expected by chance.
+  * S9 h5 `tf_beam` dB is −0.017 [−0.035, −0.002].
+  * S33 h1 `tf_gps` dB is −0.0004.
+  * Every mix − ls difference is within ±0.02 dB and ±0.4 top-1 points.
+* **mix − hard and ls − hard.**
+  * Small effects of mixed sign. Both smoothing variants move together, so the soft target adds nothing
+    that plain label smoothing does not.
+  * S9 h5: smoothing slightly hurts dB. ls − hard is +0.024 (`tf_gps`) and +0.011 (`tf_beam`).
+  * S33 h5 `tf_beam`: smoothing slightly helps dB. mix − hard is −0.020 [−0.037, −0.008], ls − hard −0.017.
+  * S33 h5 `tf_gps`: smoothing slightly hurts dB. mix − hard is +0.023.
+
+### What it shows
+
+* **Under the pre-registered reading rule, no soft-label benefit.** The power-informed target never beats
+  label smoothing by more than chance, at any site, horizon or model.
+* **Soft targets are not a lever here, with or without the power information.** Any effect of either
+  smoothing form is ≤ 0.024 dB and inconsistent in sign. That is consistent with the dataset analysis
+  (`outputs/research/dataset_ceiling.md`). On S31-S34 the second-best beam is within 0.5 dB of the best on
+  ~99% of link frames, so the hard target is already effectively "soft" in dB terms.
+* **Not reproduced: the paper's gain.** This does not reproduce the gain reported in arXiv 2607.00936 under
+  our pass-grouped protocol. Our arm keeps plain CE rather than focal loss and fixes λ = 0.3 instead of
+  grid-searching it (see Deviations), so this tests the soft-target idea, not the paper's exact recipe.
