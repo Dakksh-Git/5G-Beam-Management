@@ -13,13 +13,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from statistics import NormalDist
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
 __all__ = ["pass_stats", "PassStats", "paired_contrast", "holm", "mde_per_site", "loso_aggregate"]
 
 
-def pass_stats(diff: np.ndarray, groups: np.ndarray, rng, n_boot: int = 5000):
+def pass_stats(diff: npt.NDArray[Any], groups: npt.NDArray[Any], rng: np.random.Generator, n_boot: int = 5000
+) -> tuple[float, float, float, float, int]:
     """Mean of per-frame differences, pass-bootstrap 95% CI, pass sign-flip p.
 
     Returns ``(mean, ci_lo, ci_hi, p, n_passes)``. The mean is ``sum(diff) / n_frames`` (frame
@@ -53,8 +56,9 @@ class PassStats:
         return self.ci_lo > 0 or self.ci_hi < 0
 
 
-def paired_contrast(a: np.ndarray, b: np.ndarray, groups: np.ndarray, rng, n_boot: int = 5000,
-                    mask: np.ndarray | None = None) -> PassStats:
+def paired_contrast(a: npt.NDArray[Any], b: npt.NDArray[Any], groups: npt.NDArray[Any],
+                    rng: np.random.Generator, n_boot: int = 5000,
+                    mask: npt.NDArray[Any] | None = None) -> PassStats:
     """Paired contrast A - B over frames (e.g. dB loss of model A minus baseline B)."""
     a, b, groups = np.asarray(a, float), np.asarray(b, float), np.asarray(groups)
     if not (a.shape == b.shape == groups.shape and a.ndim == 1):
@@ -66,7 +70,7 @@ def paired_contrast(a: np.ndarray, b: np.ndarray, groups: np.ndarray, rng, n_boo
     return PassStats(*pass_stats(d[keep], groups[keep], rng, n_boot))
 
 
-def holm(pvalues: list[float] | np.ndarray, alpha: float = 0.05) -> tuple[np.ndarray, np.ndarray]:
+def holm(pvalues: list[float] | npt.NDArray[Any], alpha: float = 0.05) -> tuple[npt.NDArray[Any], npt.NDArray[Any]]:
     """Holm-Bonferroni step-down. Returns (adjusted p, reject) in the input order.
 
     adj_(i) = max_{j <= i} min(1, (m - j + 1) * p_(j)) over the sorted p-values."""
@@ -79,7 +83,7 @@ def holm(pvalues: list[float] | np.ndarray, alpha: float = 0.05) -> tuple[np.nda
     return adj, adj <= alpha
 
 
-def _pass_se(x: np.ndarray, groups: np.ndarray) -> tuple[float, float, int]:
+def _pass_se(x: npt.NDArray[Any], groups: npt.NDArray[Any]) -> tuple[float, float, int]:
     """Cluster (ratio-estimator) mean and standard error of a frame-weighted mean over passes."""
     passes = np.unique(groups)
     sums = np.array([x[groups == p].sum() for p in passes])
@@ -91,7 +95,8 @@ def _pass_se(x: np.ndarray, groups: np.ndarray) -> tuple[float, float, int]:
     return float(mean), se, m
 
 
-def mde_per_site(diff: np.ndarray, groups: np.ndarray, alpha: float = 0.05, power: float = 0.8) -> dict:
+def mde_per_site(diff: npt.NDArray[Any], groups: npt.NDArray[Any], alpha: float = 0.05,
+                 power: float = 0.8) -> dict[str, Any]:
     """Minimum detectable effect of a paired mean difference at this site.
 
     ``MDE = (z_{1-alpha/2} + z_{power}) * SE`` where SE is the pass-clustered standard error of the
@@ -102,7 +107,7 @@ def mde_per_site(diff: np.ndarray, groups: np.ndarray, alpha: float = 0.05, powe
     return {"n_passes": m, "mean": mean, "se": se, "mde": (nd.inv_cdf(1 - alpha / 2) + nd.inv_cdf(power)) * se}
 
 
-def loso_aggregate(per_site: dict, rng, n_boot: int = 5000) -> dict:
+def loso_aggregate(per_site: dict[str, Any], rng: np.random.Generator, n_boot: int = 5000) -> dict[str, Any]:
     """Leave-one-site-out aggregate.
 
     ``per_site`` maps site -> (values, groups) of frame-level values (a metric, or a paired difference)
@@ -122,7 +127,7 @@ def loso_aggregate(per_site: dict, rng, n_boot: int = 5000) -> dict:
     site_means = np.array([sums[s].sum() / counts[s].sum() for s in sites])
     pooled = float((weight * site_means).sum())
     boot = np.zeros(n_boot)
-    for w, s in zip(weight, sites):
+    for w, s in zip(weight, sites, strict=True):
         idx = rng.integers(0, len(sums[s]), (n_boot, len(sums[s])))
         boot += w * sums[s][idx].sum(1) / np.maximum(counts[s][idx].sum(1), 1)
     lo, hi = np.percentile(boot, [2.5, 97.5])
