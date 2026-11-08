@@ -51,7 +51,7 @@ def main():
                     rel_s = f" ({100 * rel:+.0f}%)" if rel is not None else ""
                     print(f"   link {metric:>4} {a:>16} - {b:<8}: {scale * obs:+.3f}{rel_s} [{scale * lo:+.3f}, {scale * hi:+.3f}] p {p:.4f}")
             out.append(row)
-    Path(args.out).write_text(json.dumps(out, indent=1))
+    Path(args.out).write_text(json.dumps(out, indent=1, default=float))  # pass_stats returns numpy float32
 
 
 if __name__ == "__main__":
