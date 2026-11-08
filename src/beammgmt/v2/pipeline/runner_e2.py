@@ -45,7 +45,7 @@ from .fit import run_learned
 from .folds_e2 import check_loso, make_loso_folds
 from .runner import is_done, save_scores
 from .siteagnostic import SiteFeatures, build_site_features, with_positions
-from .sites import N_SEEDS, SITES, horizon_tag, load_site_table, site_dirname
+from .sites import N_SEEDS, SITES, horizon_tag, load_site_table, site_dirname, site_spec
 
 log = logging.getLogger("e2")
 MODELS = ("tf_beam", A.ZS, A.CAL)
@@ -53,6 +53,9 @@ ZOO_NAME = {"tf_beam": "tf_beam", A.ZS: "tf_beam_gps", A.CAL: "tf_beam_gps"}
 BUDGET_GRID = (5, 10, 20, 40, 80)  # union of the E1 grids; the pooled training set has no per-site grid
 NOTE_BORESIGHT_DEG: dict[str, tuple[float, ...]] = {  # docs/v2/notes/beam_orientation.md (label-based)
     "S9": (86.0,), "S31": (143.0,), "S32+S33": (49.0, 40.0), "S34": (154.0,),
+    # per-scenario calibration units (E2b; S1-S8 from the 2026-11-08 addendum)
+    "S32": (49.0,), "S33": (40.0,), "S1": (83.0,), "S2": (90.0,), "S3": (280.0,), "S4": (270.0,), "S5": (99.0,),
+    "S6": (77.0,), "S7": (235.0,), "S8": (87.0,),
 }
 SEED_GBM = 0
 
@@ -70,6 +73,8 @@ class E2Config:
     baselines: bool = True
     e1_dir: Path | None = None
     tables: dict[str, FrameTable] = field(default_factory=dict)  # preloaded standalone site tables (tests)
+    per_scenario_calibration: bool = False  # E2b: calibrate (and drop the first pass of) each scenario
+    flags: dict[str, str] = field(default_factory=dict)  # held-out site -> caveat fixed in advance (E2b)
 
 
 @dataclass
@@ -81,6 +86,7 @@ class Universe:
     site_of_frame: Arr
     offset: dict[str, int]
     features: SiteFeatures
+    scenario_offset: dict[str, int] = field(default_factory=dict)  # first pooled row of each scenario
 
 
 def build_universe(cfg: E2Config) -> Universe:
@@ -89,7 +95,12 @@ def build_universe(cfg: E2Config) -> Universe:
     lens = [len(tables[s]) for s in cfg.pool_sites]
     site_of_frame = np.repeat(np.array(cfg.pool_sites), lens)
     offset = dict(zip(cfg.pool_sites, np.concatenate([[0], np.cumsum(lens)[:-1]]).astype(int).tolist(), strict=True))
-    return Universe(tables, pooled, site_of_frame, offset, build_site_features(pooled, site_of_frame))
+    units = pooled.scenario if cfg.per_scenario_calibration else None
+    sc = pooled.scenario
+    starts = np.flatnonzero(np.concatenate([[True], sc[1:] != sc[:-1]]))
+    scenario_offset = {str(sc[i]): int(i) for i in starts}
+    return Universe(tables, pooled, site_of_frame, offset, build_site_features(pooled, site_of_frame, units),
+                    scenario_offset)
 
 
 def _circ(x: float, y: float) -> float:
@@ -100,7 +111,9 @@ def calibration_report(u: Universe) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for s, c in u.features.calibrations.items():
         notes = NOTE_BORESIGHT_DEG.get(s, ())
-        out[s] = {**c.as_dict(), "zero_shot_reference_deg": u.features.references_deg[s],
+        site = u.features.unit_site.get(s, s)
+        extra = {} if site == s else {"site": site}
+        out[s] = {**extra, **c.as_dict(), "zero_shot_reference_deg": u.features.references_deg[s],
                   "note_estimate_deg": "/".join(f"{v:g}" for v in notes) or "-",
                   "diff_boresight_to_note_deg": [_circ(c.boresight_deg, v) for v in notes],
                   "diff_theta_to_note_deg": [_circ(c.theta_deg, v) for v in notes]}
@@ -137,7 +150,7 @@ def _timings(cfg: E2Config, rec: dict[str, Any]) -> None:
 def run_horizon(cfg: E2Config, u: Universe, h: float) -> Horizon:
     hz = build_horizon(u, h)
     held = list(cfg.sites)
-    cal_pass = u.features.first_pass
+    cal_pass = u.features.cal_passes
     folds = make_loso_folds(hz.ws, hz.site_of_window, held, cal_pass)
     check_loso(hz.ws, hz.site_of_window, folds, held, cal_pass)
     log.info("h=%s: %d windows over %d sites; test sizes %s", h, len(hz.ws), len(cfg.pool_sites),
@@ -145,7 +158,7 @@ def run_horizon(cfg: E2Config, u: Universe, h: float) -> Horizon:
 
     def save(site: str, model: str, scores: Arr, pos: Arr, seeds: Arr, **extra: Any) -> None:
         save_scores(score_path(cfg, site, model, h), scores, pos, np.zeros(len(pos), np.int64), seeds, hz.ws,
-                    site_offset=u.offset[site], cal_pass=cal_pass[site], **extra)
+                    site_offset=u.offset[site], cal_pass=np.asarray(cal_pass[site]), **extra)
 
     if cfg.baselines:
         todo = [(s, f) for s, f in zip(held, folds, strict=True) if not is_done(score_path(cfg, s, "gbm", h), 1, 1)]
@@ -186,23 +199,38 @@ def _align(z: dict[str, Arr], pos: Arr) -> Arr:
     return np.asarray(sorter[np.searchsorted(wp, pos, sorter=sorter)])
 
 
-def _e1_reference(cfg: E2Config, u: Universe, hz: Horizon, site: str) -> tuple[dict[str, Arr] | None, str]:
-    """E1 tf_beam_gps score file of the site mapped onto E2 window positions, or (None, why not)."""
+def e1_site_within(site: str) -> str | None:
+    """The E1 site whose scenarios lie inside ``site``: the site itself in E2; in E2b e.g. S9 inside
+    tempe_mcallister_s8s9 (family G is then computed on those scenarios' frames only)."""
+    if site in SITES:
+        return site
+    mine = set(site_spec(site).scenarios)
+    return next((e for e, spec in SITES.items() if set(spec.scenarios) <= mine), None)
+
+
+def _e1_reference(cfg: E2Config, u: Universe, hz: Horizon, site: str) -> tuple[dict[str, Any] | None, str]:
+    """E1 tf_beam_gps score file of the site (or of the E1 site inside it) on E2 window positions, or (None, why)."""
     if cfg.e1_dir is None:
         return None, "no E1 directory given"
-    p = cfg.e1_dir / site_dirname(site) / f"scores_tf_beam_gps_h{horizon_tag(hz.h)}.npz"
+    e1_site = e1_site_within(site)
+    if e1_site is None:
+        return None, "no E1 site lies within this site (family G not available)"
+    p = cfg.e1_dir / site_dirname(e1_site) / f"scores_tf_beam_gps_h{horizon_tag(hz.h)}.npz"
     if not p.exists():
         return None, f"E1 file {p} is absent"
     z = np.load(p)
-    t_e2 = z["t_idx"].astype(np.int64) + u.offset[site]
-    tgt_e2 = z["target_idx"].astype(np.int64) + u.offset[site]
+    # rows of the E1 site table -> pooled rows; the E1 site table is its scenarios pooled in the same order
+    off = u.scenario_offset[SITES[e1_site].scenarios[0]] if u.scenario_offset else u.offset[site]
+    t_e2 = z["t_idx"].astype(np.int64) + off
+    tgt_e2 = z["target_idx"].astype(np.int64) + off
     ws = hz.ws
     k = np.searchsorted(ws.t_idx, t_e2)
     k = np.minimum(k, len(ws) - 1)
     ok = (ws.t_idx[k] == t_e2) & (ws.target_idx[k] == tgt_e2) & (ws.pass_ids[k] == z["pass_uid"])
     if not ok.all():
         return None, f"E1 file {p}: {int((~ok).sum())} windows do not match the E2 windows"
-    return {"scores": z["scores"], "window_pos": k.astype(np.int64), "n_folds": len(np.unique(z["fold"]))}, ""
+    return {"scores": z["scores"], "window_pos": k.astype(np.int64), "n_folds": len(np.unique(z["fold"])),
+            "e1_site": e1_site}, ""
 
 
 def assemble(cfg: E2Config, u: Universe, hz: Horizon, site: str) -> tuple[HorizonData | None, HorizonData | None, dict[str, Any]]:
@@ -226,7 +254,8 @@ def assemble(cfg: E2Config, u: Universe, hz: Horizon, site: str) -> tuple[Horizo
     powers = inp.powers[pos]
     mask = link_valid_mask(hz.ws.table.link[hz.ws.target_idx[pos]], powers)
     main = HorizonData(hz.h, powers, hz.ws.pass_ids[pos], mask, rankings, hz.ws.stats, len(hz.ws), inp.padded_frac)
-    extra: dict[str, Any] = {"calibration_pass": int(u.features.first_pass[site]), "_pos": pos}
+    cp = u.features.cal_passes[site]
+    extra: dict[str, Any] = {"calibration_pass": int(cp) if isinstance(cp, int) else [int(x) for x in cp], "_pos": pos}
     ref, why = _e1_reference(cfg, u, hz, site)
     gdata = None
     if ref is not None and A.CAL in rankings:
@@ -237,6 +266,8 @@ def assemble(cfg: E2Config, u: Universe, hz: Horizon, site: str) -> tuple[Horizo
         gdata.rankings[A.E1REF] = [M.rank_from_scores(ref["scores"][s][order]) for s in range(ref["scores"].shape[0])]
         extra["e1_folds_present"] = int(ref["n_folds"])
         extra["e1_matched_windows"] = int(len(common))
+        if ref["e1_site"] != site:
+            extra["e1_reference_site"] = ref["e1_site"]
     elif A.CAL in rankings:
         extra["e1_reference_missing"] = why
         log.warning("family G skipped for %s h=%s: %s", site, hz.h, why)
@@ -263,6 +294,9 @@ def sanity_row(u: Universe, hz: Horizon, site: str, d: HorizonData, pos: Arr) ->
 def analyse(cfg: E2Config, u: Universe, hzs: dict[float, Horizon]) -> dict[str, Any]:
     results: dict[str, Any] = {"spec": "docs/v2/experiments/E2_leave_one_site_out.md",
                                "calibration": calibration_report(u), "sites": {}, "sanity": []}
+    if cfg.per_scenario_calibration or cfg.flags:
+        results["design"] = {"per_scenario_calibration": cfg.per_scenario_calibration,
+                             "pool_sites": list(cfg.pool_sites), "flags": dict(cfg.flags)}
     for site in cfg.sites:
         data: dict[float, HorizonData] = {}
         gdata: dict[float, HorizonData] = {}
@@ -292,7 +326,17 @@ def write_results(cfg: E2Config, results: dict[str, Any], md_path: Path | None) 
     (cfg.out_dir / "e2_results.json").write_text(json.dumps(results, indent=1, default=float))
     if md_path is not None:
         md_path.parent.mkdir(parents=True, exist_ok=True)
-        md_path.write_text(A.to_markdown(results), encoding="utf-8")
+        md = A.to_markdown(results)
+        design = results.get("design")
+        if design:
+            head, _, rest = md.partition("\n")
+            lines = [f"**Design E2b:** {len(design['pool_sites'])} sites, calibration per scenario "
+                     "(each scenario's first pass in time is excluded from scoring). Family G is computed only on the "
+                     "frames of an E1 site inside the held-out site: S31 within tempe_s31, S9 within "
+                     "tempe_mcallister_s8s9, S32+S33, S34; it is not available at the other four sites."]
+            lines += [f"* **Flag (fixed in advance), {s}:** {why}; GPS calibration there is unreliable." for s, why in design["flags"].items()]
+            md = head + "\n\n" + "\n".join(lines) + "\n" + rest
+        md_path.write_text(md, encoding="utf-8")
 
 
 def run_all(cfg: E2Config, md_path: Path | None = None) -> dict[str, Any]:

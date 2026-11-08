@@ -135,27 +135,44 @@ class SiteFeatures:
 
     pos_zero_shot: Arr  # (N, 2)
     pos_calibrated: Arr  # (N, 2)
-    references_deg: dict[str, float]  # zero-shot reference bearing per site
-    calibrations: dict[str, Calibration]
-    first_pass: dict[str, int]  # calibration pass of each site
+    references_deg: dict[str, float]  # zero-shot reference bearing per calibration unit
+    calibrations: dict[str, Calibration]  # per calibration unit
+    first_pass: dict[str, int]  # calibration pass of each calibration unit
+    cal_passes: dict[str, int | tuple[int, ...]] = dataclasses.field(default_factory=dict)  # per site
+    unit_site: dict[str, str] = dataclasses.field(default_factory=dict)  # calibration unit -> site
 
 
-def build_site_features(table: FrameTable, site_of_frame: Arr) -> SiteFeatures:
-    """Per-site rotation of the pooled table's causal positions under both references."""
+def build_site_features(table: FrameTable, site_of_frame: Arr, unit_of_frame: Arr | None = None) -> SiteFeatures:
+    """Rotation of the pooled table's causal positions under both references, per calibration unit.
+
+    The unit is the site (E2, ``unit_of_frame`` None) or the scenario (E2b: scenarios sharing a BS position
+    need not share an array orientation). Each unit gets its own zero-shot reference, its own first-pass
+    calibration, and its first pass excluded from scoring; ``cal_passes[site]`` is the site's one pass (E2,
+    an int, as before) or the tuple of its scenarios' first passes (E2b)."""
+    units = site_of_frame if unit_of_frame is None else unit_of_frame
     zs = np.array(table.pos_causal, dtype=np.float64, copy=True)
     cal = zs.copy()
     refs: dict[str, float] = {}
     cals: dict[str, Calibration] = {}
     first: dict[str, int] = {}
-    for site in dict.fromkeys(site_of_frame.tolist()):
-        rows = np.flatnonzero(site_of_frame == site)
+    unit_site: dict[str, str] = {}
+    for unit in dict.fromkeys(units.tolist()):
+        rows = np.flatnonzero(units == unit)
+        owners = set(site_of_frame[rows].tolist())
+        if len(owners) != 1:
+            raise ValueError(f"calibration unit {unit} spans sites {sorted(owners)}")
         pos, valid = table.pos_causal[rows], table.gps_valid[rows]
         ref = traffic_reference(pos, valid)
         c = calibrate_site(table, rows)
         zs[rows] = rotate_positions(pos, valid, ref)
         cal[rows] = rotate_positions(pos, valid, c.boresight_rad)
-        refs[site], cals[site], first[site] = float(np.degrees(ref) % 360.0), c, c.pass_uid
-    return SiteFeatures(zs, cal, refs, cals, first)
+        refs[unit], cals[unit], first[unit] = float(np.degrees(ref) % 360.0), c, c.pass_uid
+        unit_site[unit] = owners.pop()
+    passes: dict[str, int | tuple[int, ...]] = {}
+    for site in dict.fromkeys(site_of_frame.tolist()):
+        mine = tuple(first[u] for u, s in unit_site.items() if s == site)
+        passes[site] = mine[0] if unit_of_frame is None else mine
+    return SiteFeatures(zs, cal, refs, cals, first, passes, unit_site)
 
 
 def with_positions(table: FrameTable, pos: Arr) -> FrameTable:

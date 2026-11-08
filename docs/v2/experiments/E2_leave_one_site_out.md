@@ -137,3 +137,18 @@ scenario, and it is excluded from scoring.
 
 E1 covers only the original four sites, so family G exists only for S9 / S31 / S32+S33 / S34. For sites
 without an E1 model, family G is reported as "not available".
+
+### E2b implementation clarifications (2026-11-09, before any E2b result; the design is unchanged)
+
+* **Per-scenario units:** each scenario gets its own zero-shot reference (the circular-mean bearing of its own
+  GPS fixes) as well as its own calibration. A scenario's array orientation is a property of that recording,
+  so the label-free reference is taken at the same level as the calibration.
+* **Excluded frames:** the first pass in time of every scenario of the held-out site is excluded from scoring,
+  for every predictor (S32+S33 therefore loses two passes in E2b, against one in E2).
+* **Family G at merged sites:** the E1 reference exists for S9, S31, S32+S33 and S34. Where an E1 site lies
+  inside a larger E2b site (S31 in tempe_s31, S9 in tempe_mcallister_s8s9), family G is computed on that E1
+  site's frames only. It is not available at tempe_s3_s4, tempe_s5, tempe_s6 and az_s7.
+* **Budget grid:** the E2 union grid (5 / 10 / 20 / 40 / 80) with the same inner 15% pass split, stratified by
+  training site.
+* **Code check:** with these changes the E2 code path reproduces `outputs/v2/e2/e2_results.json` and the E2
+  draft byte for byte.
