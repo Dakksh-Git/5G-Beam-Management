@@ -3,8 +3,15 @@ import pandas as pd
 import pytest
 
 from beammgmt.data.deepverse import (
-    DeepVerseBeamDataset, beam_angles_deg, beam_codebook, beam_powers, link_mask, local_azimuth_deg,
-    reorient_beams, reorient_powers, spatial_frequency,
+    DeepVerseBeamDataset,
+    beam_angles_deg,
+    beam_codebook,
+    beam_powers,
+    link_mask,
+    local_azimuth_deg,
+    reorient_beams,
+    reorient_powers,
+    spatial_frequency,
 )
 from beammgmt.data.splitting import kfold_indices
 
