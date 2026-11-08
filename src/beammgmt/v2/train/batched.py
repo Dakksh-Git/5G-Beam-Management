@@ -218,6 +218,20 @@ class BatchedTrainer:
         total = (ce * w).sum(1)
         return total / w.sum(1).clamp(min=1.0), total
 
+    @staticmethod
+    def _expected_db_loss(
+        logits: torch.Tensor, targets: torch.Tensor, w: torch.Tensor, loss_rows: torch.Tensor, ce_weight: float,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """E3 arm A2: per-replica mean and sum of ``sum_i softmax(z)_i * l_i + ce_weight * CE``.
+
+        loss_rows (M,B,K): the per-frame dB loss of every beam (0 for the best beam). Valid samples weighted by w."""
+        M, B, K = logits.shape
+        ce = F.cross_entropy(logits.reshape(M * B, K), targets.reshape(M * B, *targets.shape[2:]),
+                             reduction="none").view(M, B)
+        edb = (torch.softmax(logits, dim=-1) * loss_rows).sum(-1)
+        total = ((edb + ce_weight * ce) * w).sum(1)
+        return total / w.sum(1).clamp(min=1.0), total
+
     # ---- optimizer (clip + AdamW, per-replica lr / wd / active mask)
     def _clip_and_step(self, lr_t: torch.Tensor, active: torch.Tensor) -> None:
         g = cast(torch.Tensor, self.flat.grad)
@@ -280,13 +294,18 @@ class BatchedTrainer:
     def fit(self, table: WindowTable, train_sets: Sequence[Any], epochs: Any,
             batch_size: int = 128, seeds: Sequence[int] | None = None,
             select_sets: Sequence[Any] | None = None, select_table: WindowTable | None = None, warmup_epochs: int = 0,
-            cosine: bool = True, select_batch_size: int = 1024) -> FitResult:
+            cosine: bool = True, select_batch_size: int = 1024,
+            loss_table: torch.Tensor | None = None, ce_weight: float = 0.1) -> FitResult:
         """Train every replica for its own number of epochs (cosine decay over that budget).
 
         train_sets[m]: index array into `table` for replica m. seeds[m]: shuffle seed (same
         stream as ``WindowBatches(seed=...)``). select_sets[m]: per-replica selection /
         validation indices (into `select_table`, default `table`), scored every epoch; the
         best-epoch weights are kept in ``self.best_flat``.
+
+        loss_table (E3, arm A2): (len(table), K) per-window dB loss of every beam. When given, the TRAINING loss is
+        the expected-dB loss + ``ce_weight`` * CE; the selection loss (``predict``) stays hard CE. When None the
+        default CE path below is exactly the original one.
         """
         M, dev = self.M, self.device
         epochs = np.broadcast_to(np.asarray(epochs), (M,)).astype(int).copy()
@@ -324,7 +343,10 @@ class BatchedTrainer:
                 sl = slice(s * batch_size, (s + 1) * batch_size)
                 x, y = table.gather(rows[:, sl])
                 logits = self._forward(self.flat, x, train=True)
-                loss, tot = self._weighted_ce(logits, y, valid_all[:, sl])
+                if loss_table is None:
+                    loss, tot = self._weighted_ce(logits, y, valid_all[:, sl])
+                else:
+                    loss, tot = self._expected_db_loss(logits, y, valid_all[:, sl], loss_table[rows[:, sl]], ce_weight)
                 loss.sum().backward()  # type: ignore[no-untyped-call]  # torch stub lacks annotations
                 active = ep_active & (s < steps_per_t)
                 lr_t = self.lr * cos
