@@ -61,3 +61,18 @@ the E1 `tf_beam_gps`.
 * The control reproduces E1 exactly: the same score files are used, and the arm code path does not
   change the control.
 * A2's training loss falls and its hard-CE selection loss is finite.
+
+## Implementation clarifications (2026-11-08, before any E3 result; the design is unchanged)
+
+* **"Holm-adjusted CI excludes 0"** is implemented as Holm rejection plus the sign of the effect, as in
+  E1. Bonferroni(12) bootstrap CIs are also reported.
+* **Adoption** counts negligible improvements, as written above. Adoption excluding negligible cells is
+  also reported.
+* **"Best single arm"** for the A4 context is the single arm with the lowest mean dB in that cell. It is
+  unadjusted and non-primary.
+* **A1's Δbeam channel** is Δu, the change in steering coordinate between consecutive steps, and 0 at the
+  oldest step.
+* **A2 floor rule:** for the per-beam loss table ℓ, unmeasured beams are floored by `sanitize_powers`.
+  Frames with no measured beam get ℓ = 0.
+* **The control path** is proven bit-identical by a golden test: logits, training loss and selection
+  loss match output recorded before any code change.
