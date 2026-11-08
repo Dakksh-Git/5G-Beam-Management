@@ -70,7 +70,8 @@ def test_single_replica_matches_v1_trainer(tmp_path, mods):
     res = eng.fit(table, [idx], epochs=4, batch_size=32, seeds=[3], select_sets=[val])
     diff = weight_diff(eng.state_dict(0), model_v1.state_dict())
     eng.load_into([m2 := build(99, mods)])
-    model_v1.eval(); m2.eval()
+    model_v1.eval()
+    m2.eval()
     x = torch.as_tensor(table.gather(torch.arange(N))[0]) if not table.side else table.gather(torch.arange(N))[0]
     with torch.no_grad():
         logit_diff = (model_v1(x) - m2(x)).abs().max().item()

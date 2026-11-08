@@ -32,8 +32,11 @@ import dataclasses
 import hashlib
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 
 from beammgmt.data.deepsense6g import _column, _load_columns, _relative_position_m, causal_positions
@@ -46,22 +49,22 @@ PASS_UID_SCALE = 1_000_000
 _TS_RE = re.compile(r"(\d{1,2})[-:](\d{2})[-:](\d{2})-(\d+)")
 
 
-def parse_timestamp(value) -> float:
+def parse_timestamp(value: object) -> float:
     """Time-of-day seconds from either supported format; NaN if unparseable."""
     m = _TS_RE.search(str(value))
     if not m:
         return float("nan")
     h, mi, s, frac = m.groups()
-    return int(h) * 3600 + int(mi) * 60 + int(s) + int(frac) / 10 ** len(frac)
+    return float(int(h) * 3600 + int(mi) * 60 + int(s) + int(frac) / 10 ** len(frac))
 
 
-def noise_floor(powers: np.ndarray) -> float:
+def noise_floor(powers: npt.NDArray[Any]) -> float:
     """Median over frames of each frame's 10th-percentile measured (>0) power (== rescore_checkpoints)."""
     p10 = [np.percentile(row[row > 0], 10) for row in powers if (row > 0).any()]
     return float(np.median(p10))
 
 
-def beam_to_steering(beam: np.ndarray, num_beams: int = 64) -> np.ndarray:
+def beam_to_steering(beam: npt.NDArray[Any], num_beams: int = 64) -> npt.NDArray[Any]:
     """0-based beam index -> normalised steering coordinate u in [-1, 1].
 
     ASSUMPTION (not stated in any local file: scenario resource folders hold only a map zoom and annotations):
@@ -74,39 +77,39 @@ def beam_to_steering(beam: np.ndarray, num_beams: int = 64) -> np.ndarray:
     return 2.0 * np.asarray(beam, dtype=np.float64) / (num_beams - 1) - 1.0
 
 
-def steering_to_angle_deg(u: np.ndarray, half_fov_deg: float = 45.0) -> np.ndarray:
-    return np.degrees(np.arcsin(np.clip(u, -1, 1) * np.sin(np.radians(half_fov_deg))))
+def steering_to_angle_deg(u: npt.NDArray[Any], half_fov_deg: float = 45.0) -> npt.NDArray[Any]:
+    return np.asarray(np.degrees(np.arcsin(np.clip(u, -1, 1) * np.sin(np.radians(half_fov_deg)))))
 
 
 @dataclass
 class FrameTable:
-    scenario: np.ndarray  # (N,) str scenario id
-    site: np.ndarray  # (N,) str site id
-    row: np.ndarray  # (N,) CSV index
-    t_s: np.ndarray
-    seq_index: np.ndarray
-    pass_uid: np.ndarray
-    powers: np.ndarray  # (N, 64) float32
-    beam: np.ndarray
-    snr_db: np.ndarray
-    link: np.ndarray
-    pos_en: np.ndarray  # (N, 2)
-    pos_causal: np.ndarray
-    gps_valid: np.ndarray
-    gps_interp: np.ndarray
-    speed_mps: np.ndarray
-    speed_reported_mps: np.ndarray
-    heading_deg: np.ndarray
-    range_m: np.ndarray
-    bearing_rad: np.ndarray
-    steer_u: np.ndarray
-    period_s: np.ndarray
-    meta: dict = field(default_factory=dict)  # scenario id -> dict (not sliced by indexing)
+    scenario: npt.NDArray[Any]  # (N,) str scenario id
+    site: npt.NDArray[Any]  # (N,) str site id
+    row: npt.NDArray[Any]  # (N,) CSV index
+    t_s: npt.NDArray[Any]
+    seq_index: npt.NDArray[Any]
+    pass_uid: npt.NDArray[Any]
+    powers: npt.NDArray[Any]  # (N, 64) float32
+    beam: npt.NDArray[Any]
+    snr_db: npt.NDArray[Any]
+    link: npt.NDArray[Any]
+    pos_en: npt.NDArray[Any]  # (N, 2)
+    pos_causal: npt.NDArray[Any]
+    gps_valid: npt.NDArray[Any]
+    gps_interp: npt.NDArray[Any]
+    speed_mps: npt.NDArray[Any]
+    speed_reported_mps: npt.NDArray[Any]
+    heading_deg: npt.NDArray[Any]
+    range_m: npt.NDArray[Any]
+    bearing_rad: npt.NDArray[Any]
+    steer_u: npt.NDArray[Any]
+    period_s: npt.NDArray[Any]
+    meta: dict[str, Any] = field(default_factory=dict)  # scenario id -> dict (not sliced by indexing)
 
     def __len__(self) -> int:
         return len(self.t_s)
 
-    def select(self, mask_or_idx) -> "FrameTable":
+    def select(self, mask_or_idx: Any) -> "FrameTable":
         kw = {f.name: getattr(self, f.name)[mask_or_idx] for f in dataclasses.fields(self) if f.name != "meta"}
         return FrameTable(**kw, meta=self.meta)
 
@@ -123,17 +126,17 @@ def pool(tables: list[FrameTable]) -> FrameTable:
     return FrameTable(**kw, meta=meta)
 
 
-def pass_bounds(pass_uid: np.ndarray) -> np.ndarray:
+def pass_bounds(pass_uid: npt.NDArray[Any]) -> npt.NDArray[Any]:
     """(n_runs + 1,) row offsets of the contiguous runs of equal pass_uid."""
     return np.concatenate([[0], np.flatnonzero(np.diff(pass_uid)) + 1, [len(pass_uid)]])
 
 
-def _unwrap_day(t: np.ndarray) -> np.ndarray:
+def _unwrap_day(t: npt.NDArray[Any]) -> npt.NDArray[Any]:
     jumps = np.concatenate([[0], (np.diff(t) < -43200).astype(int)])
     return t + 86400.0 * np.cumsum(jumps)
 
 
-def sha256_file(path) -> str:
+def sha256_file(path: str | Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for block in iter(lambda: f.read(1 << 20), b""):
@@ -141,12 +144,12 @@ def sha256_file(path) -> str:
     return h.hexdigest()
 
 
-def powers_sha256(powers: np.ndarray) -> str:
+def powers_sha256(powers: npt.NDArray[Any]) -> str:
     """SHA-256 of the (N, 64) power array: NaN->0, little-endian float64, C order, rows in CSV `index` order."""
     return hashlib.sha256(np.ascontiguousarray(powers.astype("<f8")).tobytes()).hexdigest()
 
 
-def _read_raw(spec: ScenarioSpec, df: pd.DataFrame, csv_sha: str, use_cache: bool) -> dict:
+def _read_raw(spec: ScenarioSpec, df: pd.DataFrame, csv_sha: str, use_cache: bool) -> dict[str, Any]:
     cache = cache_root() / f"{spec.id}_raw.npz"
     if use_cache and cache.exists():
         z = np.load(cache)
@@ -160,11 +163,11 @@ def _read_raw(spec: ScenarioSpec, df: pd.DataFrame, csv_sha: str, use_cache: boo
     }
     if use_cache:
         cache.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(cache, csv_sha=csv_sha, **raw)
+        np.savez(cache, csv_sha=csv_sha, **raw)  # type: ignore[arg-type]  # numpy stubs type savez kwargs as bool
     return raw
 
 
-def load_scenario(scenario_id: str, registry_path=None, use_cache: bool = True) -> FrameTable:
+def load_scenario(scenario_id: str, registry_path: str | Path | None = None, use_cache: bool = True) -> FrameTable:
     spec = get_scenario(scenario_id, registry_path)
     df = pd.read_csv(spec.csv_path).sort_values("index", kind="stable").reset_index(drop=True)
     csv_sha = sha256_file(spec.csv_path)

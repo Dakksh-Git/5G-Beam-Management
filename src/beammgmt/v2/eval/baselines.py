@@ -16,9 +16,12 @@ GPS k-NN / boosting    K = the K you sweep from the model's ranking
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
 from .metrics import rank_from_scores, sanitize_powers
 
@@ -26,12 +29,12 @@ __all__ = ["full_sweep_ranking", "hold_ranking", "hold_local_k", "HierarchicalRe
            "hierarchical_cost", "GpsKnn", "gradient_boosting_scores"]
 
 
-def full_sweep_ranking(powers: np.ndarray) -> np.ndarray:
+def full_sweep_ranking(powers: npt.NDArray[Any]) -> npt.NDArray[Any]:
     """Exhaustive sweep: all B beams measured, ranked by measured power (loss 0 dB at any K = B)."""
     return rank_from_scores(sanitize_powers(powers))
 
 
-def hold_ranking(last_beam: np.ndarray, num_beams: int) -> np.ndarray:
+def hold_ranking(last_beam: npt.NDArray[Any], num_beams: int) -> npt.NDArray[Any]:
     """Sample-and-hold ranking (N, B): the last beam first, then beams by index distance from it.
 
     Equidistant neighbours: the lower beam id first. Sweeping the first ``2n + 1`` entries is the
@@ -55,8 +58,8 @@ def hold_local_k(n_neighbours: int) -> int:
 class HierarchicalResult:
     """Outcome of the wide-then-narrow search."""
 
-    ranking: np.ndarray  # (N, B): stage-2 beams (measured, by power), then unmeasured beams by wide-beam power
-    chosen: np.ndarray  # (N,) the served beam (best measured in stage 2)
+    ranking: npt.NDArray[Any]  # (N, B): stage-2 beams (measured, by power), then unmeasured beams by wide-beam power
+    chosen: npt.NDArray[Any]  # (N,) the served beam (best measured in stage 2)
     n_measurements: int  # groups + group_size
 
 
@@ -65,7 +68,7 @@ def hierarchical_cost(num_beams: int, groups: int) -> int:
     return groups + num_beams // groups
 
 
-def hierarchical_search(powers: np.ndarray, groups: int = 8, wide: str = "mean") -> HierarchicalResult:
+def hierarchical_search(powers: npt.NDArray[Any], groups: int = 8, wide: str = "mean") -> HierarchicalResult:
     """Two-stage wide-then-narrow search over B narrow beams.
 
     Design: the codebook is cut into ``groups`` contiguous groups of ``B / groups`` adjacent
@@ -110,7 +113,13 @@ class GpsKnn:
         self.k, self.num_beams = k, num_beams
         self._train_passes: set[int] = set()
 
-    def fit_on_passes(self, features: np.ndarray, beams: np.ndarray, groups: np.ndarray, train_passes) -> "GpsKnn":
+    def fit_on_passes(
+        self,
+        features: npt.NDArray[Any],
+        beams: npt.NDArray[Any],
+        groups: npt.NDArray[Any],
+        train_passes: Iterable[int],
+    ) -> GpsKnn:
         from sklearn.neighbors import NearestNeighbors
 
         x, y, g = np.asarray(features, float), np.asarray(beams, np.int64), np.asarray(groups)
@@ -124,7 +133,7 @@ class GpsKnn:
         self._nn = NearestNeighbors(n_neighbors=min(self.k, len(self._x))).fit(self._x)
         return self
 
-    def predict_scores(self, features: np.ndarray, groups: np.ndarray | None = None) -> np.ndarray:
+    def predict_scores(self, features: npt.NDArray[Any], groups: npt.NDArray[Any] | None = None) -> npt.NDArray[Any]:
         if groups is not None and self._train_passes & set(np.unique(groups).tolist()):
             raise ValueError("query passes overlap the training passes")
         dist, idx = self._nn.kneighbors(np.asarray(features, float))
@@ -134,15 +143,18 @@ class GpsKnn:
         return scores
 
 
-def gradient_boosting_scores(x_train: np.ndarray, y_train: np.ndarray, x_test: np.ndarray, num_beams: int = 64,
-                             seed: int = 0, **kwargs) -> np.ndarray:
+def gradient_boosting_scores(x_train: npt.NDArray[Any], y_train: npt.NDArray[Any], x_test: npt.NDArray[Any],
+                             num_beams: int = 64,
+                             seed: int = 0, **kwargs: Any) -> npt.NDArray[Any]:
     """Gradient boosting on given features: sklearn ``HistGradientBoostingClassifier`` -> (N, B) probabilities.
 
     Beams absent from the training labels get probability 0. Deterministic given ``seed``."""
     from sklearn.ensemble import HistGradientBoostingClassifier
 
-    params = {"max_iter": 100, "learning_rate": 0.05, "max_depth": 4, "min_samples_leaf": 40, "l2_regularization": 1.0,
-              "random_state": seed, "early_stopping": False}  # 64-class softmax boosting underfits badly with <100 iterations
+    params: dict[str, Any] = {"max_iter": 100, "learning_rate": 0.05,
+              "max_depth": 4, "min_samples_leaf": 40,
+              "l2_regularization": 1.0, "random_state": seed,
+              "early_stopping": False}  # 64-class softmax boosting underfits badly with <100 iterations
     params.update(kwargs)
     clf = HistGradientBoostingClassifier(**params).fit(np.asarray(x_train, float), np.asarray(y_train, np.int64))
     proba = clf.predict_proba(np.asarray(x_test, float))
