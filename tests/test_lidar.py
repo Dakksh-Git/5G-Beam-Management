@@ -4,12 +4,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+from test_deepsense6g import NUM_BEAMS, _write_scenario
 from torch.utils.data import DataLoader, Subset
 
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches, lidar_feature_path
 from beammgmt.models.lstm import MultimodalBeamLSTM
 from beammgmt.models.multimodal import MultimodalBeamTransformer
-from test_deepsense6g import NUM_BEAMS, _write_scenario
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from extract_lidar_features import polar_counts, read_ply_xyz  # noqa: E402
