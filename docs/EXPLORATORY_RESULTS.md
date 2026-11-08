@@ -89,6 +89,90 @@ S32's size costs the camera only about 3 points, so the camera's failure on the 
 mainly about the scenes, not the amount of data. The sequence-model results at 12, 25 and 50
 drives follow.
 
-## 3. Quantised L1-RSRP reports (queued)
+**Preview of the sequence models at 12 and 25 drives (2026-11-08; the 50-drive run is still
+going).** Output: `outputs/s9_small/s9_small_data_PREVIEW_no_n50.json`. The camera models beat
+both GPS and beam history significantly at every size and both horizons. Link-frame dB,
+camera-only minus beam history:
+
+| Drives | h = 1 | h = 5 |
+|---|---|---|
+| 12 | -0.349 [-0.398, -0.304] | -0.664 [-0.759, -0.571] |
+| 25 | -0.184 [-0.214, -0.156] | -0.545 [-0.632, -0.460] |
+| full (109) | -0.059 [-0.073, -0.045] | -0.252 [-0.307, -0.202] |
+
+The camera's lead over beam history is *larger* with fewer drives. Beam history needs more data
+than the camera does. So a small training set does not explain the camera's failure on S32-S34.
+This section will be finalised with the 50-drive run.
+
+## 3. Quantised L1-RSRP reports: P3/P4 under 3GPP-style reporting
+
+**Question.** The confirmatory BM-Case2 result (P3, P4) used exact measured powers. A real UE
+reports quantised L1-RSRP. Does the overhead result survive quantised reports?
+
+**Design.**
+* `crossval_case2.py --rsrp-quant` feeds every model input and every serving decision with
+  quantised powers. The dB loss is still scored on the true power.
+* Two schemes: `abs1` (1 dB absolute steps) and `diff2` (strongest beam absolute, the others as
+  2 dB differential steps).
+* The confirmatory contrasts are re-run under each scheme:
+  * P3: `c2_rsrp_gps_k8@m2` vs `setb_now_k8@m2`, at the same 10 beams per step.
+  * P4: `c2_rsrp_gps_k8@m2` vs `refine_now_k8@refine`, at 10 vs about 16 beams per step.
+* The cost of quantisation is also measured per arm, quantised minus exact, on the same frames.
+* S31-S34, h = 1 and 5.
+* Script: `scripts/rsrp_quant_analysis.py`. Runs: `quant_s*` units in `outputs/run_unit.ps1`.
+  Results: `outputs/rsrp_quant/rsrp_quant_analysis.json`.
+
+**Contrasts.** Link-frame dB loss, learned minus baseline. Negative means the learned predictor
+loses less.
+
+| Scenario | Scheme | h | P3 quantised | P3 exact | P4 quantised | P4 exact |
+|---|---|---|---|---|---|---|
+| S31 | abs1 | 1 | -0.397 [-0.424, -0.371] | -0.289 [-0.312, -0.266] | -0.186 [-0.204, -0.165] | -0.031 [-0.047, -0.014] |
+| S31 | abs1 | 5 | -0.402 [-0.429, -0.375] | -0.292 [-0.315, -0.270] | -0.189 [-0.209, -0.168] | -0.033 [-0.051, -0.015] |
+| S31 | diff2 | 1 | -0.397 [-0.423, -0.369] | -0.289 [-0.311, -0.267] | -0.185 [-0.205, -0.165] | -0.031 [-0.047, -0.014] |
+| S31 | diff2 | 5 | -0.402 [-0.429, -0.375] | -0.292 [-0.316, -0.270] | -0.190 [-0.209, -0.169] | -0.033 [-0.051, -0.014] |
+| S32 | abs1 | 1 | -0.468 [-0.527, -0.376] | -0.331 [-0.372, -0.273] | -0.212 [-0.243, -0.170] | -0.021 [-0.035, -0.008] |
+| S32 | abs1 | 5 | -0.433 [-0.505, -0.317] | -0.308 [-0.360, -0.222] | -0.172 [-0.213, -0.101] | +0.007 [-0.017, +0.051] (n.s.) |
+| S32 | diff2 | 1 | -0.466 [-0.527, -0.372] | -0.331 [-0.372, -0.273] | -0.209 [-0.241, -0.168] | -0.021 [-0.035, -0.008] |
+| S32 | diff2 | 5 | -0.427 [-0.502, -0.306] | -0.308 [-0.360, -0.227] | -0.166 [-0.208, -0.089] | +0.007 [-0.017, +0.053] (n.s.) |
+| S33 | abs1 | 1 | -0.234 [-0.258, -0.214] | -0.131 [-0.155, -0.111] | -0.152 [-0.164, -0.141] | -0.016 [-0.026, -0.008] |
+| S33 | abs1 | 5 | -0.213 [-0.236, -0.195] | -0.116 [-0.136, -0.101] | -0.132 [-0.147, -0.115] | -0.002 [-0.019, +0.020] (n.s.) |
+| S33 | diff2 | 1 | -0.233 [-0.258, -0.213] | -0.131 [-0.155, -0.111] | -0.151 [-0.164, -0.140] | -0.016 [-0.026, -0.008] |
+| S33 | diff2 | 5 | -0.212 [-0.232, -0.194] | -0.116 [-0.135, -0.100] | -0.131 [-0.146, -0.114] | -0.002 [-0.019, +0.020] (n.s.) |
+| S34 | abs1 | 1 | -0.300 [-0.326, -0.275] | -0.181 [-0.204, -0.161] | -0.193 [-0.209, -0.180] | -0.030 [-0.042, -0.020] |
+| S34 | abs1 | 5 | -0.284 [-0.313, -0.258] | -0.174 [-0.196, -0.153] | -0.178 [-0.196, -0.161] | -0.023 [-0.035, -0.011] |
+| S34 | diff2 | 1 | -0.297 [-0.323, -0.272] | -0.181 [-0.204, -0.160] | -0.191 [-0.207, -0.176] | -0.030 [-0.041, -0.020] |
+| S34 | diff2 | 5 | -0.284 [-0.313, -0.255] | -0.174 [-0.197, -0.153] | -0.177 [-0.197, -0.159] | -0.023 [-0.036, -0.011] |
+
+**Cost of quantisation per arm.** Quantised minus exact link dB loss, range over the 16
+scenario × scheme × horizon cells. Every cell is significant (p < 0.05).
+
+| Arm | Exact loss (dB) | Quantised loss (dB) | Cost (dB) |
+|---|---|---|---|
+| `c2_rsrp_gps_k8@m2` (learned, GPS + RSRP) | 0.011-0.044 | 0.046-0.097 | +0.032 to +0.054 |
+| `c2_rsrp_gps_k16@m2` | 0.006-0.024 | 0.041-0.083 | +0.034 to +0.059 |
+| `c2_rsrp_k8@m2` (learned, RSRP only) | 0.016-0.127 | 0.051-0.262 | +0.033 to +0.136 |
+| `setb_now_k8@m2` (Set B baseline) | 0.145-0.351 | 0.279-0.525 | +0.134 to +0.173 |
+| `setb_now_k16@m2` | 0.024-0.054 | 0.156-0.205 | +0.128 to +0.151 |
+| `refine_now_k8@refine` (refinement baseline) | 0.031-0.047 | 0.198-0.263 | +0.167 to +0.227 |
+
+### What it shows
+
+1. **P3 and P4 hold under both quantisation schemes in all 16 cells** (every CI excludes 0).
+2. **The learned predictor's lead grows under quantisation.**
+   * Quantisation costs the GPS + RSRP predictor only 0.03-0.05 dB.
+   * It costs the non-learned baselines 0.13-0.23 dB. They choose the serving beam by comparing
+     reported powers. A likely reason, not tested here: quantisation turns near-ties into exact
+     ties.
+3. **P4 gets stronger.** With exact powers, P4 was not significant at h = 5 on S32 and S33. With
+   quantised reports it is significant in every cell (about -0.13 to -0.21 dB). So the extra
+   beams refinement measures (about 16 instead of 10) buy much less once the reports are
+   quantised.
+4. **GPS matters more under quantisation.** GPS + RSRP vs RSRP-only grows from -0.003 to -0.083 dB
+   (exact) to -0.004 to -0.165 dB (quantised), and is significant in every cell. When the
+   power reports get coarser, the position input carries more of the decision.
+5. **Caveat.** This is exploratory, two schemes only, and the noise-free quantiser has no
+   measurement error. A Set B pattern mismatch between training and test (RESEARCH_NOTES
+   follow-up 5) is not tested here.
 
 ## 4. Gated GPS + camera fusion (queued)
