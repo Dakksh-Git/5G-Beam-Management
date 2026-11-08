@@ -78,9 +78,7 @@ On S9, beam history beats GPS under both splits (+1.16 vs +1.14 dB), and the spl
 To our knowledge (search of 2026-11-07, §5 of the notes), this has not been measured for beam
 prediction before.
 
-## 2. S9 small-data camera test (running)
-
-*To be written when the runs finish.*
+## 2. S9 small-data camera test: is the camera's failure on S32-S34 a data-size effect?
 
 First result: the single-frame camera classifier, trained with the full cross-fitting pipeline on
 only **12** S9 training drives, still reaches **56.3%** held-out top-1. It reached **59.5%** with
@@ -89,20 +87,39 @@ S32's size costs the camera only about 3 points, so the camera's failure on the 
 mainly about the scenes, not the amount of data. The sequence-model results at 12, 25 and 50
 drives follow.
 
-**Preview of the sequence models at 12 and 25 drives (2026-11-08; the 50-drive run is still
-going).** Output: `outputs/s9_small/s9_small_data_PREVIEW_no_n50.json`. The camera models beat
-both GPS and beam history significantly at every size and both horizons. Link-frame dB,
-camera-only minus beam history:
+**Sequence models at 12, 25, 50 and all 109 drives** (`scripts/s9_small_data.py`, output
+`outputs/s9_small/s9_small_data.json`). Validation folds are the same at every size, so the
+frames pair across sizes. Link-frame dB loss, camera-only (`tf_image_camprob`) minus beam history
+(`tf_beam`):
 
 | Drives | h = 1 | h = 5 |
 |---|---|---|
-| 12 | -0.349 [-0.398, -0.304] | -0.664 [-0.759, -0.571] |
-| 25 | -0.184 [-0.214, -0.156] | -0.545 [-0.632, -0.460] |
-| full (109) | -0.059 [-0.073, -0.045] | -0.252 [-0.307, -0.202] |
+| 12 | -0.349 [-0.398, -0.304] | -0.664 [-0.760, -0.575] |
+| 25 | -0.184 [-0.214, -0.156] | -0.545 [-0.631, -0.461] |
+| 50 | -0.097 [-0.115, -0.079] | -0.360 [-0.451, -0.279] |
+| full (109) | -0.059 [-0.073, -0.045] | -0.252 [-0.307, -0.201] |
 
-The camera's lead over beam history is *larger* with fewer drives. Beam history needs more data
-than the camera does. So a small training set does not explain the camera's failure on S32-S34.
-This section will be finalised with the 50-drive run.
+Top-1 (h = 1) for each model at each size:
+
+| Drives | GPS | Beam history | Camera | All (incl. camera) |
+|---|---|---|---|---|
+| 12 | 30.3% | 43.9% | 50.3% | 45.6% |
+| 25 | 32.7% | 47.9% | 55.3% | 52.2% |
+| 50 | 34.2% | 51.7% | 56.6% | 55.4% |
+| full | 34.6% | 53.9% | 57.4% | 57.2% |
+
+### What it shows
+
+1. **On S9, the camera beats beam history and GPS at every training size and both horizons**
+   (all p < 0.001).
+2. **Its lead is largest with the least data.** It shrinks steadily from 12 to 109 drives,
+   because beam history improves more with data than the camera does.
+3. **So the small training sets of S32-S34 do not explain the camera's failure there.** At S32's
+   size (about 12 drives) the camera is still S9's best input. The cause must lie in the new
+   scenes themselves, for example the camera view, the lighting or the traffic. This test does
+   not identify which.
+4. GPS is the weakest input on S9 at every size, the reverse of S31-S34, where it is the best.
+   The two site families differ in more than size.
 
 ## 3. Quantised L1-RSRP reports: P3/P4 under 3GPP-style reporting
 
@@ -175,7 +192,54 @@ scenario × scheme × horizon cells. Every cell is significant (p < 0.05).
    measurement error. A Set B pattern mismatch between training and test (RESEARCH_NOTES
    follow-up 5) is not tested here.
 
-## 4. Gated GPS + camera fusion (queued)
+## 4. Gated GPS + camera fusion: does a learned gate avoid the camera's harm?
+
+**Question.** Early fusion with the camera (`tf_all_camprob`) was significantly worse than GPS alone
+on S32 and S34 (confirmatory P2). Does late fusion with a learned per-sample gate keep the camera's
+gain where it exists (S9) without that harm?
+
+**Design.**
+* `gate_gps_cam` has a GPS branch and a camera branch, each with its own auxiliary loss, plus a
+  gate that weights them per sample.
+* It uses the same folds, recipe, epoch-budget grid and camera features (`_camprob_oof_fold`) as
+  the reference runs it is compared with:
+  * S32-S34: the confirmatory runs.
+  * S31 and S9: the v2g runs.
+* Script: `scripts/gate_analysis.py`. Runs: `gate_s*` units in `outputs/run_unit.ps1`. Results:
+  `outputs/gate/gate_analysis.json`.
+
+**Gate minus the other models.** Link-frame dB loss (negative = the gate is better); top-1 in
+points on all frames in brackets.
+
+| Scenario | h | gate − GPS | gate − early fusion | gate − camera only |
+|---|---|---|---|---|
+| S34 | 1 | +0.010 [+0.005, +0.016] (−1.4 pts) | −0.008 (n.s.) (+1.3 pts) | −0.151 (+10.3 pts) |
+| S34 | 5 | +0.028 [+0.007, +0.053] (−0.6 n.s.) | −0.030 [−0.052, −0.009] (+3.5) | −0.267 (+11.6) |
+| S33 | 1 | +0.001 (n.s.) (+0.1 n.s.) | −0.009 [−0.016, −0.003] (+1.8) | −0.559 (+18.0) |
+| S33 | 5 | +0.027 [+0.005, +0.057] (−0.2 n.s.) | −0.035 [−0.070, −0.007] (+2.0) | −0.762 (+18.9) |
+| S32 | 1 | +0.008 (n.s.) (−0.3 n.s.) | −0.018 [−0.038, −0.008] (+2.8) | −0.175 (+11.2) |
+| S32 | 5 | +0.061 [+0.028, +0.119] (−1.6) | −0.077 [−0.136, −0.041] (+4.5) | −0.397 (+12.1) |
+| S31 | 1 | −0.005 [−0.009, −0.002] (+0.5 n.s.) | −0.002 (n.s.) (+0.7) | −0.025 (n.s.) (+3.4) |
+| S31 | 5 | +0.001 (n.s.) (−0.1 n.s.) | +0.003 (n.s.) (+0.9) | −0.046 (+5.7) |
+| S9 | 1 | −1.222 [−1.477, −0.979] (+22.8) | +0.000 (n.s.) (+0.2 n.s.) | +0.001 (n.s.) (+0.1 n.s.) |
+| S9 | 5 | −1.368 [−1.649, −1.097] (+17.2) | −0.007 (n.s.) (+0.2 n.s.) | −0.004 (n.s.) (+0.5) |
+
+### What it shows
+
+1. **The gate follows the better branch at each site.**
+   * On S9 it matches the camera models (57.4% top-1 at h = 1) and beats GPS by about 1.2-1.4 dB.
+   * On S31-S34 it stays close to GPS, and beats camera-only by 3-19 points.
+2. **It removes most of the early-fusion harm.** On S32-S34 it beats early fusion in every cell
+   on top-1, and in 5 of 6 cells on dB loss.
+3. **It does not fully match GPS alone on the new sites.**
+   * It is significantly worse in dB loss in 4 of 6 cells: S34 at h = 1 and 5, S33 and S32 at
+     h = 5 (+0.01 to +0.06 dB).
+   * It is worse on top-1 in 2 cells (up to −1.6 points).
+   * So on S32-S34 the camera still costs a little, even behind a gate.
+4. **Reading.** The gate is the most robust single model across both site families. It is never
+   far from the best model at any site. At a site like S32-S34, though, plain GPS is still best.
+   This was designed after the confirmatory verdict, so it is a candidate for a future
+   pre-registered test, not a claim.
 
 ## 5. Soft labels in the arXiv 2607.00936 form, with a label-smoothing control (running)
 

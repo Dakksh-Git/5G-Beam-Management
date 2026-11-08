@@ -1,0 +1,1382 @@
+[
+ {
+  "scenario": "34",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_conf",
+  "metric": "db",
+  "diff": 0.010390928270459555,
+  "ci": [
+   0.004906250642196371,
+   0.016382076940769253
+  ],
+  "p": 0.0004,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_conf",
+  "metric": "top1",
+  "diff": -1.415732124393542,
+  "ci": [
+   -2.4159016064371617,
+   -0.4671406906186483
+  ],
+  "p": 0.0072,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_conf",
+  "metric": "db",
+  "diff": -0.007795929275334325,
+  "ci": [
+   -0.01551619703731109,
+   0.0006674476911718025
+  ],
+  "p": 0.0774,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_conf",
+  "metric": "top1",
+  "diff": 1.3123359580052498,
+  "ci": [
+   0.3768283364319541,
+   2.2287673421157566
+  ],
+  "p": 0.0159,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_conf",
+  "metric": "db",
+  "diff": -0.15141575293383866,
+  "ci": [
+   -0.21646844184407069,
+   -0.09756732859142084
+  ],
+  "p": 0.0,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_conf",
+  "metric": "top1",
+  "diff": 10.25212757496222,
+  "ci": [
+   8.256752718735891,
+   12.332345784186748
+  ],
+  "p": 0.0,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_conf",
+  "metric": "db",
+  "diff": -0.040033172218249785,
+  "ci": [
+   -0.054648230627857695,
+   -0.02468631077442367
+  ],
+  "p": 0.0002,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_conf",
+  "metric": "top1",
+  "diff": 5.69474270261672,
+  "ci": [
+   3.733018725005224,
+   7.84096731659138
+  ],
+  "p": 0.0,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 1,
+  "means": {
+   "gate_gps_cam_gate": {
+    "top1_all": 0.45685198441103947,
+    "db_link": 0.0740124061703682
+   },
+   "tf_gps_conf": {
+    "top1_all": 0.47100930565497495,
+    "db_link": 0.06362148374319077
+   },
+   "tf_beam_conf": {
+    "top1_all": 0.39990455738487235,
+    "db_link": 0.11404557526111603
+   },
+   "tf_all_camprob_conf": {
+    "top1_all": 0.4437286248309871,
+    "db_link": 0.08180833607912064
+   },
+   "tf_image_camprob_conf": {
+    "top1_all": 0.3543307086614173,
+    "db_link": 0.22542817890644073
+   }
+  }
+ },
+ {
+  "scenario": "34",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_conf",
+  "metric": "db",
+  "diff": 0.027614352939365146,
+  "ci": [
+   0.006714627426602004,
+   0.05290599754318569
+  ],
+  "p": 0.0155,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_conf",
+  "metric": "top1",
+  "diff": -0.5819195147938695,
+  "ci": [
+   -1.332637992529769,
+   0.11283225571482992
+  ],
+  "p": 0.1362,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_conf",
+  "metric": "db",
+  "diff": -0.030208844875592923,
+  "ci": [
+   -0.05215860536736813,
+   -0.008647684358439343
+  ],
+  "p": 0.0144,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_conf",
+  "metric": "top1",
+  "diff": 3.491517088763217,
+  "ci": [
+   1.9049234307581746,
+   5.348617195376429
+  ],
+  "p": 0.0,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_conf",
+  "metric": "db",
+  "diff": -0.2665142004131262,
+  "ci": [
+   -0.3501891356827623,
+   -0.19383195504119122
+  ],
+  "p": 0.0,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_conf",
+  "metric": "top1",
+  "diff": 11.646586345381525,
+  "ci": [
+   8.714990088724972,
+   14.549161358267215
+  ],
+  "p": 0.0,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_conf",
+  "metric": "db",
+  "diff": -0.22898309464471575,
+  "ci": [
+   -0.27777724049112806,
+   -0.1842335358970296
+  ],
+  "p": 0.0,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_conf",
+  "metric": "top1",
+  "diff": 13.31038439472174,
+  "ci": [
+   10.584155365556638,
+   16.083756803306063
+  ],
+  "p": 0.0,
+  "passes": 31
+ },
+ {
+  "scenario": "34",
+  "horizon": 5,
+  "means": {
+   "gate_gps_cam_gate": {
+    "top1_all": 0.40963855421686746,
+    "db_link": 0.13461768627166748
+   },
+   "tf_gps_conf": {
+    "top1_all": 0.4154577493648061,
+    "db_link": 0.10700332373380661
+   },
+   "tf_beam_conf": {
+    "top1_all": 0.27653471026965,
+    "db_link": 0.36360082030296326
+   },
+   "tf_all_camprob_conf": {
+    "top1_all": 0.3747233833292353,
+    "db_link": 0.16482651233673096
+   },
+   "tf_image_camprob_conf": {
+    "top1_all": 0.2931726907630522,
+    "db_link": 0.40113186836242676
+   }
+  }
+ },
+ {
+  "scenario": "33",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_conf",
+  "metric": "db",
+  "diff": 0.0008735999431221104,
+  "ci": [
+   -0.006347645693489984,
+   0.007538559647531131
+  ],
+  "p": 0.8657,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_conf",
+  "metric": "top1",
+  "diff": 0.06949874033533143,
+  "ci": [
+   -0.30022704716224863,
+   0.4207819456053303
+  ],
+  "p": 0.7517,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_conf",
+  "metric": "db",
+  "diff": -0.008917153093875824,
+  "ci": [
+   -0.016437715207336858,
+   -0.0031250294174868885
+  ],
+  "p": 0.006,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_conf",
+  "metric": "top1",
+  "diff": 1.841716618886283,
+  "ci": [
+   1.2138714171008558,
+   2.563388290342834
+  ],
+  "p": 0.0,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_conf",
+  "metric": "db",
+  "diff": -0.5589705912107478,
+  "ci": [
+   -0.6911987994988346,
+   -0.42925487073855945
+  ],
+  "p": 0.0,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_conf",
+  "metric": "top1",
+  "diff": 18.034923117018504,
+  "ci": [
+   14.628536627810055,
+   22.192217334229337
+  ],
+  "p": 0.0,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_conf",
+  "metric": "db",
+  "diff": -0.06463475843277051,
+  "ci": [
+   -0.11815522284087578,
+   -0.025731290347775628
+  ],
+  "p": 0.0022,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_conf",
+  "metric": "top1",
+  "diff": 7.523238641299627,
+  "ci": [
+   5.668572393955464,
+   9.837679162747362
+  ],
+  "p": 0.0,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 1,
+  "means": {
+   "gate_gps_cam_gate": {
+    "top1_all": 0.4880549040048649,
+    "db_link": 0.08414533734321594
+   },
+   "tf_gps_conf": {
+    "top1_all": 0.4873599166015116,
+    "db_link": 0.08327174186706543
+   },
+   "tf_beam_conf": {
+    "top1_all": 0.41282251759186867,
+    "db_link": 0.14878010749816895
+   },
+   "tf_all_camprob_conf": {
+    "top1_all": 0.4696377378160021,
+    "db_link": 0.09306249022483826
+   },
+   "tf_image_camprob_conf": {
+    "top1_all": 0.3077056728346798,
+    "db_link": 0.6431159377098083
+   }
+  }
+ },
+ {
+  "scenario": "33",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_conf",
+  "metric": "db",
+  "diff": 0.026620240449826475,
+  "ci": [
+   0.004954354935455603,
+   0.0565520286002523
+  ],
+  "p": 0.0109,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_conf",
+  "metric": "top1",
+  "diff": -0.23019034971226207,
+  "ci": [
+   -0.8914445080202144,
+   0.43032470637046405
+  ],
+  "p": 0.5233,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_conf",
+  "metric": "db",
+  "diff": -0.035068788500031034,
+  "ci": [
+   -0.07005524518901138,
+   -0.007252032900570862
+  ],
+  "p": 0.0277,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_conf",
+  "metric": "top1",
+  "diff": 1.9566179725542279,
+  "ci": [
+   1.1546860328882318,
+   2.8085526108425642
+  ],
+  "p": 0.0001,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_conf",
+  "metric": "db",
+  "diff": -0.7617614200595829,
+  "ci": [
+   -0.9221887553294374,
+   -0.6078756799599999
+  ],
+  "p": 0.0,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_conf",
+  "metric": "top1",
+  "diff": 18.87560867640549,
+  "ci": [
+   15.141268167118799,
+   23.209502191476556
+  ],
+  "p": 0.0,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_conf",
+  "metric": "db",
+  "diff": -0.2276987115581554,
+  "ci": [
+   -0.2902004750430383,
+   -0.17140163036290063
+  ],
+  "p": 0.0,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_conf",
+  "metric": "top1",
+  "diff": 10.323151837096061,
+  "ci": [
+   8.890494571217006,
+   12.097388260024651
+  ],
+  "p": 0.0,
+  "passes": 18
+ },
+ {
+  "scenario": "33",
+  "horizon": 5,
+  "means": {
+   "gate_gps_cam_gate": {
+    "top1_all": 0.4563081009296149,
+    "db_link": 0.17193783819675446
+   },
+   "tf_gps_conf": {
+    "top1_all": 0.45861000442673744,
+    "db_link": 0.14531761407852173
+   },
+   "tf_beam_conf": {
+    "top1_all": 0.35307658255865426,
+    "db_link": 0.39963653683662415
+   },
+   "tf_all_camprob_conf": {
+    "top1_all": 0.43674192120407257,
+    "db_link": 0.20700664818286896
+   },
+   "tf_image_camprob_conf": {
+    "top1_all": 0.26755201416555996,
+    "db_link": 0.9336991906166077
+   }
+  }
+ },
+ {
+  "scenario": "32",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_conf",
+  "metric": "db",
+  "diff": 0.007751623934360668,
+  "ci": [
+   -0.0019586091762733584,
+   0.01787563322339205
+  ],
+  "p": 0.1968,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_conf",
+  "metric": "top1",
+  "diff": -0.2996254681647942,
+  "ci": [
+   -0.9626234562766531,
+   0.6328258498087095
+  ],
+  "p": 0.5142,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_conf",
+  "metric": "db",
+  "diff": -0.01839675486033465,
+  "ci": [
+   -0.03758921785139425,
+   -0.007885471111523285
+  ],
+  "p": 0.0028,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_conf",
+  "metric": "top1",
+  "diff": 2.8143392188336014,
+  "ci": [
+   1.040236683305015,
+   4.602553743253388
+  ],
+  "p": 0.0048,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_conf",
+  "metric": "db",
+  "diff": -0.1748331464630099,
+  "ci": [
+   -0.31828389448206484,
+   -0.09258835973410771
+  ],
+  "p": 0.0002,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_conf",
+  "metric": "top1",
+  "diff": 11.203852327447834,
+  "ci": [
+   7.78868286672844,
+   14.953470733803416
+  ],
+  "p": 0.0,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_conf",
+  "metric": "db",
+  "diff": -0.1641632886832697,
+  "ci": [
+   -0.29929136034775156,
+   -0.0946029880071998
+  ],
+  "p": 0.0,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_conf",
+  "metric": "top1",
+  "diff": 9.62011771000535,
+  "ci": [
+   7.711471426190716,
+   12.19063932794696
+  ],
+  "p": 0.0002,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 1,
+  "means": {
+   "gate_gps_cam_gate": {
+    "top1_all": 0.47822364901016584,
+    "db_link": 0.08370663225650787
+   },
+   "tf_gps_conf": {
+    "top1_all": 0.4812199036918138,
+    "db_link": 0.07595501095056534
+   },
+   "tf_beam_conf": {
+    "top1_all": 0.38202247191011235,
+    "db_link": 0.24786993861198425
+   },
+   "tf_all_camprob_conf": {
+    "top1_all": 0.45008025682182984,
+    "db_link": 0.10210339725017548
+   },
+   "tf_image_camprob_conf": {
+    "top1_all": 0.36618512573568757,
+    "db_link": 0.2585397958755493
+   }
+  }
+ },
+ {
+  "scenario": "32",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_conf",
+  "metric": "db",
+  "diff": 0.06101864604114486,
+  "ci": [
+   0.02751322050241308,
+   0.11921940630037346
+  ],
+  "p": 0.0008,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_conf",
+  "metric": "top1",
+  "diff": -1.582105837424986,
+  "ci": [
+   -2.387985847682377,
+   -0.8609557737539903
+  ],
+  "p": 0.0005,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_conf",
+  "metric": "db",
+  "diff": -0.07729970286743505,
+  "ci": [
+   -0.13609225470230765,
+   -0.041470762324577054
+  ],
+  "p": 0.0005,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_conf",
+  "metric": "top1",
+  "diff": 4.495362793235135,
+  "ci": [
+   3.1153693579395267,
+   6.322882452815928
+  ],
+  "p": 0.0001,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_conf",
+  "metric": "db",
+  "diff": -0.39671591610299684,
+  "ci": [
+   -0.6660636540813137,
+   -0.2265843143563872
+  ],
+  "p": 0.0001,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_conf",
+  "metric": "top1",
+  "diff": 12.078559738134205,
+  "ci": [
+   8.991742846648677,
+   15.869041713424297
+  ],
+  "p": 0.0002,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_conf",
+  "metric": "db",
+  "diff": -0.4075286097317684,
+  "ci": [
+   -0.6338277748595446,
+   -0.28657661294926
+  ],
+  "p": 0.0,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_conf",
+  "metric": "top1",
+  "diff": 12.536824877250407,
+  "ci": [
+   10.006529183258964,
+   15.601788894236066
+  ],
+  "p": 0.0001,
+  "passes": 15
+ },
+ {
+  "scenario": "32",
+  "horizon": 5,
+  "means": {
+   "gate_gps_cam_gate": {
+    "top1_all": 0.4080741953082379,
+    "db_link": 0.2236592173576355
+   },
+   "tf_gps_conf": {
+    "top1_all": 0.4238952536824877,
+    "db_link": 0.16264057159423828
+   },
+   "tf_beam_conf": {
+    "top1_all": 0.2827059465357338,
+    "db_link": 0.6311878561973572
+   },
+   "tf_all_camprob_conf": {
+    "top1_all": 0.36312056737588655,
+    "db_link": 0.30095893144607544
+   },
+   "tf_image_camprob_conf": {
+    "top1_all": 0.28728859792689576,
+    "db_link": 0.6203750967979431
+   }
+  }
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_v2g",
+  "metric": "db",
+  "diff": -0.0051785345486882,
+  "ci": [
+   -0.009445453782203229,
+   -0.001628406210170548
+  ],
+  "p": 0.0056,
+  "passes": 51
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_v2g",
+  "metric": "top1",
+  "diff": 0.46998180715585197,
+  "ci": [
+   -0.14225878762358707,
+   1.0916004501189893
+  ],
+  "p": 0.143,
+  "passes": 52
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_v2g",
+  "metric": "db",
+  "diff": -0.001705897252396673,
+  "ci": [
+   -0.0043995849941492445,
+   0.0009313165480681804
+  ],
+  "p": 0.2207,
+  "passes": 51
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_v2g",
+  "metric": "top1",
+  "diff": 0.6569638164544171,
+  "ci": [
+   0.05408102829723026,
+   1.2405371724617935
+  ],
+  "p": 0.0364,
+  "passes": 52
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_v2g",
+  "metric": "db",
+  "diff": -0.024773150445546937,
+  "ci": [
+   -0.0536900676704425,
+   -0.002817291851744159
+  ],
+  "p": 0.0525,
+  "passes": 51
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_v2g",
+  "metric": "top1",
+  "diff": 3.4414796846573683,
+  "ci": [
+   1.7832941240442524,
+   5.636315272220101
+  ],
+  "p": 0.0,
+  "passes": 52
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_v2g",
+  "metric": "db",
+  "diff": -0.03287163144643811,
+  "ci": [
+   -0.04609868638322859,
+   -0.021533024057628962
+  ],
+  "p": 0.0,
+  "passes": 51
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_v2g",
+  "metric": "top1",
+  "diff": 6.2664240954113595,
+  "ci": [
+   5.205664472281267,
+   7.356809572864815
+  ],
+  "p": 0.0,
+  "passes": 52
+ },
+ {
+  "scenario": "31",
+  "horizon": 1,
+  "means": {
+   "gate_gps_cam_gate": {
+    "top1_all": 0.5199110572063876,
+    "db_link": 0.05977289006114006
+   },
+   "tf_gps_v2g": {
+    "top1_all": 0.5152112391348292,
+    "db_link": 0.06495142728090286
+   },
+   "tf_beam_v2g": {
+    "top1_all": 0.4572468162522741,
+    "db_link": 0.09264452755451202
+   },
+   "tf_all_camprob_v2g": {
+    "top1_all": 0.5133414190418435,
+    "db_link": 0.061478789895772934
+   },
+   "tf_image_camprob_v2g": {
+    "top1_all": 0.48549626035981397,
+    "db_link": 0.0845460370182991
+   }
+  }
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_v2g",
+  "metric": "db",
+  "diff": 0.0011186295452486257,
+  "ci": [
+   -0.00399884521054674,
+   0.006474081793952533
+  ],
+  "p": 0.6739,
+  "passes": 51
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_v2g",
+  "metric": "top1",
+  "diff": -0.09914422876226271,
+  "ci": [
+   -0.5880682460177568,
+   0.36033464948906824
+  ],
+  "p": 0.7011,
+  "passes": 52
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_v2g",
+  "metric": "db",
+  "diff": 0.003395537785578935,
+  "ci": [
+   -0.0016740386548965245,
+   0.008642338953989179
+  ],
+  "p": 0.1976,
+  "passes": 51
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_v2g",
+  "metric": "top1",
+  "diff": 0.9288248799833022,
+  "ci": [
+   0.1601419105107023,
+   1.7177000785068905
+  ],
+  "p": 0.0289,
+  "passes": 52
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_v2g",
+  "metric": "db",
+  "diff": -0.04628777363838817,
+  "ci": [
+   -0.09498438414194645,
+   -0.009585857154705177
+  ],
+  "p": 0.0163,
+  "passes": 51
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_v2g",
+  "metric": "top1",
+  "diff": 5.698184095178459,
+  "ci": [
+   3.395683829826958,
+   8.45872807017544
+  ],
+  "p": 0.0,
+  "passes": 52
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_v2g",
+  "metric": "db",
+  "diff": -0.06945183895697221,
+  "ci": [
+   -0.0985563232207726,
+   -0.04230965727687281
+  ],
+  "p": 0.0,
+  "passes": 51
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_v2g",
+  "metric": "top1",
+  "diff": 8.87601753287414,
+  "ci": [
+   7.74543549678592,
+   10.092441302638955
+  ],
+  "p": 0.0,
+  "passes": 52
+ },
+ {
+  "scenario": "31",
+  "horizon": 5,
+  "means": {
+   "gate_gps_cam_gate": {
+    "top1_all": 0.5087664370695053,
+    "db_link": 0.06975150853395462
+   },
+   "tf_gps_v2g": {
+    "top1_all": 0.5097578793571279,
+    "db_link": 0.06863288581371307
+   },
+   "tf_beam_v2g": {
+    "top1_all": 0.42000626174076394,
+    "db_link": 0.13920335471630096
+   },
+   "tf_all_camprob_v2g": {
+    "top1_all": 0.49947818826967233,
+    "db_link": 0.06635597348213196
+   },
+   "tf_image_camprob_v2g": {
+    "top1_all": 0.4517845961177207,
+    "db_link": 0.11603928357362747
+   }
+  }
+ },
+ {
+  "scenario": "9",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_v2g",
+  "metric": "db",
+  "diff": -1.221774162344541,
+  "ci": [
+   -1.476762970003916,
+   -0.9789944989434649
+  ],
+  "p": 0.0,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_v2g",
+  "metric": "top1",
+  "diff": 22.839759365600216,
+  "ci": [
+   20.23120527750005,
+   25.4544904395428
+  ],
+  "p": 0.0,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_v2g",
+  "metric": "db",
+  "diff": 0.00044575845935442834,
+  "ci": [
+   -0.006356602364897063,
+   0.007148185394150088
+  ],
+  "p": 0.8988,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_v2g",
+  "metric": "top1",
+  "diff": 0.18457752255947515,
+  "ci": [
+   -0.6583157071055862,
+   1.0449163896956364
+  ],
+  "p": 0.68,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_v2g",
+  "metric": "db",
+  "diff": 0.0010668023840173498,
+  "ci": [
+   -0.002591204217432862,
+   0.0048889735606866165
+  ],
+  "p": 0.6023,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_v2g",
+  "metric": "top1",
+  "diff": 0.06836204539239799,
+  "ci": [
+   -0.388632040093804,
+   0.5297660119222366
+  ],
+  "p": 0.7943,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_v2g",
+  "metric": "db",
+  "diff": -0.057674192159469236,
+  "ci": [
+   -0.0722515593036201,
+   -0.04410126207767681
+  ],
+  "p": 0.0,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 1,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_v2g",
+  "metric": "top1",
+  "diff": 3.5069729286300246,
+  "ci": [
+   2.3081718614002877,
+   4.700699942208204
+  ],
+  "p": 0.0,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 1,
+  "means": {
+   "gate_gps_cam_gate": {
+    "top1_all": 0.5743095433415367,
+    "db_link": 0.15971405804157257
+   },
+   "tf_gps_v2g": {
+    "top1_all": 0.34591194968553457,
+    "db_link": 1.3814882040023804
+   },
+   "tf_beam_v2g": {
+    "top1_all": 0.5392398140552365,
+    "db_link": 0.21738822758197784
+   },
+   "tf_all_camprob_v2g": {
+    "top1_all": 0.572463768115942,
+    "db_link": 0.15926827490329742
+   },
+   "tf_image_camprob_v2g": {
+    "top1_all": 0.5736259228876128,
+    "db_link": 0.15864723920822144
+   }
+  }
+ },
+ {
+  "scenario": "9",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_v2g",
+  "metric": "db",
+  "diff": -1.367965445750494,
+  "ci": [
+   -1.6488009969436241,
+   -1.0972335977797223
+  ],
+  "p": 0.0,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_gps_v2g",
+  "metric": "top1",
+  "diff": 17.205293936595876,
+  "ci": [
+   14.744774689851841,
+   19.737360779536548
+  ],
+  "p": 0.0,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_v2g",
+  "metric": "db",
+  "diff": -0.007038092901748502,
+  "ci": [
+   -0.027936517545217157,
+   0.014539165740399968
+  ],
+  "p": 0.5214,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_all_camprob_v2g",
+  "metric": "top1",
+  "diff": 0.18467220683287222,
+  "ci": [
+   -0.8980080577565056,
+   1.2616660080232334
+  ],
+  "p": 0.754,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_v2g",
+  "metric": "db",
+  "diff": -0.0035618847757246676,
+  "ci": [
+   -0.012492873418755482,
+   0.004872447349231267
+  ],
+  "p": 0.4284,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_image_camprob_v2g",
+  "metric": "top1",
+  "diff": 0.4539858417974761,
+  "ci": [
+   0.03058613048675426,
+   0.8842872715436122
+  ],
+  "p": 0.046,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_v2g",
+  "metric": "db",
+  "diff": -0.25531902770167014,
+  "ci": [
+   -0.3115174869212096,
+   -0.20340529056198328
+  ],
+  "p": 0.0,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 5,
+  "a": "gate_gps_cam_gate",
+  "b": "tf_beam_v2g",
+  "metric": "top1",
+  "diff": 6.455832563865806,
+  "ci": [
+   4.9161321702484075,
+   7.9719220992009845
+  ],
+  "p": 0.0,
+  "passes": 136
+ },
+ {
+  "scenario": "9",
+  "horizon": 5,
+  "means": {
+   "gate_gps_cam_gate": {
+    "top1_all": 0.5063096337334565,
+    "db_link": 0.28194671869277954
+   },
+   "tf_gps_v2g": {
+    "top1_all": 0.33425669436749766,
+    "db_link": 1.6499121189117432
+   },
+   "tf_beam_v2g": {
+    "top1_all": 0.44175130809479835,
+    "db_link": 0.5372657775878906
+   },
+   "tf_all_camprob_v2g": {
+    "top1_all": 0.5044629116651277,
+    "db_link": 0.28898483514785767
+   },
+   "tf_image_camprob_v2g": {
+    "top1_all": 0.5017697753154817,
+    "db_link": 0.2855086326599121
+   }
+  }
+ }
+]
