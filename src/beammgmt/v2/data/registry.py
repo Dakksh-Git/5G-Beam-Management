@@ -31,6 +31,11 @@ class ScenarioSpec:
     site_assumed: bool
     nominal_hz: float
     num_beams: int = 64
+    layout: str = "csv_v1"  # "csv_v1" (S9, S31-S34 and S1-S8 column names) or "csv_s35" (S35 column names, see table.CSV_LAYOUTS)
+    beam_base: int = 1  # base of the published beam column (1 = 1-based, as in S9); ignored if the CSV has none
+    ue_loc_column: str | None = None  # force the UE-position column (default: unit2_loc_cal if present else unit2_loc)
+    timestamp_resolution: str = "fraction"  # "fraction" (sub-second field present) or "seconds" (whole seconds only: sub-second times are spread, see table.py)
+    site_evidence: str = ""  # free text: what the BS-position comparison showed (informational, never read by code)
 
     @property
     def directory(self) -> Path:

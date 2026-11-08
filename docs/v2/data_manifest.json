@@ -35,6 +35,69 @@
       "powers_sha256": "96722927d556f207a1467700776b03d03d6576175a54fbc2d39d2b76f2dc4751",
       "frames": 4439,
       "passes": 31
+    },
+    "S1": {
+      "csv": "scenario1.csv",
+      "csv_sha256": "2896ca4c915fe1e4c9a41112389a9d52ade386873a93004a21b3f98a81284757",
+      "powers_sha256": "94c7d50f2fc8dede50cb73042e084f8746432b3d4552b281391631b61a25cd0c",
+      "frames": 2411,
+      "passes": 29
+    },
+    "S2": {
+      "csv": "scenario2.csv",
+      "csv_sha256": "7e2a5ce7f3e2c55f035abdd135de88db789cf1871f5dac4c7722289b593aa678",
+      "powers_sha256": "d28fb6eeeab54014d141ca1de34f8b901480f3f1c7b0fb86ee7456f706d23a77",
+      "frames": 2974,
+      "passes": 34
+    },
+    "S3": {
+      "csv": "scenario3.csv",
+      "csv_sha256": "29c62d3562d1c09a9cc98fca93c07a7a75ccf7e04ddd8ec7b34118c01887ce8c",
+      "powers_sha256": "5dac3660f71cc37fe6e5fdc50889db2a061ebad9b6e845fb8a039741a4efc7e4",
+      "frames": 1487,
+      "passes": 52
+    },
+    "S4": {
+      "csv": "scenario4.csv",
+      "csv_sha256": "1c213c1500a0b2da3ebe717582046d304b1384ec5977df4523490cf03234b8b9",
+      "powers_sha256": "5fb64fb7fd371dcd81342385aa3344c550600a1092e2594e3f415ce991e31119",
+      "frames": 1867,
+      "passes": 72
+    },
+    "S5": {
+      "csv": "scenario5.csv",
+      "csv_sha256": "73b2f6c23d7404b580268682824200e76706f34ffdfdfcbed5917d96c1c7e9b4",
+      "powers_sha256": "d8eac382541052a94a290bd261158ff33dcdd2ac34a57bc3422d6c83e57bcb41",
+      "frames": 2300,
+      "passes": 29
+    },
+    "S6": {
+      "csv": "scenario6.csv",
+      "csv_sha256": "b946d1c80aa4f2e34082715640420fc9dfd7772387e03ddce8d97d179000a50e",
+      "powers_sha256": "082c54673d41cb57b6a4cc53978bfdaebbc1108785c01523e924af26dcef124a",
+      "frames": 915,
+      "passes": 12
+    },
+    "S7": {
+      "csv": "scenario7.csv",
+      "csv_sha256": "7779c278ce1a17b904a749cdf0f189ea47041104d53409fca100d2498e352f3d",
+      "powers_sha256": "15bbc8a98cdd4780e61d9d3f3be9ee7e581e5d3643e1267392bc205fe677cf48",
+      "frames": 854,
+      "passes": 63
+    },
+    "S8": {
+      "csv": "scenario8.csv",
+      "csv_sha256": "050257b41949e2900e1ff53644495a54a6cd4421aae1e565bd8e2240659a3fd9",
+      "powers_sha256": "b4d676560e7a5153421c1d7e67d9442dfd7b913059b3a4ddb4c9a683037ff987",
+      "frames": 4043,
+      "passes": 83
+    },
+    "S35": {
+      "csv": "scenario35.csv",
+      "csv_sha256": "3b96fbfcab5d862c805ae1a8269a860d0a6c7833d1bdb1934ff31f9e8b235bd4",
+      "powers_sha256": "53b857747baa8fc0b706ba6dfbe98873e7d03e946f743b50a5293862e36d7c23",
+      "frames": 3045,
+      "passes": 43
     }
   }
 }

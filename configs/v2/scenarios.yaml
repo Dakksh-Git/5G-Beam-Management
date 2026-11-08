@@ -10,6 +10,7 @@ scenarios:
     testbed: 1
     site: tempe_mcallister_s8s9
     site_assumed: true          # S8 and S9: "same location" per scenario page; verify BS GPS once S8 is downloaded
+    site_evidence: "2026-11-08 ingest: S8 and S9 BS GPS fixes are IDENTICAL (0.0 m apart), so the assumption holds; site_assumed left true (id unchanged by instruction)"
     nominal_hz: 7.67            # scenario page; the loader docstring says ~9 Hz; the data card measures it
   S31:
     number: 31
@@ -18,6 +19,7 @@ scenarios:
     testbed: 5
     site: tempe_s31
     site_assumed: false
+    site_evidence: "2026-11-08 ingest: S31 BS fix is 6.2 m from the S1 and S2 BS fix (same site by the 15 m rule); S1 and S2 are therefore registered at this site id"
     nominal_hz: 10
   S32:
     number: 32
@@ -26,6 +28,7 @@ scenarios:
     testbed: 5
     site: tempe_s32_s33
     site_assumed: false         # docs/PREREGISTRATION_S32_S34.md: S32 and S33 share a base-station site
+    site_evidence: "2026-11-08 ingest: S32 and S33 BS fixes are 5.3 m apart, consistent with one site; S34 is 66-68 m away"
     nominal_hz: 10
   S33:
     number: 33
@@ -43,6 +46,90 @@ scenarios:
     site: tempe_s34             # separate site, about 70 m from S32/S33
     site_assumed: false
     nominal_hz: 10
-  # Not downloaded yet (file names unverified; edit when the files arrive):
-  # S8:  {number: 8,  path: deepsense6g/scenario8,  csv: scenario8.csv,  testbed: 1, site: tempe_mcallister_s8s9, site_assumed: true, nominal_hz: 7.79}
-  # S35: {number: 35, path: deepsense6g/scenario35, csv: scenario35.csv, testbed: 1, site: tempe_6lane_s35,       site_assumed: true, nominal_hz: 10}
+  # Added 2026-11-08 (ingest). Site ids come from clustering the BS GPS fix (unit1_loc / unit1_gps) across ALL
+  # scenarios at 15 m (docs/v2/notes/site_clustering.md). nominal_hz: no scenario-page value was available offline,
+  # the value here is the MEASURED rate from the data card (rounded).
+  S1:
+    number: 1
+    path: deepsense6g/scenario1
+    csv: scenario1.csv
+    testbed: 1
+    site: tempe_s31
+    site_assumed: false
+    site_evidence: "BS fix identical to S2 (0.0 m); 6.2 m from the S31 BS fix -> same site as S31 (15 m rule); 38.5 m from S5"
+    nominal_hz: 8
+  S2:
+    number: 2
+    path: deepsense6g/scenario2
+    csv: scenario2.csv
+    testbed: 1
+    site: tempe_s31
+    site_assumed: false
+    site_evidence: "BS fix identical to S1 (0.0 m); 6.2 m from the S31 BS fix -> same site as S31 (15 m rule)"
+    nominal_hz: 8
+  S3:
+    number: 3
+    path: deepsense6g/scenario3
+    csv: scenario3.csv
+    testbed: 1
+    site: tempe_s3_s4
+    site_assumed: false
+    site_evidence: "BS fix identical to S4 (0.0 m); nearest other site: S35 at 75.2 m"
+    nominal_hz: 7.04
+  S4:
+    number: 4
+    path: deepsense6g/scenario4
+    csv: scenario4.csv
+    testbed: 1
+    site: tempe_s3_s4
+    site_assumed: false
+    site_evidence: "BS fix identical to S3 (0.0 m); the CSV has no unit1_beam_index, beam is the argmax of the power vector"
+    nominal_hz: 7.04
+  S5:
+    number: 5
+    path: deepsense6g/scenario5
+    csv: scenario5.csv
+    testbed: 1
+    site: tempe_s5
+    site_assumed: false
+    site_evidence: "nearest BS fixes: S1/S2 38.5 m, S31 43.5 m (above the 15 m rule -> separate site)"
+    nominal_hz: 8
+  S6:
+    number: 6
+    path: deepsense6g/scenario6
+    csv: scenario6.csv
+    testbed: 1
+    site: tempe_s6
+    site_assumed: false
+    site_evidence: "nearest BS fix: S34 at 538.2 m"
+    nominal_hz: 8
+    timestamp_resolution: seconds   # time_stamp[UTC] has no sub-second field; frames spread evenly inside each second (estimate)
+  S7:
+    number: 7
+    path: deepsense6g/scenario7
+    csv: scenario7.csv
+    testbed: 1
+    site: az_s7
+    site_assumed: false
+    site_evidence: "BS fix is about 19 km from every other registered site (a different place entirely)"
+    nominal_hz: 5
+  S8:
+    number: 8
+    path: deepsense6g/scenario8
+    csv: scenario8.csv
+    testbed: 1
+    site: tempe_mcallister_s8s9
+    site_assumed: false
+    site_evidence: "BS fix identical to S9 (0.0 m): the scenario-page claim that S8 and S9 share a location is confirmed"
+    nominal_hz: 9.01
+    ue_loc_column: unit2_loc_cal   # calibrated GPS: beam-vs-bearing fit R2 0.976 vs 0.615 with raw unit2_loc (docs/v2/notes/site_clustering.md)
+  S35:
+    number: 35
+    path: deepsense6g/scenario35
+    csv: scenario35.csv
+    testbed: 1
+    site: tempe_s35
+    site_assumed: false
+    site_evidence: "nearest BS fixes: S3/S4 75.2 m (separate site)"
+    nominal_hz: 10
+    layout: csv_s35

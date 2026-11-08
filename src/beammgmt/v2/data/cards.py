@@ -48,6 +48,10 @@ def scenario_card(scenario_id: str, table: FrameTable | None = None) -> dict[str
         "scenario": scenario_id,
         "site": spec.site,
         "site_assumed": spec.site_assumed,
+        "site_evidence": spec.site_evidence,
+        "ue_loc_column": meta.get("ue_loc_column"),
+        "timestamp_resolution": meta.get("timestamp_resolution", "fraction"),
+        "published_beam_available": meta.get("published_beam_available", True),
         "testbed": spec.testbed,
         "nominal_hz": spec.nominal_hz,
         "csv": spec.csv,
@@ -97,6 +101,11 @@ def card_markdown(c: dict[str, Any]) -> str:
         f"* CSV SHA-256: `{c['csv_sha256']}`",
         f"* Power-array SHA-256: `{c['powers_sha256']}`",
         f"* BS position (lat, lon): {c['bs_position_latlon']}",
+        *([f"* Site evidence: {c['site_evidence']}"] if c.get("site_evidence") else []),
+        *([f"* UE position column: `{c['ue_loc_column']}`"] if c.get("ue_loc_column") else []),
+        *(["* WARNING: whole-second timestamps only; sub-second times are an even spread inside each second (estimate)"]
+          if c.get("timestamp_resolution") == "seconds" else []),
+        *(["* No published beam column in the CSV: beam = argmax of the power vector"] if c.get("published_beam_available") is False else []),
         "",
         "## Size and timing",
         f"* Frames: {c['frames']}; passes: {c['passes']}",
@@ -137,6 +146,8 @@ def write_cards(scenario_ids: list[str], out_dir: str | Path, manifest_path: str
         "powers_hash_definition": "sha256 over the (N,64) power array, rows in CSV `index` order, NaN->0, little-endian float64, C order",
         "scenarios": {},
     }
+    if Path(manifest_path).exists():  # additive: entries of scenarios not regenerated now are kept as they are
+        manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     cards = {}
     for sid in scenario_ids:
         c = scenario_card(sid)
