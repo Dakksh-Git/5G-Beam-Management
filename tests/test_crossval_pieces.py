@@ -1,13 +1,13 @@
 import numpy as np
 import pytest
 import torch
+from test_deepsense6g import NUM_BEAMS, _write_scenario
 from torch.utils.data import DataLoader, Subset
 
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset, WindowBatches, image_feature_path, radar_feature_path
 from beammgmt.data.splitting import kfold_indices
 from beammgmt.eval.metrics import power_ratio
 from beammgmt.models.lstm import MultimodalBeamLSTM
-from test_deepsense6g import NUM_BEAMS, _write_scenario
 
 
 @pytest.fixture

@@ -3,12 +3,12 @@
 import numpy as np
 import pytest
 import torch
+from test_deepsense6g import NUM_BEAMS, _write_scenario
 
 from beammgmt.data.case2 import Case2Batches, case2_set_b, rsrp_features
 from beammgmt.data.deepsense6g import DeepSense6GBeamDataset
 from beammgmt.eval.case2 import closed_loop, closed_loop_summary, floor_unmeasured, refine_window, setb_argmax_logits
 from beammgmt.models.case2 import Case2BeamTransformer
-from test_deepsense6g import NUM_BEAMS, _write_scenario
 
 
 # ---------------------------------------------------------------- Set B patterns
