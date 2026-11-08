@@ -1,0 +1,1871 @@
+{
+  "note": "engineering replay on an untuned small-budget model; held-out fold-0 passes of S34, lag 1 frame",
+  "model_variant": "int8",
+  "n_drives": 7,
+  "policy_operating_points": {
+    "A": {
+      "num_beams": 64,
+      "mass": 0.9,
+      "k_min": 1,
+      "k_max": 16,
+      "min_conf": 0.15,
+      "temperature": 1.0,
+      "max_gps_age_s": 0.5,
+      "requires_gps": true
+    },
+    "B": {
+      "num_beams": 64,
+      "mass": 0.95,
+      "k_min": 1,
+      "k_max": 24,
+      "min_conf": 0.1,
+      "temperature": 1.0,
+      "max_gps_age_s": 0.5,
+      "requires_gps": true
+    },
+    "C": {
+      "num_beams": 64,
+      "mass": 0.8,
+      "k_min": 1,
+      "k_max": 8,
+      "min_conf": 0.25,
+      "temperature": 1.0,
+      "max_gps_age_s": 0.5,
+      "requires_gps": true
+    }
+  },
+  "pooled": [
+    {
+      "strategy": "full_sweep",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 1.0,
+      "mean_loss_db": 0.0,
+      "outage_frac": 0.0,
+      "n_fallback": 0,
+      "n_refresh": 0
+    },
+    {
+      "strategy": "sample_and_hold",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.022212595602294456,
+      "mean_loss_db": 2.536237848965122,
+      "outage_frac": 0.5206445115810675,
+      "n_fallback": 7,
+      "n_refresh": 0
+    },
+    {
+      "strategy": "hold_local_n2",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.08429433556405354,
+      "mean_loss_db": 0.006919080582871839,
+      "outage_frac": 0.002014098690835851,
+      "n_fallback": 7,
+      "n_refresh": 0
+    },
+    {
+      "strategy": "hold_local_n2+refresh20",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.1274796845124283,
+      "mean_loss_db": 0.04071028692040322,
+      "outage_frac": 0.002014098690835851,
+      "n_fallback": 7,
+      "n_refresh": 49
+    },
+    {
+      "strategy": "tf_gps:adaptive_A",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.23542065009560229,
+      "mean_loss_db": 0.001456161736528937,
+      "outage_frac": 0.002014098690835851,
+      "n_fallback": 78,
+      "n_refresh": 0
+    },
+    {
+      "strategy": "tf_gps:adaptive_B",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.3490081261950287,
+      "mean_loss_db": 0.0013110906169436416,
+      "outage_frac": 0.002014098690835851,
+      "n_fallback": 8,
+      "n_refresh": 0
+    },
+    {
+      "strategy": "tf_gps:adaptive_C",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.3568654397705545,
+      "mean_loss_db": 0.005088414267705655,
+      "outage_frac": 0.002014098690835851,
+      "n_fallback": 321,
+      "n_refresh": 0
+    },
+    {
+      "strategy": "tf_gps:adaptive_A+refresh20",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.27248147705544934,
+      "mean_loss_db": 0.0007617298366957828,
+      "outage_frac": 0.0010070493454179255,
+      "n_fallback": 76,
+      "n_refresh": 49
+    },
+    {
+      "strategy": "tf_gps:adaptive_A+monitor[loss]",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.23542065009560229,
+      "mean_loss_db": 0.001456161736528937,
+      "outage_frac": 0.002014098690835851,
+      "n_fallback": 78,
+      "n_refresh": 0
+    },
+    {
+      "strategy": "tf_gps:adaptive_A+monitor[inputs+loss]",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.6692907504780115,
+      "mean_loss_db": 0.0006504037831307528,
+      "outage_frac": 0.0010070493454179255,
+      "n_fallback": 632,
+      "n_refresh": 0
+    },
+    {
+      "strategy": "tf_beam_gps:adaptive_A",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.19756811663479923,
+      "mean_loss_db": 0.0017417800076225682,
+      "outage_frac": 0.002014098690835851,
+      "n_fallback": 41,
+      "n_refresh": 0
+    },
+    {
+      "strategy": "tf_beam_gps:adaptive_B",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.33958233747609945,
+      "mean_loss_db": 0.0006712928647342422,
+      "outage_frac": 0.0010070493454179255,
+      "n_fallback": 11,
+      "n_refresh": 0
+    },
+    {
+      "strategy": "tf_beam_gps:adaptive_C",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.2502987571701721,
+      "mean_loss_db": 0.006746072158023972,
+      "outage_frac": 0.002014098690835851,
+      "n_fallback": 203,
+      "n_refresh": 0
+    },
+    {
+      "strategy": "tf_beam_gps:adaptive_A+refresh20",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.23433018642447417,
+      "mean_loss_db": 0.0008747792735629565,
+      "outage_frac": 0.0010070493454179255,
+      "n_fallback": 38,
+      "n_refresh": 49
+    },
+    {
+      "strategy": "tf_beam_gps:adaptive_A+monitor[loss]",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.19756811663479923,
+      "mean_loss_db": 0.0017417800076225682,
+      "outage_frac": 0.002014098690835851,
+      "n_fallback": 41,
+      "n_refresh": 0
+    },
+    {
+      "strategy": "tf_beam_gps:adaptive_A+monitor[inputs+loss]",
+      "n_drives": 7,
+      "n_frames": 1046,
+      "n_eval": 993,
+      "mean_overhead": 0.6508574330783938,
+      "mean_loss_db": 0.0006518737573064543,
+      "outage_frac": 0.0010070493454179255,
+      "n_fallback": 611,
+      "n_refresh": 0
+    }
+  ],
+  "per_drive": {
+    "full_sweep": [
+      {
+        "drive": "pass34000004",
+        "strategy": "full_sweep",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 0,
+        "n_refresh": 0,
+        "reasons": {}
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "full_sweep",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 0,
+        "n_refresh": 0,
+        "reasons": {}
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "full_sweep",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 0,
+        "n_refresh": 0,
+        "reasons": {}
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "full_sweep",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 0,
+        "n_refresh": 0,
+        "reasons": {}
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "full_sweep",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 0,
+        "n_refresh": 0,
+        "reasons": {}
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "full_sweep",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 0,
+        "n_refresh": 0,
+        "reasons": {}
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "full_sweep",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 0,
+        "n_refresh": 0,
+        "reasons": {}
+      }
+    ],
+    "sample_and_hold": [
+      {
+        "drive": "pass34000004",
+        "strategy": "sample_and_hold",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.02185522151898734,
+        "mean_loss_db": 3.108100011969487,
+        "outage_frac": 0.5923566878980892,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "sample_and_hold",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.020974864130434784,
+        "mean_loss_db": 2.750884052356015,
+        "outage_frac": 0.5149700598802395,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "sample_and_hold",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.021554969879518073,
+        "mean_loss_db": 2.161612270491964,
+        "outage_frac": 0.43209876543209874,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "sample_and_hold",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.023139312977099237,
+        "mean_loss_db": 2.632074934252781,
+        "outage_frac": 0.5537190082644629,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "sample_and_hold",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.02185522151898734,
+        "mean_loss_db": 2.777766682090565,
+        "outage_frac": 0.6928571428571428,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "sample_and_hold",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.025275735294117647,
+        "mean_loss_db": 2.4199565315201976,
+        "outage_frac": 0.5841584158415841,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "sample_and_hold",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.022321428571428572,
+        "mean_loss_db": 1.8562044507530928,
+        "outage_frac": 0.3103448275862069,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      }
+    ],
+    "hold_local_n2": [
+      {
+        "drive": "pass34000004",
+        "strategy": "hold_local_n2",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.08395965189873418,
+        "mean_loss_db": 0.004941511867253526,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "hold_local_n2",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.08313519021739131,
+        "mean_loss_db": 0.012608178750597774,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "hold_local_n2",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.08367846385542169,
+        "mean_loss_db": 0.009386809256091507,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "hold_local_n2",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.08516221374045801,
+        "mean_loss_db": 0.002507725044256891,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "hold_local_n2",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.08395965189873418,
+        "mean_loss_db": 0.0008197218362263322,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "hold_local_n2",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.08716299019607843,
+        "mean_loss_db": 0.009972800438832786,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "hold_local_n2",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.08439625850340136,
+        "mean_loss_db": 0.007194152227913096,
+        "outage_frac": 0.006896551724137931,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      }
+    ],
+    "hold_local_n2+refresh20": [
+      {
+        "drive": "pass34000004",
+        "strategy": "hold_local_n2+refresh20",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.12480221518987342,
+        "mean_loss_db": 0.004941511867253526,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 1,
+        "n_refresh": 7,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "hold_local_n2+refresh20",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.12822690217391305,
+        "mean_loss_db": 0.012458895489187558,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 9,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "hold_local_n2+refresh20",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.12810617469879518,
+        "mean_loss_db": 0.009386809256091507,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 8,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "hold_local_n2+refresh20",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.1273854961832061,
+        "mean_loss_db": 0.002507725044256891,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 6,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "hold_local_n2+refresh20",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.12480221518987342,
+        "mean_loss_db": 0.0008197218362263322,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 7,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "hold_local_n2+refresh20",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.1323529411764706,
+        "mean_loss_db": 0.007638303394866998,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 5,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "hold_local_n2+refresh20",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.12829506802721088,
+        "mean_loss_db": 0.24040368601594558,
+        "outage_frac": 0.006896551724137931,
+        "n_fallback": 1,
+        "n_refresh": 7,
+        "reasons": {
+          "no_history": 1
+        }
+      }
+    ],
+    "tf_gps:adaptive_A": [
+      {
+        "drive": "pass34000004",
+        "strategy": "tf_gps:adaptive_A",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.2390229430379747,
+        "mean_loss_db": 0.004113700360820621,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 12,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 11
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "tf_gps:adaptive_A",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.302055027173913,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 26,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 25
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "tf_gps:adaptive_A",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.14815512048192772,
+        "mean_loss_db": 0.00015230388740465807,
+        "outage_frac": 0.0,
+        "n_fallback": 2,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 1
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "tf_gps:adaptive_A",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.16591125954198474,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "tf_gps:adaptive_A",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.28194224683544306,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 16,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 15
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "tf_gps:adaptive_A",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.3861825980392157,
+        "mean_loss_db": 0.0005609688300715184,
+        "outage_frac": 0.0,
+        "n_fallback": 19,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 18
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "tf_gps:adaptive_A",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.15401785714285715,
+        "mean_loss_db": 0.004957148731914614,
+        "outage_frac": 0.006896551724137931,
+        "n_fallback": 2,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 1
+        }
+      }
+    ],
+    "tf_gps:adaptive_B": [
+      {
+        "drive": "pass34000004",
+        "strategy": "tf_gps:adaptive_B",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.3500791139240506,
+        "mean_loss_db": 0.0038894645744227967,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "tf_gps:adaptive_B",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.350883152173913,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "tf_gps:adaptive_B",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.333019578313253,
+        "mean_loss_db": 0.00015230388740465807,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "tf_gps:adaptive_B",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.3301526717557252,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "tf_gps:adaptive_B",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.3581882911392405,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "tf_gps:adaptive_B",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.3869485294117647,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 2,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 1
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "tf_gps:adaptive_B",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.3441751700680272,
+        "mean_loss_db": 0.004597198721938638,
+        "outage_frac": 0.006896551724137931,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      }
+    ],
+    "tf_gps:adaptive_C": [
+      {
+        "drive": "pass34000004",
+        "strategy": "tf_gps:adaptive_C",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.44600474683544306,
+        "mean_loss_db": 0.006214543849904804,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 64,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 63
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "tf_gps:adaptive_C",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.46866508152173914,
+        "mean_loss_db": 0.010012776524298555,
+        "outage_frac": 0.0,
+        "n_fallback": 78,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 77
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "tf_gps:adaptive_C",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.1374246987951807,
+        "mean_loss_db": 0.0049271208535575555,
+        "outage_frac": 0.0,
+        "n_fallback": 13,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 12
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "tf_gps:adaptive_C",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.14360687022900764,
+        "mean_loss_db": 0.0008075393626234914,
+        "outage_frac": 0.0,
+        "n_fallback": 10,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 9
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "tf_gps:adaptive_C",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.528184335443038,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 77,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 76
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "tf_gps:adaptive_C",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.7385110294117647,
+        "mean_loss_db": 0.004195453619883588,
+        "outage_frac": 0.0,
+        "n_fallback": 72,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 71
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "tf_gps:adaptive_C",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.11001275510204081,
+        "mean_loss_db": 0.007485045841908921,
+        "outage_frac": 0.006896551724137931,
+        "n_fallback": 7,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 6
+        }
+      }
+    ],
+    "tf_gps:adaptive_A+refresh20": [
+      {
+        "drive": "pass34000004",
+        "strategy": "tf_gps:adaptive_A+refresh20",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.2752175632911392,
+        "mean_loss_db": 0.004113700360820621,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 12,
+        "n_refresh": 7,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 11
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "tf_gps:adaptive_A+refresh20",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.337211277173913,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 25,
+        "n_refresh": 9,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 24
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "tf_gps:adaptive_A+refresh20",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.18966490963855423,
+        "mean_loss_db": 0.00015230388740465807,
+        "outage_frac": 0.0,
+        "n_fallback": 2,
+        "n_refresh": 8,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 1
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "tf_gps:adaptive_A+refresh20",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.20467557251908397,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 6,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "tf_gps:adaptive_A+refresh20",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.31289556962025317,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 15,
+        "n_refresh": 7,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 14
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "tf_gps:adaptive_A+refresh20",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.42294730392156865,
+        "mean_loss_db": 0.0003334731681584524,
+        "outage_frac": 0.0,
+        "n_fallback": 19,
+        "n_refresh": 5,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 18
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "tf_gps:adaptive_A+refresh20",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.19462159863945577,
+        "mean_loss_db": 0.0003599500099759764,
+        "outage_frac": 0.0,
+        "n_fallback": 2,
+        "n_refresh": 7,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 1
+        }
+      }
+    ],
+    "tf_gps:adaptive_A+monitor[loss]": [
+      {
+        "drive": "pass34000004",
+        "strategy": "tf_gps:adaptive_A+monitor[loss]",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.2390229430379747,
+        "mean_loss_db": 0.004113700360820621,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 12,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 11
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "tf_gps:adaptive_A+monitor[loss]",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.302055027173913,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 26,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 25
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "tf_gps:adaptive_A+monitor[loss]",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.14815512048192772,
+        "mean_loss_db": 0.00015230388740465807,
+        "outage_frac": 0.0,
+        "n_fallback": 2,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 1
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "tf_gps:adaptive_A+monitor[loss]",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.16591125954198474,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "tf_gps:adaptive_A+monitor[loss]",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.28194224683544306,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 16,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 15
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "tf_gps:adaptive_A+monitor[loss]",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.3861825980392157,
+        "mean_loss_db": 0.0005609688300715184,
+        "outage_frac": 0.0,
+        "n_fallback": 19,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 18
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "tf_gps:adaptive_A+monitor[loss]",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.15401785714285715,
+        "mean_loss_db": 0.004957148731914614,
+        "outage_frac": 0.006896551724137931,
+        "n_fallback": 2,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 1
+        }
+      }
+    ],
+    "tf_gps:adaptive_A+monitor[inputs+loss]": [
+      {
+        "drive": "pass34000004",
+        "strategy": "tf_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.2390229430379747,
+        "mean_loss_db": 0.004113700360820621,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 12,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 11
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "tf_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.302055027173913,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 26,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 25
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "tf_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.4140625,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 56,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "drift": 55
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "tf_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 131,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "drift": 130
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "tf_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 158,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "drift": 157
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "tf_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 102,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "drift": 101
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "tf_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 147,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "drift": 146
+        }
+      }
+    ],
+    "tf_beam_gps:adaptive_A": [
+      {
+        "drive": "pass34000004",
+        "strategy": "tf_beam_gps:adaptive_A",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.22498022151898733,
+        "mean_loss_db": 0.004122997713409612,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 10,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 9
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "tf_beam_gps:adaptive_A",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.21824048913043478,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 7,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 6
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "tf_beam_gps:adaptive_A",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.14429593373493976,
+        "mean_loss_db": 0.0004389280273201527,
+        "outage_frac": 0.0,
+        "n_fallback": 4,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 3
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "tf_beam_gps:adaptive_A",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.1496898854961832,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 2,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 1
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "tf_beam_gps:adaptive_A",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.23971518987341772,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 9,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 8
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "tf_beam_gps:adaptive_A",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.2962622549019608,
+        "mean_loss_db": 0.0010592059807861818,
+        "outage_frac": 0.0,
+        "n_fallback": 8,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 7
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "tf_beam_gps:adaptive_A",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.13127125850340135,
+        "mean_loss_db": 0.00623579835916298,
+        "outage_frac": 0.006896551724137931,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      }
+    ],
+    "tf_beam_gps:adaptive_B": [
+      {
+        "drive": "pass34000004",
+        "strategy": "tf_beam_gps:adaptive_B",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.3382120253164557,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "tf_beam_gps:adaptive_B",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.35793138586956524,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 3,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 2
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "tf_beam_gps:adaptive_B",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.30873493975903615,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "tf_beam_gps:adaptive_B",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.32717080152671757,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 2,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 1
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "tf_beam_gps:adaptive_B",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.354628164556962,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "tf_beam_gps:adaptive_B",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.38005514705882354,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 2,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 1
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "tf_beam_gps:adaptive_B",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.3197278911564626,
+        "mean_loss_db": 0.004597198721938638,
+        "outage_frac": 0.006896551724137931,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      }
+    ],
+    "tf_beam_gps:adaptive_C": [
+      {
+        "drive": "pass34000004",
+        "strategy": "tf_beam_gps:adaptive_C",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.25049446202531644,
+        "mean_loss_db": 0.007700806291278408,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 30,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 29
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "tf_beam_gps:adaptive_C",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.30485733695652173,
+        "mean_loss_db": 0.011477326396456504,
+        "outage_frac": 0.0,
+        "n_fallback": 45,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 44
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "tf_beam_gps:adaptive_C",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.10890436746987951,
+        "mean_loss_db": 0.005904722510138811,
+        "outage_frac": 0.0,
+        "n_fallback": 9,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 8
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "tf_beam_gps:adaptive_C",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.12297232824427481,
+        "mean_loss_db": 0.004080495035077065,
+        "outage_frac": 0.0,
+        "n_fallback": 9,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 8
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "tf_beam_gps:adaptive_C",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.38241693037974683,
+        "mean_loss_db": 0.00013959351117263943,
+        "outage_frac": 0.0,
+        "n_fallback": 52,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 51
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "tf_beam_gps:adaptive_C",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.5445772058823529,
+        "mean_loss_db": 0.0060195423684620735,
+        "outage_frac": 0.0,
+        "n_fallback": 50,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 49
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "tf_beam_gps:adaptive_C",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.10873724489795919,
+        "mean_loss_db": 0.010312329243539357,
+        "outage_frac": 0.006896551724137931,
+        "n_fallback": 8,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 7
+        }
+      }
+    ],
+    "tf_beam_gps:adaptive_A+refresh20": [
+      {
+        "drive": "pass34000004",
+        "strategy": "tf_beam_gps:adaptive_A+refresh20",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.2565268987341772,
+        "mean_loss_db": 0.004122997713409612,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 9,
+        "n_refresh": 7,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 8
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "tf_beam_gps:adaptive_A+refresh20",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.25390625,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 6,
+        "n_refresh": 9,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 5
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "tf_beam_gps:adaptive_A+refresh20",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.18674698795180722,
+        "mean_loss_db": 0.0004389280273201527,
+        "outage_frac": 0.0,
+        "n_fallback": 4,
+        "n_refresh": 8,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 3
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "tf_beam_gps:adaptive_A+refresh20",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.18964694656488548,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 2,
+        "n_refresh": 6,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 1
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "tf_beam_gps:adaptive_A+refresh20",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.2709651898734177,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 8,
+        "n_refresh": 7,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 7
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "tf_beam_gps:adaptive_A+refresh20",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.3330269607843137,
+        "mean_loss_db": 0.0010592059807861818,
+        "outage_frac": 0.0,
+        "n_fallback": 8,
+        "n_refresh": 5,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 7
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "tf_beam_gps:adaptive_A+refresh20",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.1716624149659864,
+        "mean_loss_db": 0.00029833815970646646,
+        "outage_frac": 0.0,
+        "n_fallback": 1,
+        "n_refresh": 7,
+        "reasons": {
+          "no_history": 1
+        }
+      }
+    ],
+    "tf_beam_gps:adaptive_A+monitor[loss]": [
+      {
+        "drive": "pass34000004",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[loss]",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.22498022151898733,
+        "mean_loss_db": 0.004122997713409612,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 10,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 9
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[loss]",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.21824048913043478,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 7,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 6
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[loss]",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.14429593373493976,
+        "mean_loss_db": 0.0004389280273201527,
+        "outage_frac": 0.0,
+        "n_fallback": 4,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 3
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[loss]",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 0.1496898854961832,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 2,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 1
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[loss]",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 0.23971518987341772,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 9,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 8
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[loss]",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 0.2962622549019608,
+        "mean_loss_db": 0.0010592059807861818,
+        "outage_frac": 0.0,
+        "n_fallback": 8,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 7
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[loss]",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 0.13127125850340135,
+        "mean_loss_db": 0.00623579835916298,
+        "outage_frac": 0.006896551724137931,
+        "n_fallback": 1,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1
+        }
+      }
+    ],
+    "tf_beam_gps:adaptive_A+monitor[inputs+loss]": [
+      {
+        "drive": "pass34000004",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 158,
+        "n_eval": 157,
+        "mean_overhead": 0.22498022151898733,
+        "mean_loss_db": 0.004122997713409612,
+        "outage_frac": 0.006369426751592357,
+        "n_fallback": 10,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 9
+        }
+      },
+      {
+        "drive": "pass34000007",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 184,
+        "n_eval": 167,
+        "mean_overhead": 0.21824048913043478,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 7,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "low_confidence": 6
+        }
+      },
+      {
+        "drive": "pass34000014",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 166,
+        "n_eval": 162,
+        "mean_overhead": 0.4041792168674699,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 56,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "drift": 55
+        }
+      },
+      {
+        "drive": "pass34000015",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 131,
+        "n_eval": 121,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 131,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "drift": 130
+        }
+      },
+      {
+        "drive": "pass34000026",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 158,
+        "n_eval": 140,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 158,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "drift": 157
+        }
+      },
+      {
+        "drive": "pass34000030",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 102,
+        "n_eval": 101,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 102,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "drift": 101
+        }
+      },
+      {
+        "drive": "pass34000034",
+        "strategy": "tf_beam_gps:adaptive_A+monitor[inputs+loss]",
+        "n_frames": 147,
+        "n_eval": 145,
+        "mean_overhead": 1.0,
+        "mean_loss_db": 0.0,
+        "outage_frac": 0.0,
+        "n_fallback": 147,
+        "n_refresh": 0,
+        "reasons": {
+          "no_history": 1,
+          "drift": 146
+        }
+      }
+    ]
+  }
+}
