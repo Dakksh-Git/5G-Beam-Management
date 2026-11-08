@@ -1,0 +1,131 @@
+{
+  "scenario": "S34",
+  "site": "tempe_s34",
+  "site_assumed": false,
+  "testbed": 5,
+  "nominal_hz": 10,
+  "csv": "scenario34.csv",
+  "csv_sha256": "1c36c47de4042413d3bad9c2dc6b395519b4b912e30c4ddd69d5bbd6a93dd993",
+  "powers_sha256": "96722927d556f207a1467700776b03d03d6576175a54fbc2d39d2b76f2dc4751",
+  "bs_position_latlon": [
+    33.42447869305911,
+    -111.9351220646745
+  ],
+  "frames": 4439,
+  "passes": 31,
+  "frames_per_pass": {
+    "p0": 77.0,
+    "p10": 83.0,
+    "p50": 130.0,
+    "p90": 213.0,
+    "p100": 374.0,
+    "mean": 143.19354838709677
+  },
+  "measured_dt_s": {
+    "median": 0.09382300000106625,
+    "iqr": [
+      0.09195550000004005,
+      0.09561950000079378
+    ],
+    "p1": 0.08829245000051741,
+    "p99": 0.19005100000140374,
+    "max": 0.2775499999988824
+  },
+  "measured_hz": 10.658367351168003,
+  "noise_floor": 0.18994420766830444,
+  "link_fraction": 0.8896147781031764,
+  "near_tie_rate_link_frames": {
+    "within_0.5_db": 0.9972144846796658,
+    "within_1.0_db": 1.0
+  },
+  "gps": {
+    "valid_fraction": 0.9977472403694526,
+    "interpolated_fraction": 0.08875872944356837,
+    "speed_mps_median_derived": 3.913198435525235,
+    "speed_mps_p90_derived": 7.7726816028122405,
+    "reported_speed_available": true,
+    "range_m": {
+      "p0": 11.016297671821844,
+      "p10": 16.88813513292032,
+      "p50": 30.079924235302673,
+      "p90": 55.30901856596592,
+      "p100": 98.0980929671766
+    }
+  },
+  "beam_usage": {
+    "distinct_beams": 62,
+    "effective_beams_exp_entropy": 40.20365178739111,
+    "top5": [
+      {
+        "beam": 38,
+        "share": 0.07636855147555756
+      },
+      {
+        "beam": 41,
+        "share": 0.07343996395584591
+      },
+      {
+        "beam": 42,
+        "share": 0.05744537057895922
+      },
+      {
+        "beam": 36,
+        "share": 0.048434332056769544
+      },
+      {
+        "beam": 37,
+        "share": 0.046632124352331605
+      }
+    ]
+  },
+  "timestamp_anomalies": {
+    "n_unparseable_timestamps": 0,
+    "n_noncontiguous_pass_runs": 0,
+    "n_nonpositive_dt_within_pass": 18,
+    "n_dt_gt_1p5_median": 312,
+    "n_dt_gt_5_median": 0,
+    "max_dt_s": 0.2775499999988824,
+    "n_index_gaps_within_pass": 0,
+    "n_nan_power_rows": 50,
+    "n_published_beam_relabelled": 50,
+    "n_passes_single_frame": 0
+  },
+  "drops_per_horizon": {
+    "0.1": {
+      "horizon_s": 0.1,
+      "candidates": 4439,
+      "kept": 4095,
+      "dropped": 344,
+      "dropped_past_pass_end": 32,
+      "dropped_gap": 312,
+      "drop_frac": 0.07749493129083126
+    },
+    "0.5": {
+      "horizon_s": 0.5,
+      "candidates": 4439,
+      "kept": 4002,
+      "dropped": 437,
+      "dropped_past_pass_end": 145,
+      "dropped_gap": 292,
+      "drop_frac": 0.09844559585492228
+    },
+    "1.0": {
+      "horizon_s": 1.0,
+      "candidates": 4439,
+      "kept": 3689,
+      "dropped": 750,
+      "dropped_past_pass_end": 317,
+      "dropped_gap": 433,
+      "drop_frac": 0.16895697229105655
+    },
+    "2.0": {
+      "horizon_s": 2.0,
+      "candidates": 4439,
+      "kept": 3559,
+      "dropped": 880,
+      "dropped_past_pass_end": 624,
+      "dropped_gap": 256,
+      "drop_frac": 0.198242847488173
+    }
+  }
+}
