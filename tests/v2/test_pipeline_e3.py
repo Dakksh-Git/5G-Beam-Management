@@ -33,8 +33,11 @@ def test_control_path_is_bit_identical_to_pre_e3_code():
     """The golden file was written by the probe on the code before any E3 change."""
     now = control_probe()
     gold = np.load(GOLDEN)
+    # Bit-identical at the CPU thread count the golden file was written with; across thread counts float32
+    # reductions differ in the last bits (up to 6e-7 seen with OMP_NUM_THREADS=2), so allow 1e-5 absolute.
+    # A real change to the control path (e.g. an arm hook leaking in) moves these by orders of magnitude more.
     for k in ("logits", "train_loss", "final_select_loss"):
-        np.testing.assert_array_equal(np.nan_to_num(now[k]), np.nan_to_num(gold[k]), err_msg=k)
+        np.testing.assert_allclose(np.nan_to_num(now[k]), np.nan_to_num(gold[k]), rtol=0, atol=1e-5, err_msg=k)
 
 
 def test_arm_none_builds_the_e1_model_and_arm_hooks_do_not_touch_it():
