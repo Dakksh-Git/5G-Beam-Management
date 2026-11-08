@@ -1,1 +1,1 @@
-"""Industry-grade v2 of the beam-management pipeline."""
+"""beammgmt v2: industry-grade beam-prediction benchmark (data registry, evaluation harness, batched training). See docs/V2_CHARTER.md."""

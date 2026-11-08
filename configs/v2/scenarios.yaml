@@ -1,0 +1,48 @@
+# v2 scenario registry. One entry per scenario; adding S1-S7 / S8 / S35 needs only entries here.
+# path is relative to the data root (env BEAMMGMT_DATA_ROOT, default <repo>/data/raw).
+# site: one physical base-station location; scenarios sharing a site id share a site.
+# site_assumed: true when the site identity comes from public scenario text, not from comparing BS GPS fixes.
+scenarios:
+  S9:
+    number: 9
+    path: deepsense6g/scenario9
+    csv: scenario9.csv
+    testbed: 1
+    site: tempe_mcallister_s8s9
+    site_assumed: true          # S8 and S9: "same location" per scenario page; verify BS GPS once S8 is downloaded
+    nominal_hz: 7.67            # scenario page; the loader docstring says ~9 Hz; the data card measures it
+  S31:
+    number: 31
+    path: deepsense6g/scenario31
+    csv: scenario31_dev.csv
+    testbed: 5
+    site: tempe_s31
+    site_assumed: false
+    nominal_hz: 10
+  S32:
+    number: 32
+    path: deepsense6g/scenario32
+    csv: scenario32_dev.csv
+    testbed: 5
+    site: tempe_s32_s33
+    site_assumed: false         # docs/PREREGISTRATION_S32_S34.md: S32 and S33 share a base-station site
+    nominal_hz: 10
+  S33:
+    number: 33
+    path: deepsense6g/scenario33
+    csv: scenario33_dev.csv
+    testbed: 5
+    site: tempe_s32_s33
+    site_assumed: false
+    nominal_hz: 10
+  S34:
+    number: 34
+    path: deepsense6g/scenario34
+    csv: scenario34.csv
+    testbed: 5
+    site: tempe_s34             # separate site, about 70 m from S32/S33
+    site_assumed: false
+    nominal_hz: 10
+  # Not downloaded yet (file names unverified; edit when the files arrive):
+  # S8:  {number: 8,  path: deepsense6g/scenario8,  csv: scenario8.csv,  testbed: 1, site: tempe_mcallister_s8s9, site_assumed: true, nominal_hz: 7.79}
+  # S35: {number: 35, path: deepsense6g/scenario35, csv: scenario35.csv, testbed: 1, site: tempe_6lane_s35,       site_assumed: true, nominal_hz: 10}
