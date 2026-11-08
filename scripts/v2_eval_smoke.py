@@ -42,7 +42,7 @@ def main() -> None:
     floor = M.noise_floor(ds.powers)  # whole scenario, NaN->0 powers as in v1
     ranks = {"tf_gps (v1 saved)": [], "full sweep": [], "sample-and-hold/hold+local": [], "hierarchical 8+8": [],
              "GPS k-NN": [], "grad. boosting (gps+last beam)": []}
-    seed_ranks, rows, groups, pw, folds_id = [], [], [], [], []
+    seed_ranks, _rows, groups, pw, folds_id = [], [], [], [], []
     last_gps = ds.gps_features[ds.window_starts + SEQ - 1]
     first_gps = ds.gps_features[ds.window_starts]
     last_beam = ds.sequences[:, SEQ - 1]
