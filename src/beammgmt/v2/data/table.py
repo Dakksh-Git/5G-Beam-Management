@@ -4,9 +4,13 @@ Conventions (all documented here because downstream code relies on them):
 
 * Row order is the CSV `index` order (stable sort), as in v1.
 * `t_s`: time stamp in seconds. Two formats are parsed by `parse_timestamp`:
-    S9        "['16-45-05-799']"   HH-MM-SS-mmm   (fraction = milliseconds)
+    S1-S9     "['16-45-05-799']"   HH-MM-SS-mmm   (fraction = milliseconds; S1-S5, S7, S8 write a bare "0" at each
+                                  whole second, which is also correct: 0 ms)
     S31-S34   "01:30:31-839374"    HH:MM:SS-uuuuuu (fraction = microseconds)
   i.e. HH, MM, SS separated by '-' or ':', then '-' and a fractional part whose digit count sets its scale.
+  S6 has no fraction at all (whole seconds, ~10 frames per second): the registry key `timestamp_resolution:
+  seconds` makes the loader spread the frames of each run of equal-second stamps evenly over that second
+  (`spread_subseconds`); this is an ESTIMATE of timing, flagged in the data card (`timestamp_resolution`).
   The value is UTC time of day; a midnight roll-over inside a file is unwrapped by adding 86400 s. Different
   recording sessions are NOT on one clock (no date is given), so time differences are only meaningful
   inside a pass; `t_s` is not globally monotone and nothing may compare it across passes.
@@ -43,10 +47,25 @@ from beammgmt.data.deepsense6g import _column, _load_columns, _relative_position
 
 from .registry import ScenarioSpec, cache_root, get_scenario
 
+# Column renames that map a non-S9 CSV layout onto the S9 column names the loader reads (additive; S9/S31-S34 are
+# layout "csv_v1", which needs no renames). S35: abs_idx/timestamp/unit1_gps/unit1_pwr/unit2_gps/best_beam.
+CSV_LAYOUTS: dict[str, dict[str, str]] = {
+    "csv_v1": {},
+    "csv_s35": {
+        "abs_idx": "index",
+        "timestamp": "time_stamp",
+        "unit1_gps": "unit1_loc",
+        "unit1_pwr": "unit1_pwr_60ghz",
+        "unit2_gps": "unit2_loc",
+        "best_beam": "unit1_beam_index",
+    },
+}
+
 LINK_SNR_DB = 3.0
 PASS_UID_SCALE = 1_000_000
 
 _TS_RE = re.compile(r"(\d{1,2})[-:](\d{2})[-:](\d{2})-(\d+)")
+_TS_SEC_RE = re.compile(r"(\d{1,2})[-:](\d{2})[-:](\d{2})")
 
 
 def parse_timestamp(value: object) -> float:
@@ -56,6 +75,29 @@ def parse_timestamp(value: object) -> float:
         return float("nan")
     h, mi, s, frac = m.groups()
     return float(int(h) * 3600 + int(mi) * 60 + int(s) + int(frac) / 10 ** len(frac))
+
+
+def parse_timestamp_seconds(value: object) -> float:
+    """Whole-second time of day from a stamp that may have no fraction (S6); NaN if unparseable."""
+    m = _TS_SEC_RE.search(str(value))
+    if not m:
+        return float("nan")
+    h, mi, s = m.groups()
+    return float(int(h) * 3600 + int(mi) * 60 + int(s))
+
+
+def spread_subseconds(tod: npt.NDArray[Any], seq: npt.NDArray[Any]) -> npt.NDArray[Any]:
+    """Estimate sub-second times for whole-second stamps: the m frames of a run of equal stamps inside one pass
+    get offsets 0, 1/m, ..., (m-1)/m. Used only where the registry says timestamp_resolution == "seconds"."""
+    out = tod.astype(np.float64).copy()
+    n = len(tod)
+    start = 0
+    for i in range(1, n + 1):
+        if i == n or tod[i] != tod[start] or seq[i] != seq[start]:
+            m = i - start
+            out[start:i] = tod[start] + np.arange(m) / m
+            start = i
+    return out
 
 
 def noise_floor(powers: npt.NDArray[Any]) -> float:
@@ -158,7 +200,7 @@ def _read_raw(spec: ScenarioSpec, df: pd.DataFrame, csv_sha: str, use_cache: boo
     d = spec.directory
     raw = {
         "powers": _load_columns(d, df["unit1_pwr_60ghz"]),
-        "ue": _load_columns(d, df[_column(df, "ue_loc")]),
+        "ue": _load_columns(d, df[spec.ue_loc_column or _column(df, "ue_loc")]),
         "bs": np.loadtxt(d / df["unit1_loc"].iloc[0], dtype=np.float64),
     }
     if use_cache:
@@ -169,7 +211,8 @@ def _read_raw(spec: ScenarioSpec, df: pd.DataFrame, csv_sha: str, use_cache: boo
 
 def load_scenario(scenario_id: str, registry_path: str | Path | None = None, use_cache: bool = True) -> FrameTable:
     spec = get_scenario(scenario_id, registry_path)
-    df = pd.read_csv(spec.csv_path).sort_values("index", kind="stable").reset_index(drop=True)
+    df = pd.read_csv(spec.csv_path)
+    df = df.rename(columns=CSV_LAYOUTS[spec.layout]).sort_values("index", kind="stable").reset_index(drop=True)
     csv_sha = sha256_file(spec.csv_path)
     raw = _read_raw(spec, df, csv_sha, use_cache)
     n = len(df)
@@ -180,8 +223,11 @@ def load_scenario(scenario_id: str, registry_path: str | Path | None = None, use
     if powers.shape[1] != spec.num_beams:
         raise ValueError(f"{scenario_id}: {powers.shape[1]} beams, registry says {spec.num_beams}")
     beam = powers.argmax(axis=1).astype(np.int64)
-    published = df[_column(df, "beam")].to_numpy(dtype=np.int64) - 1
-    relabelled = int((published != beam).sum())
+    has_published_beam = any(c in df.columns for c in ("unit1_beam_index", "unit1_beam"))  # S4 has none
+    relabelled: int | None = None
+    if has_published_beam:
+        published = df[_column(df, "beam")].to_numpy(dtype=np.int64) - spec.beam_base
+        relabelled = int((published != beam).sum())
 
     floor = noise_floor(powers)
     snr = (10.0 * np.log10(np.maximum(powers.max(axis=1), 1e-12) / floor)).astype(np.float32)
@@ -190,7 +236,10 @@ def load_scenario(scenario_id: str, registry_path: str | Path | None = None, use
     seq = df["seq_index"].to_numpy(dtype=np.int64)
     pass_uid = spec.number * PASS_UID_SCALE + seq
     ts_col = "time_stamp[UTC]" if "time_stamp[UTC]" in df else "time_stamp"
-    tod = np.array([parse_timestamp(v) for v in df[ts_col]])
+    if spec.timestamp_resolution == "seconds":
+        tod = spread_subseconds(np.array([parse_timestamp_seconds(v) for v in df[ts_col]]), seq)
+    else:
+        tod = np.array([parse_timestamp(v) for v in df[ts_col]])
     n_bad_ts = int(np.isnan(tod).sum())
     t = _unwrap_day(tod)
 
@@ -249,6 +298,9 @@ def load_scenario(scenario_id: str, registry_path: str | Path | None = None, use
             "bs_position_latlon": bs.tolist(),
             "site": spec.site,
             "site_assumed": spec.site_assumed,
+            "published_beam_available": has_published_beam,
+            "timestamp_resolution": spec.timestamp_resolution,
+            "ue_loc_column": spec.ue_loc_column or _column(df, "ue_loc"),
             "anomalies": anomalies,
             "n_frames": n,
         }

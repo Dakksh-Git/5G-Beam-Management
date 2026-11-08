@@ -1,0 +1,135 @@
+{
+  "scenario": "S4",
+  "site": "tempe_s3_s4",
+  "site_assumed": false,
+  "site_evidence": "BS fix identical to S3 (0.0 m); the CSV has no unit1_beam_index, beam is the argmax of the power vector",
+  "ue_loc_column": "unit2_loc",
+  "timestamp_resolution": "fraction",
+  "published_beam_available": false,
+  "testbed": 1,
+  "nominal_hz": 7.04,
+  "csv": "scenario4.csv",
+  "csv_sha256": "1c213c1500a0b2da3ebe717582046d304b1384ec5977df4523490cf03234b8b9",
+  "powers_sha256": "5fb64fb7fd371dcd81342385aa3344c550600a1092e2594e3f415ce991e31119",
+  "bs_position_latlon": [
+    33.41820833333333,
+    -111.92610277777779
+  ],
+  "frames": 1867,
+  "passes": 72,
+  "frames_per_pass": {
+    "p0": 10.0,
+    "p10": 18.0,
+    "p50": 25.5,
+    "p90": 34.9,
+    "p100": 40.0,
+    "mean": 25.930555555555557
+  },
+  "measured_dt_s": {
+    "median": 0.14199999999982538,
+    "iqr": [
+      0.14199999999982538,
+      0.16600000000107684
+    ],
+    "p1": 0.125,
+    "p99": 0.2000000000007276,
+    "max": 1.0
+  },
+  "measured_hz": 7.042253521135421,
+  "noise_floor": 0.078839011490345,
+  "link_fraction": 0.5731119442956615,
+  "near_tie_rate_link_frames": {
+    "within_0.5_db": 0.9280373831775701,
+    "within_1.0_db": 0.9953271028037384
+  },
+  "gps": {
+    "valid_fraction": 1.0,
+    "interpolated_fraction": 0.0,
+    "speed_mps_median_derived": 8.497455452110614,
+    "speed_mps_p90_derived": 12.20127930708572,
+    "reported_speed_available": false,
+    "range_m": {
+      "p0": 7.2786525611,
+      "p10": 11.674533535257945,
+      "p50": 22.973557752789116,
+      "p90": 31.175328624553394,
+      "p100": 41.388757543664504
+    }
+  },
+  "beam_usage": {
+    "distinct_beams": 61,
+    "effective_beams_exp_entropy": 43.816256309778325,
+    "top5": [
+      {
+        "beam": 54,
+        "share": 0.06695232994108195
+      },
+      {
+        "beam": 1,
+        "share": 0.04981253347616497
+      },
+      {
+        "beam": 10,
+        "share": 0.04231387252276379
+      },
+      {
+        "beam": 16,
+        "share": 0.040707016604177824
+      },
+      {
+        "beam": 38,
+        "share": 0.040707016604177824
+      }
+    ]
+  },
+  "timestamp_anomalies": {
+    "n_unparseable_timestamps": 0,
+    "n_noncontiguous_pass_runs": 0,
+    "n_nonpositive_dt_within_pass": 0,
+    "n_dt_gt_1p5_median": 17,
+    "n_dt_gt_5_median": 1,
+    "max_dt_s": 1.0,
+    "n_index_gaps_within_pass": 0,
+    "n_nan_power_rows": 0,
+    "n_published_beam_relabelled": null,
+    "n_passes_single_frame": 0
+  },
+  "drops_per_horizon": {
+    "0.1": {
+      "horizon_s": 0.1,
+      "candidates": 1867,
+      "kept": 1477,
+      "dropped": 390,
+      "dropped_past_pass_end": 72,
+      "dropped_gap": 318,
+      "drop_frac": 0.2088912694161757
+    },
+    "0.5": {
+      "horizon_s": 0.5,
+      "candidates": 1867,
+      "kept": 1385,
+      "dropped": 482,
+      "dropped_past_pass_end": 225,
+      "dropped_gap": 257,
+      "drop_frac": 0.258168184252812
+    },
+    "1.0": {
+      "horizon_s": 1.0,
+      "candidates": 1867,
+      "kept": 1323,
+      "dropped": 544,
+      "dropped_past_pass_end": 444,
+      "dropped_gap": 100,
+      "drop_frac": 0.29137653990358864
+    },
+    "2.0": {
+      "horizon_s": 2.0,
+      "candidates": 1867,
+      "kept": 852,
+      "dropped": 1015,
+      "dropped_past_pass_end": 942,
+      "dropped_gap": 73,
+      "drop_frac": 0.5436529191215854
+    }
+  }
+}
