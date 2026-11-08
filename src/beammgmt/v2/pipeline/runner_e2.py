@@ -45,7 +45,7 @@ from .fit import run_learned
 from .folds_e2 import check_loso, make_loso_folds
 from .runner import is_done, save_scores
 from .siteagnostic import SiteFeatures, build_site_features, with_positions
-from .sites import N_SEEDS, SITES, horizon_tag, load_site_table, site_dirname, site_spec
+from .sites import N_SEEDS, SITES, SITES_E2B, horizon_tag, load_site_table, site_dirname, site_spec
 
 log = logging.getLogger("e2")
 MODELS = ("tf_beam", A.ZS, A.CAL)
@@ -204,6 +204,8 @@ def e1_site_within(site: str) -> str | None:
     tempe_mcallister_s8s9 (family G is then computed on those scenarios' frames only)."""
     if site in SITES:
         return site
+    if site not in SITES_E2B:  # a site outside both registries (synthetic tests): its own E1 directory, as in E2
+        return site
     mine = set(site_spec(site).scenarios)
     return next((e for e, spec in SITES.items() if set(spec.scenarios) <= mine), None)
 
@@ -220,7 +222,7 @@ def _e1_reference(cfg: E2Config, u: Universe, hz: Horizon, site: str) -> tuple[d
         return None, f"E1 file {p} is absent"
     z = np.load(p)
     # rows of the E1 site table -> pooled rows; the E1 site table is its scenarios pooled in the same order
-    off = u.scenario_offset[SITES[e1_site].scenarios[0]] if u.scenario_offset else u.offset[site]
+    off = u.offset[site] if e1_site == site else u.scenario_offset[SITES[e1_site].scenarios[0]]
     t_e2 = z["t_idx"].astype(np.int64) + off
     tgt_e2 = z["target_idx"].astype(np.int64) + off
     ws = hz.ws
