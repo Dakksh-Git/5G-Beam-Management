@@ -280,3 +280,13 @@ points on all frames in brackets.
   and top-1. Statistics are pass-level sign-flip tests and bootstrap CIs, as in the sections
   above. ls − hard is reported as context.
 * **Reading rule.** A soft-label benefit is claimed only where mix beats *ls*, not merely hard.
+* **Addition, 2026-11-08 ~15:40: S9.** S9 (the large-data site) was added after the design above
+  but before any soft-label result had been analysed. No S31-S34 contrast had been computed; only
+  run completion had been checked.
+  * Same arms, λ, ε, τ, configs, horizons, folds, seeds and reading rule; S9's reference grid
+    (10 20 40 80).
+  * All three arms run on the GPU (3 units, the GPU-job limit) because the GPU was idle.
+  * Launched by a second runner: `run_soft_labels.ps1 -Only s9_mix,s9_ls,s9_hard -NoCpuHold`.
+    It holds only on commit headroom, because the CPU queue keeps CPU near 90%.
+  * Results go to `outputs/soft_labels/s9/`. S9 is reported as its own scenario, not pooled with
+    S31-S34.
