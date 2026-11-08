@@ -206,3 +206,39 @@ def test_contrast_family_sizes_match_the_spec():
     for r in rows:
         assert r["p_holm"] >= r["p"] - 1e-12 and r["verdict"] in allowed and r["n_passes"] == 20
     assert not [r for r in analysis_e2.run_contrasts("S34", data, {}) if r["family"] == "G"]  # no E1 -> no family G
+
+
+def test_e2b_calibrates_each_scenario_and_drops_each_scenarios_first_pass(make_table):
+    """E2b: a site of two scenarios with different array orientations gets two calibrations, two excluded passes."""
+    a1 = synthetic_site(make_table, 1_000_000, 40.0, 0)
+    a2 = synthetic_site(make_table, 2_000_000, 200.0, 1)  # same site, other scenario, rotated array
+    b = synthetic_site(make_table, 3_000_000, 150.0, 2)
+    a1.scenario[:], a2.scenario[:], b.scenario[:] = "SA1", "SA2", "SB"
+    pooled = pool([a1, a2, b])
+    site_of_frame = np.repeat(["A", "A", "B"], [len(a1), len(a2), len(b)])
+    sf = build_site_features(pooled, site_of_frame, pooled.scenario)
+    assert set(sf.calibrations) == {"SA1", "SA2", "SB"} and sf.unit_site == {"SA1": "A", "SA2": "A", "SB": "B"}
+    for unit, th in (("SA1", 40.0), ("SA2", 200.0), ("SB", 150.0)):
+        assert _circ(sf.calibrations[unit].boresight_deg, th) < 2.0
+    assert sf.cal_passes == {"A": (1_000_001, 2_000_001), "B": (3_000_001,)}
+    ws = make_windows(pooled, 0.5)
+    sw = site_of_frame[ws.t_idx]
+    folds = make_loso_folds(ws, sw, ["A", "B"], sf.cal_passes)
+    check_loso(ws, sw, folds, ["A", "B"], sf.cal_passes)
+    assert not np.isin(ws.pass_ids[folds[0].test], [1_000_001, 2_000_001]).any()
+    assert {1_000_002, 2_000_002} <= set(ws.pass_ids[folds[0].test].tolist())
+    # per-site calibration (E2) of the same pool: one unit per site, an int pass as before
+    sf2 = build_site_features(pooled, site_of_frame)
+    assert sf2.cal_passes == {"A": 1_000_001, "B": 3_000_001} and sf2.first_pass == sf2.cal_passes
+    with pytest.raises(ValueError):
+        build_site_features(pooled, site_of_frame, np.full(len(pooled), "ONE"))
+
+
+def test_e2b_site_list_matches_the_preregistration():
+    from beammgmt.v2.pipeline.sites import E2B_FLAGGED, SITES, SITES_E2B
+
+    assert {s: v.scenarios for s, v in SITES_E2B.items()} == {
+        "tempe_s31": ("S1", "S2", "S31"), "tempe_s3_s4": ("S3", "S4"), "tempe_s5": ("S5",), "tempe_s6": ("S6",),
+        "az_s7": ("S7",), "tempe_mcallister_s8s9": ("S8", "S9"), "S32+S33": ("S32", "S33"), "S34": ("S34",)}
+    assert set(E2B_FLAGGED) == {"tempe_s3_s4", "az_s7"}
+    assert list(SITES) == ["S9", "S31", "S32+S33", "S34"]  # E1/E2/E3 site list untouched
