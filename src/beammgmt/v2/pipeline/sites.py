@@ -30,6 +30,29 @@ SITES: dict[str, SiteSpec] = {
     "S34": SiteSpec("S34", ("S34",), (5, 10, 20, 40, 80)),
 }
 
+# E2b (docs/v2/experiments/E2_leave_one_site_out.md, "E2b site list", fixed before any E2 result): one site =
+# one BS location; its scenarios are held out together. S35 is excluded (no link frames). The budgets field
+# is unused by E2 (it trains on a pooled set with one grid). SITES (E1/E2/E3) is unchanged.
+SITES_E2B: dict[str, SiteSpec] = {
+    "tempe_s31": SiteSpec("tempe_s31", ("S1", "S2", "S31"), ()),
+    "tempe_s3_s4": SiteSpec("tempe_s3_s4", ("S3", "S4"), ()),
+    "tempe_s5": SiteSpec("tempe_s5", ("S5",), ()),
+    "tempe_s6": SiteSpec("tempe_s6", ("S6",), ()),
+    "az_s7": SiteSpec("az_s7", ("S7",), ()),
+    "tempe_mcallister_s8s9": SiteSpec("tempe_mcallister_s8s9", ("S8", "S9"), ()),
+    "S32+S33": SITES["S32+S33"],
+    "S34": SITES["S34"],
+}
+E2B_FLAGGED: dict[str, str] = {  # fixed in advance: weak beam-vs-bearing fits, GPS calibration unreliable there
+    "tempe_s3_s4": "S3/S4 beam-vs-bearing fits R2 0.59/0.85",
+    "az_s7": "S7 beam-vs-bearing fit R2 0.64, 36% link frames, 5 Hz",
+}
+
+
+def site_spec(site: str) -> SiteSpec:
+    """Spec of an E1 site or an E2b site."""
+    return SITES[site] if site in SITES else SITES_E2B[site]
+
 
 def site_dirname(site: str) -> str:
     """Directory name of a site under outputs/v2/e1 (a plus sign is awkward in paths)."""
@@ -37,7 +60,7 @@ def site_dirname(site: str) -> str:
 
 
 def load_site_table(site: str) -> FrameTable:
-    spec = SITES[site]
+    spec = site_spec(site)
     tables = [load_scenario(s) for s in spec.scenarios]
     return tables[0] if len(tables) == 1 else pool(tables)
 
