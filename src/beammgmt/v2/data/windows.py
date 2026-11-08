@@ -21,8 +21,10 @@ the same folds as v1 whenever the set of passes holding at least one sample is t
 """
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
 from beammgmt.data.splitting import kfold_indices
 
@@ -34,27 +36,27 @@ class WindowSet:
     table: FrameTable
     horizon_s: float
     window_s: float
-    t_idx: np.ndarray  # (n,) current frame (row in table)
-    win_start: np.ndarray  # (n,) first frame of the input window; window = table rows win_start..t_idx
-    target_idx: np.ndarray  # (n,) target frame (row in table)
-    stats: dict
+    t_idx: npt.NDArray[Any]  # (n,) current frame (row in table)
+    win_start: npt.NDArray[Any]  # (n,) first frame of the input window; window = table rows win_start..t_idx
+    target_idx: npt.NDArray[Any]  # (n,) target frame (row in table)
+    stats: dict[str, Any]
 
     def __len__(self) -> int:
         return len(self.t_idx)
 
     @property
-    def pass_ids(self) -> np.ndarray:
-        return self.table.pass_uid[self.t_idx]
+    def pass_ids(self) -> npt.NDArray[Any]:
+        return np.asarray(self.table.pass_uid[self.t_idx])
 
     @property
-    def sites(self) -> np.ndarray:
-        return self.table.site[self.t_idx]
+    def sites(self) -> npt.NDArray[Any]:
+        return np.asarray(self.table.site[self.t_idx])
 
     @property
-    def scenarios(self) -> np.ndarray:
-        return self.table.scenario[self.t_idx]
+    def scenarios(self) -> npt.NDArray[Any]:
+        return np.asarray(self.table.scenario[self.t_idx])
 
-    def window_frames(self, k: int) -> np.ndarray:
+    def window_frames(self, k: int) -> npt.NDArray[Any]:
         return np.arange(self.win_start[k], self.t_idx[k] + 1)
 
 
@@ -70,7 +72,9 @@ def build_windows(
         raise ValueError("horizon_s must be positive")
     t_all, period = table.t_s, table.period_s
     bounds = pass_bounds(table.pass_uid)
-    t_idx, w_start, tgt = [], [], []
+    t_idx: list[npt.NDArray[Any]] = []
+    w_start: list[npt.NDArray[Any]] = []
+    tgt: list[npt.NDArray[Any]] = []
     cand = past_end = gap = 0
     for a, b in zip(bounds[:-1], bounds[1:]):
         t = t_all[a:b]
@@ -99,27 +103,28 @@ def build_windows(
         t_idx.append(a + i[keep])
         w_start.append(a + ws[keep])
         tgt.append(a + pick[keep])
-    t_idx, w_start, tgt = (np.concatenate(x) if x else np.zeros(0, int) for x in (t_idx, w_start, tgt))
+    t_arr, ws_arr, tgt_arr = (np.concatenate(x) if x else np.zeros(0, int) for x in (t_idx, w_start, tgt))
     stats = {
         "horizon_s": horizon_s,
         "candidates": cand,
-        "kept": int(len(t_idx)),
-        "dropped": cand - int(len(t_idx)),
+        "kept": int(len(t_arr)),
+        "dropped": cand - int(len(t_arr)),
         "dropped_past_pass_end": past_end,
         "dropped_gap": gap,
-        "drop_frac": (cand - len(t_idx)) / cand if cand else 0.0,
+        "drop_frac": (cand - len(t_arr)) / cand if cand else 0.0,
     }
-    return WindowSet(table, horizon_s, window_s, t_idx.astype(np.int64), w_start.astype(np.int64), tgt.astype(np.int64), stats)
+    return WindowSet(table, horizon_s, window_s, t_arr.astype(np.int64), ws_arr.astype(np.int64), tgt_arr.astype(np.int64), stats)
 
 
 class _Groups:
     """Shim giving v1's kfold_indices the `group_ids` it looks for."""
 
-    def __init__(self, group_ids):
+    def __init__(self, group_ids: npt.NDArray[Any]) -> None:
         self.group_ids = np.asarray(group_ids, dtype=np.int64)
 
 
-def pass_kfold(ws: WindowSet, n_folds: int = 5, seed: int = 0, mask: np.ndarray | None = None):
+def pass_kfold(ws: WindowSet, n_folds: int = 5, seed: int = 0, mask: npt.NDArray[Any] | None = None
+) -> list[tuple[npt.NDArray[Any], npt.NDArray[Any]]]:
     """Pass-grouped K-fold over samples: list of (train_idx, val_idx) into the WindowSet.
 
     `mask` restricts to a subset (e.g. one site's samples, Protocol A per site); indices stay global.
@@ -128,10 +133,11 @@ def pass_kfold(ws: WindowSet, n_folds: int = 5, seed: int = 0, mask: np.ndarray 
     sorted unique ids, and uid order == seq order within a scenario, so within one scenario the folds match.
     """
     sel = np.arange(len(ws)) if mask is None else np.flatnonzero(mask)
-    return [(sel[tr], sel[va]) for tr, va in kfold_indices(_Groups(ws.pass_ids[sel]), n_folds, seed)]
+    folds = kfold_indices(_Groups(ws.pass_ids[sel]), n_folds, seed)  # type: ignore[arg-type]  # v1 duck-types group_ids
+    return [(sel[tr], sel[va]) for tr, va in folds]
 
 
-def leave_one_site_out(ws: WindowSet) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+def leave_one_site_out(ws: WindowSet) -> dict[str, tuple[npt.NDArray[Any], npt.NDArray[Any]]]:
     """site -> (train_idx, test_idx): train on every other site, test on the held-out site."""
     sites = ws.sites
     return {s: (np.flatnonzero(sites != s), np.flatnonzero(sites == s)) for s in np.unique(sites)}

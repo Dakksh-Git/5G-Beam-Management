@@ -2,8 +2,10 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
 from .registry import get_scenario
 from .table import FrameTable, load_scenario, pass_bounds
@@ -13,7 +15,7 @@ HORIZONS_S = (0.1, 0.5, 1.0, 2.0)
 TIE_DB = (0.5, 1.0)
 
 
-def _near_tie_rate(powers: np.ndarray, link: np.ndarray, thr_db: float) -> float:
+def _near_tie_rate(powers: npt.NDArray[Any], link: npt.NDArray[Any], thr_db: float) -> float:
     """Share of link frames whose 2nd-best beam is within thr_db of the best (2nd best must be > 0)."""
     p = np.sort(powers[link], axis=1)
     p1, p2 = p[:, -1], p[:, -2]
@@ -23,11 +25,11 @@ def _near_tie_rate(powers: np.ndarray, link: np.ndarray, thr_db: float) -> float
     return float((gap <= thr_db).mean()) if len(gap) else float("nan")
 
 
-def _q(x, qs=(0, 10, 50, 90, 100)):
-    return {f"p{q}": float(v) for q, v in zip(qs, np.percentile(x, qs))}
+def _q(x: npt.NDArray[Any], qs: tuple[int, ...] = (0, 10, 50, 90, 100)) -> dict[str, float]:
+    return {f"p{q}": float(v) for q, v in zip(qs, np.percentile(x, qs), strict=True)}
 
 
-def scenario_card(scenario_id: str, table: FrameTable | None = None) -> dict:
+def scenario_card(scenario_id: str, table: FrameTable | None = None) -> dict[str, Any]:
     spec = get_scenario(scenario_id)
     t = table if table is not None else load_scenario(scenario_id)
     meta = t.meta[scenario_id]
@@ -84,7 +86,7 @@ def scenario_card(scenario_id: str, table: FrameTable | None = None) -> dict:
     return card
 
 
-def card_markdown(c: dict) -> str:
+def card_markdown(c: dict[str, Any]) -> str:
     a = c["timestamp_anomalies"]
     d = c["measured_dt_s"]
     lines = [
@@ -128,10 +130,10 @@ def card_markdown(c: dict) -> str:
     return "\n".join(lines)
 
 
-def write_cards(scenario_ids: list[str], out_dir: str | Path, manifest_path: str | Path) -> dict:
+def write_cards(scenario_ids: list[str], out_dir: str | Path, manifest_path: str | Path) -> dict[str, Any]:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    manifest = {
+    manifest: dict[str, Any] = {
         "powers_hash_definition": "sha256 over the (N,64) power array, rows in CSV `index` order, NaN->0, little-endian float64, C order",
         "scenarios": {},
     }
