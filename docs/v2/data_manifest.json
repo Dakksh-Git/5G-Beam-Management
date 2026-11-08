@@ -1,0 +1,40 @@
+{
+  "powers_hash_definition": "sha256 over the (N,64) power array, rows in CSV `index` order, NaN->0, little-endian float64, C order",
+  "scenarios": {
+    "S9": {
+      "csv": "scenario9.csv",
+      "csv_sha256": "8407e3075b2c659ce1f478cccac76ce56f9cf16291bf375313668012f9783baa",
+      "powers_sha256": "162a3349e7c4bf5adf72a1369d3f989f2d79d206dea8ee9d853896c5e99fd2ba",
+      "frames": 5964,
+      "passes": 136
+    },
+    "S31": {
+      "csv": "scenario31_dev.csv",
+      "csv_sha256": "b73cdb1e8c960fe21ff3c108059ab958e0d8dadb6b8f3326f607bb2d33f4ad8d",
+      "powers_sha256": "5fed58ed8e50db5153cda257d93170e22f1fc4e57110ca95ca47f77975823c53",
+      "frames": 7012,
+      "passes": 52
+    },
+    "S32": {
+      "csv": "scenario32_dev.csv",
+      "csv_sha256": "955e124d1c18a0f1e48c4e87a218a9dd93d23132ef74f10738bd890528a54ecf",
+      "powers_sha256": "b5f06776fc620a7690a7c09c71b1487b9177cfac2d9f780fe86049f759b189de",
+      "frames": 3235,
+      "passes": 15
+    },
+    "S33": {
+      "csv": "scenario33_dev.csv",
+      "csv_sha256": "855c0753ddac43ea06426735075ace8318ececdc1ae9d1369dfdbf19cdabf1d3",
+      "powers_sha256": "8b2e33d663fdb2cc0949529b133b955f7bb2f8fb0eefaaade0a544b83de0de9f",
+      "frames": 3981,
+      "passes": 18
+    },
+    "S34": {
+      "csv": "scenario34.csv",
+      "csv_sha256": "1c36c47de4042413d3bad9c2dc6b395519b4b912e30c4ddd69d5bbd6a93dd993",
+      "powers_sha256": "96722927d556f207a1467700776b03d03d6576175a54fbc2d39d2b76f2dc4751",
+      "frames": 4439,
+      "passes": 31
+    }
+  }
+}
