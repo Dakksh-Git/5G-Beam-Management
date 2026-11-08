@@ -176,3 +176,43 @@ scenario × scheme × horizon cells. Every cell is significant (p < 0.05).
    follow-up 5) is not tested here.
 
 ## 4. Gated GPS + camera fusion (queued)
+
+## 5. Soft labels in the arXiv 2607.00936 form, with a label-smoothing control (running)
+
+**Design, fixed 2026-11-08 before any soft-label result** (RESEARCH_NOTES follow-up 4).
+
+* **Question.** Does a power-informed soft target help beyond generic label smoothing, under our
+  pass-grouped protocol?
+* **Arms.** All arms use cross-entropy and the same models, folds, seeds and v2 recipe.
+  * `hard`: one-hot targets (the reference).
+  * `mix`: (1−λ)·one-hot + λ·softmax(P_dB / τ). CE on this target equals the paper's
+    (1−λ)·L_hard + λ·L_soft (Eq. 9).
+    * τ = 20/ln 10 = 8.686 dB, exactly the paper's T = 2 on linear power: the normalised square
+      root of the power vector.
+    * λ = 0.3. The paper only gives λ ∈ [0, 0.5) chosen by grid search, and does not report the
+      value. We fix one value rather than search on the test folds.
+  * `ls`: (1−ε)·one-hot + ε/64 with ε = 0.3. This is label smoothing with the same probability
+    mass moved off the label as `mix`. It is the control: mix − ls isolates the power
+    information.
+* **Deviation from the paper.** The hard term is plain CE, not focal loss (α = 1, γ = 2).
+  Changing it as well would confound the contrast.
+* **Selection.** Epoch-budget selection uses hard CE in every arm, so only the training target
+  differs. The existing `--soft-tau-db`-only mode keeps its old soft selection and is not used
+  here.
+* **Runs.**
+  * `tf_gps` and `tf_beam`, h = 1 and 5, 5 folds × 3 seeds, on S31-S34.
+  * Each scenario uses its reference epoch-budget grid.
+  * Code: `--soft-mix` and `--label-smoothing` in `scripts/crossval.py`, implemented in
+    `WindowBatches`. Tests are in `tests/test_crossval_pieces.py`, and a mutation check confirmed
+    the mix test catches swapped weights.
+  * Queue: `outputs/run_soft_labels.ps1`, with units in `outputs/run_soft_unit.ps1`. Results go
+    to `outputs/soft_labels/s{n}/`.
+* **Devices.** Each scenario's three arms share one device, so every contrast is within a
+  device.
+  * S31 runs on the GPU (3 units, the 3-GPU-job limit).
+  * S32-S34 run on the CPU.
+  * The `hard` arm is retrained on that device rather than reused from the reference runs.
+* **Primary contrasts.** mix − ls and mix − hard, per scenario and horizon, on link-frame dB loss
+  and top-1. Statistics are pass-level sign-flip tests and bootstrap CIs, as in the sections
+  above. ls − hard is reported as context.
+* **Reading rule.** A soft-label benefit is claimed only where mix beats *ls*, not merely hard.

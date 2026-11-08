@@ -43,12 +43,12 @@ elseif ($Name -match '^gate_s(\d+)$') {
     Run $log ((@('scripts\rescore_checkpoints.py') + (ScenArgs $n) + $img + @('--recipe', 'v2', '--label-suffix', '_gate', '--configs', 'gate_gps_cam', '--results', "$d/results_gate.jsonl", '--checkpoint-dir', "$d/checkpoints", '--out', "$d/rescored_gate")))
 }
 elseif ($Name -eq 'ana_split') {
-    $env:CUDA_VISIBLE_DEVICES = ""
+    $env:CUDA_VISIBLE_DEVICES = "-1"  # not "": an empty value leaves CUDA visible
     & $py scripts\split_inflation.py 34 33 32 31 9 *> outputs\split_control\split_inflation.log
     $code = $LASTEXITCODE
 }
 elseif ($Name -eq 'ana_s9small') {
-    $env:CUDA_VISIBLE_DEVICES = ""
+    $env:CUDA_VISIBLE_DEVICES = "-1"  # not "": an empty value leaves CUDA visible
     & $py scripts\s9_small_data.py n12 n25 n50 full *> outputs\s9_small\s9_small_data.log
     $code = $LASTEXITCODE
 }

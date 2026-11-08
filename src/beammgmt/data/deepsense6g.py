@@ -341,6 +341,8 @@ class WindowBatches:
         device: str,
         seed: int = 0,
         soft_tau_db: float | None = None,
+        soft_mix: float | None = None,
+        label_smoothing: float | None = None,
     ):
         self.dataset = indices  # Trainer only needs len(loader.dataset)
         self.batch_size = batch_size
@@ -351,9 +353,20 @@ class WindowBatches:
         indices = np.asarray(indices)
         self.history = torch.from_numpy(dataset.sequences[indices, :-1]).to(device)
         self.targets = torch.from_numpy(dataset.sequences[indices, -1]).to(device)
+        if soft_mix is not None and soft_tau_db is None:
+            raise ValueError("soft_mix needs soft_tau_db")
+        if label_smoothing is not None and soft_tau_db is not None:
+            raise ValueError("label_smoothing and soft targets are separate arms")
         if soft_tau_db is not None:
             powers = torch.from_numpy(dataset.powers[dataset.target_index[indices]]).to(device)
-            self.targets = power_soft_targets(powers, soft_tau_db)
+            soft = power_soft_targets(powers, soft_tau_db)
+            if soft_mix is not None:  # (1-lam) one-hot + lam power-soft: CE on it = (1-lam) CE_hard + lam CE_soft
+                onehot = torch.nn.functional.one_hot(self.targets.long(), soft.shape[1]).to(soft.dtype)
+                soft = (1 - soft_mix) * onehot + soft_mix * soft
+            self.targets = soft
+        elif label_smoothing is not None:  # same as nn.CrossEntropyLoss(label_smoothing=eps)
+            onehot = torch.nn.functional.one_hot(self.targets.long(), dataset.num_beams).float()
+            self.targets = (1 - label_smoothing) * onehot + label_smoothing / dataset.num_beams
         steps = dataset.window_starts[indices, None] + np.arange(dataset.seq_len)
         self.steps = torch.from_numpy(steps).to(device)  # (n, seq_len) sample index per history step
         if "gps" in self.modalities:

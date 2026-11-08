@@ -39,6 +39,17 @@ def write_record(path: Path, record: dict) -> None:
         f.write(json.dumps(record) + "\n")
 
 
+def train_kw(args):
+    """Training-target options for the loaders that fit weights."""
+    return {"soft_tau_db": args.soft_tau_db, "soft_mix": args.soft_mix, "label_smoothing": args.label_smoothing}
+
+
+def select_kw(args):
+    """Selection loaders: legacy pure-soft runs (--soft-tau-db alone) select on soft targets, as before.
+    The soft-mix and label-smoothing arms select on hard CE, so only the training target differs between arms."""
+    return {"soft_tau_db": args.soft_tau_db} if args.soft_mix is None and args.label_smoothing is None else {}
+
+
 def run(args):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     results_path = Path(args.results)
@@ -114,7 +125,7 @@ def run(args):
                             fit_idx, select_idx = inner_pass_split(train_idx, dataset.group_ids, args.select_frac, seed=1000 + fold)
                     model = build_model(kind, config_modalities, dataset.num_beams, args.seq_len, **extra)
                     train_loader = WindowBatches(
-                        dataset, fit_idx, args.batch_size, shuffle=True, device=device, seed=seed, soft_tau_db=args.soft_tau_db
+                        dataset, fit_idx, args.batch_size, shuffle=True, device=device, seed=seed, **train_kw(args)
                     )
                     trainer = Trainer(
                         model=model,
@@ -137,7 +148,7 @@ def run(args):
                         key = (label, horizon, fold)
                         if key not in budget_choice:
                             select_loader = WindowBatches(dataset, select_idx, args.batch_size, shuffle=False, device=device,
-                                                          soft_tau_db=args.soft_tau_db)
+                                                          **select_kw(args))
                             losses = {}
                             for budget in args.budget_grid:
                                 set_seed(0)
@@ -145,7 +156,7 @@ def run(args):
                                 probe_trainer = Trainer(
                                     model=probe, val_loader=select_loader, device=device, lr=args.lr, weight_decay=args.weight_decay,
                                     train_loader=WindowBatches(dataset, fit_idx, args.batch_size, shuffle=True, device=device, seed=0,
-                                                               soft_tau_db=args.soft_tau_db),
+                                                               **train_kw(args)),
                                     log_dir=args.log_dir, checkpoint_dir=args.checkpoint_dir,
                                     run_name=f"{label}_h{horizon}_f{fold}_budget{budget}", verbose=False, grad_clip=1.0,
                                 )
@@ -158,7 +169,7 @@ def run(args):
                         trainer = Trainer(
                             model=model, val_loader=val_loader, device=device, lr=args.lr, weight_decay=args.weight_decay,
                             train_loader=WindowBatches(dataset, train_idx, args.batch_size, shuffle=True, device=device, seed=seed,
-                                                       soft_tau_db=args.soft_tau_db),
+                                                       **train_kw(args)),
                             log_dir=args.log_dir, checkpoint_dir=args.checkpoint_dir,
                             run_name=f"{label}_h{horizon}_f{fold}_s{seed}", verbose=False, grad_clip=1.0,
                         )
@@ -167,7 +178,7 @@ def run(args):
                                     "n_fit": len(fit_idx), "n_select": len(select_idx), "n_train": len(train_idx)}
                     elif args.recipe == "v2":
                         select_loader = WindowBatches(dataset, select_idx, args.batch_size, shuffle=False, device=device,
-                                                      soft_tau_db=args.soft_tau_db)
+                                                      **select_kw(args))
                         fit_info = trainer.fit_early_stopping(select_loader, max_epochs=args.max_epochs)
                         fit_info["n_fit"], fit_info["n_select"] = len(fit_idx), len(select_idx)
                     else:
@@ -274,6 +285,14 @@ def main():
     parser.add_argument("--label-suffix", default="", help="appended to config names in the results file")
     parser.add_argument(
         "--soft-tau-db", type=float, default=None, help="train on power-derived soft targets (see power_soft_targets)"
+    )
+    parser.add_argument(
+        "--soft-mix", type=float, default=None,
+        help="with --soft-tau-db: train on (1-lam) one-hot + lam soft (arXiv 2607.00936 form, CE not focal); select on hard CE"
+    )
+    parser.add_argument(
+        "--label-smoothing", type=float, default=None,
+        help="train on (1-eps) one-hot + eps/num_beams (control for --soft-mix); select on hard CE"
     )
     parser.add_argument("--split", choices=("pass", "random"), default="pass",
                         help="random: leaky window-level folds, only for the random-split control experiment")

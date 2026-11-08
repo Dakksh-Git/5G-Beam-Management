@@ -128,3 +128,39 @@ def test_soft_window_batches_train_with_cross_entropy(multimodal_dataset):
     logits = torch.zeros(4, NUM_BEAMS, requires_grad=True)
     torch.nn.functional.cross_entropy(logits, targets).backward()  # probability targets are accepted
     assert logits.grad is not None
+
+
+def test_soft_mix_targets_are_the_paper_loss_mix(multimodal_dataset):
+    """CE on (1-lam) one-hot + lam soft must equal (1-lam) CE_hard + lam CE_soft (arXiv 2607.00936 Eq. 9, CE form)."""
+    from beammgmt.data.deepsense6g import power_soft_targets
+
+    idx, lam = np.arange(12), 0.3
+    hard = WindowBatches(multimodal_dataset, idx, batch_size=12, shuffle=False, device="cpu").targets
+    soft = WindowBatches(multimodal_dataset, idx, batch_size=12, shuffle=False, device="cpu", soft_tau_db=8.686).targets
+    mix = WindowBatches(multimodal_dataset, idx, batch_size=12, shuffle=False, device="cpu", soft_tau_db=8.686,
+                        soft_mix=lam).targets
+    assert torch.allclose(mix.sum(1), torch.ones(12))
+    logits = torch.randn(12, NUM_BEAMS, generator=torch.Generator().manual_seed(0))
+    ce = torch.nn.functional.cross_entropy
+    assert ce(logits, mix).item() == pytest.approx((1 - lam) * ce(logits, hard).item() + lam * ce(logits, soft).item(), rel=1e-5)
+    powers = torch.from_numpy(multimodal_dataset.powers[multimodal_dataset.target_index[idx]])
+    assert torch.allclose(soft, power_soft_targets(powers, 8.686))
+    # T = 2 on linear power (normalised sqrt) is the same distribution as tau = 20/ln(10) dB
+    root = powers.sqrt() / powers.sqrt().sum(1, keepdim=True)
+    assert torch.allclose(power_soft_targets(powers, 20 / np.log(10)), root, atol=1e-5)
+
+
+def test_label_smoothing_targets_match_torch_label_smoothing(multimodal_dataset):
+    idx, eps = np.arange(12), 0.3
+    hard = WindowBatches(multimodal_dataset, idx, batch_size=12, shuffle=False, device="cpu").targets
+    ls = WindowBatches(multimodal_dataset, idx, batch_size=12, shuffle=False, device="cpu", label_smoothing=eps).targets
+    logits = torch.randn(12, NUM_BEAMS, generator=torch.Generator().manual_seed(1))
+    ce = torch.nn.functional.cross_entropy
+    assert ce(logits, ls).item() == pytest.approx(ce(logits, hard, label_smoothing=eps).item(), rel=1e-5)
+
+
+def test_target_options_reject_ambiguous_combinations(multimodal_dataset):
+    with pytest.raises(ValueError):
+        WindowBatches(multimodal_dataset, np.arange(4), 4, False, "cpu", soft_mix=0.3)
+    with pytest.raises(ValueError):
+        WindowBatches(multimodal_dataset, np.arange(4), 4, False, "cpu", soft_tau_db=3.0, label_smoothing=0.1)
