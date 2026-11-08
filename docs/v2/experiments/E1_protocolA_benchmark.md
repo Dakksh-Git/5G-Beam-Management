@@ -67,3 +67,14 @@ predictors compare with the non-learned baselines, at horizons of 0.1-2 s?
 * At Δ = 0.1 s on S34, `tf_gps` link top-1 and dB loss fall within the v1 values ± seed noise
   (48.7%, 0.064 dB). v2 drops ~7% of v1's windows at timing gaps, so exact equality is not expected.
 * The full sweep scores 0 dB, and sample-and-hold matches the harness smoke test at 0.1 s.
+
+## Sanity result and a reporting addition (2026-11-08, before the full E1 run)
+
+* **S34, Δ = 0.1 s, `tf_gps`, all windows:** top-1 47.9%, link dB loss 0.072. That is below v1 (48.7%,
+  0.064).
+* **The same run on full 8-frame windows only, the frames v1 scores:** top-1 48.2%, dB loss 0.0639.
+  That is within seed noise of v1. **The sanity check passes.**
+* **Where the gap comes from:** 148 pass-start windows (fewer than 8 frames of history, padded) that v1
+  never scored. They have top-1 41.7% and dB loss 0.25. v2 keeps them because they are realistic.
+* **Reporting addition only (the design is unchanged):** E1 also reports the primary metrics split
+  into full-history and pass-start windows.
