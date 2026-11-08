@@ -73,3 +73,21 @@ elsewhere beat the non-learned baselines there?
 * Sample-and-hold on the held-out site matches its E1 value on the same frames.
 * Calibrated θ is within about 10° of the label-based estimate in `beam_orientation.md` at every site.
   This is a check on the calibration fit, not a hypothesis.
+
+## Implementation clarifications (2026-11-08, before any E2 result; the design is unchanged)
+
+1. **Calibration reference.** With a fixed and b free, θ and b trade off on a single pass (fitted b ranges
+   from 5 to 51). The calibrated bearing is therefore measured from the codebook-centre bearing,
+   θ + asin((31.5 − b)/a). That is the boresight definition in `beam_orientation.md`. Raw θ and b are
+   also reported.
+   * Smoke-run boresights: S9 89°, S31 144°, S32+S33 46°, S34 153.5°.
+   * Note estimates: 86° / 143° / 40-49° / 154°.
+   * All are within 6°, so the 10° sanity check passes.
+2. **Training sites** each use their own mean traffic direction and their own first-pass calibration.
+   No held-out information enters any feature.
+3. **S32+S33** is calibrated as one site, on its first S32 pass. **"First pass in time"** = the lowest
+   `pass_uid` of the site.
+4. **The pooled training set** uses the budget grid 5 / 10 / 20 / 40 / 80.
+5. **Gradient boosting (LOSO)** uses the calibrated site-agnostic GPS features plus the last beam.
+6. **The secondary family** is one Holm family of 36 tests per site: calibrated − zero-shot,
+   `tf_beam` − hold, and calibrated − GBM, each at K = 1, 3, 5 and every Δ.
