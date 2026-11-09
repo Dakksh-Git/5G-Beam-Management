@@ -451,7 +451,7 @@ adjusted intervals are ±0.1-0.3 dB.
 | S32+S33 | +0.03, unresolved | −0.05, unresolved | −0.05, unresolved |
 | S34 | +0.04, unresolved | +0.07, unresolved | +0.09, unresolved |
 
-Under exact measurement (C0) the grouped union hybrid is equivalent, or within +0.01 dB, at every site.
+Under exact measurement (C0) the grouped union hybrid is within ±0.02 dB of the original at every site (equivalent at 3).
 
 **RR2, the default without neighbours: met.** Pooled over the 5 grouped sites (389 drives, C1):
 * the grouped union hybrid (0.47 dB) is better than the grouped model alone (0.58 dB): −0.11 dB, Holm p = 0.0004,
@@ -490,3 +490,74 @@ It is unresolved at S31 (−0.07) and S32+S33 (−0.03), where the base is alrea
 provably equivalent at each site (RR1): the per-site data cannot resolve differences of 0.1 dB under realistic
 measurement. Per-site LOSO base numbers (E2b) should be read as depending on the training mix, by up to ±1 dB at
 the base stage. The deployed recipe (fine-tune + hybrid) is not that sensitive.
+
+## E13: BM-Case2 with a fixed Set B (pre-registered 2026-11-10)
+
+**Setup**
+* Pre-registration: `E13_fixed_setb_case2.md` (118930c). Code: bd80518. Results: `outputs/v2/e13/e13_results.json`,
+  `E13_results_DRAFT.md`.
+* Every frame sweeps a fixed Set B (B8 = every 8th beam, B16 = every 4th) plus K more beams. The model (`sb8`,
+  `sb16`) sees GPS and the **observed** Set-B powers of the last 8 frames, never its served beams.
+* Same LOSO + 2-pass fine-tune recipe as `ft_2`. Selected budget: 40 epochs at every site for both sizes.
+
+**Checks.**
+* **No exposure bias by construction, verified.** In the closed loop the run-time Set-B features equal the training
+  features exactly (max difference 0.000000) at all 16 model × site checks. The closed-loop K=1 loss equals the
+  open-loop one at every site; for example S8S9: 0.258 open, 0.256 closed. The beam-history `ft_2:K1` goes from
+  0.26 to 4.20 dB there.
+* INT8 top-1 agreement is 0.87-0.99.
+* The reference arms reproduce E7/E8 per drive.
+
+**RR1, model value over the same Set B: met (7 of 8; needs 5).** Under C1, `sb8:K3` (B8 + 3 learned beams) is
+better than `sb8:hold3` (B8 + the 3 beams nearest the last served beam):
+* practically better at 6 sites, by 0.18-0.69 dB;
+* better (< δ) at S7;
+* unresolved at S6, which has 8 drives.
+
+The model also beats the no-model arm at K=1 and with B16 (practical at 6-7 sites).
+
+**RR2, parity with the union hybrid at equal beams: not met (4 of 8; needs 6).** `sb8:K3 − hybu:K11`:
+* equivalent at S31, S5 and S34;
+* better (< δ) at S32+S33;
+* worse (< δ) at S3/S4 (+0.11) and S8S9 (+0.08);
+* unresolved at S6 and S7.
+
+**The loss-overhead frontier (C1, mean loss in dB; beams per frame in brackets).**
+
+| Site | B8 only (8.4) | B8 + hold 3 (11.4) | `sb8:K1` (9.6) | `sb8:K3` (11.5) | `sb16:K3` (19.5) | `hybu:K3` (3.6) | `hybu:K11` (11.5) | `ft_2:K11` (11.5) | hier 8+8 (16.4) |
+|---|---|---|---|---|---|---|---|---|---|
+| S1/S2/S31 | 1.33 | 0.67 | 0.30 | 0.25 | 0.24 | 0.50 | 0.27 | 0.25 | 0.77 |
+| S3/S4 | 1.34 | 1.04 | 0.68 | 0.55 | 0.40 | 1.35 | 0.44 | 0.45 | 1.07 |
+| S5 | 1.41 | 0.71 | 0.35 | 0.29 | 0.27 | 0.49 | 0.31 | 0.26 | 0.75 |
+| S6 | 1.64 | 0.69 | 0.49 | 0.37 | 0.30 | 1.23 | 0.34 | 0.31 | 1.05 |
+| S7 | 1.35 | 1.26 | 1.12 | 1.06 | 0.90 | 1.95 | 1.17 | 1.78 | 1.27 |
+| S8/S9 | 1.47 | 1.05 | 0.47 | 0.36 | 0.30 | 0.59 | 0.28 | 0.24 | 0.77 |
+| S32/S33 | 0.92 | 0.41 | 0.21 | 0.14 | 0.17 | 0.32 | 0.20 | 0.18 | 0.90 |
+| S34 | 0.92 | 0.33 | 0.22 | 0.15 | 0.16 | 0.24 | 0.16 | 0.15 | 0.93 |
+
+**What the numbers show (context, not tests).**
+* **At about 11 beams per frame the three learned approaches converge.** Set-B prediction, the union hybrid and the
+  beam-history model are within about 0.1 dB of each other at 6 sites. With 11 beams swept, the served-beam
+  history is nearly the true one, so exposure bias no longer separates them.
+* **Set B is robust where beam history is weak.**
+  * At S7, the site where every beam-history model is worst, `sb8:K3` (1.06 dB) and `sb16:K3` (0.90 dB) have the
+    lowest losses of all arms; `ft_2:K11` is at 1.78 dB.
+  * The S7 contrast with the hybrid is unresolved (39 drives).
+* **The hierarchical 8+8 search loses to learned Set-B prediction.** Under C1 the two-stage search (16.4 beams)
+  loses 0.75-1.27 dB. That is more than `sb8:K1` with fewer beams at every site: measurement error on the wide-beam
+  stage misdirects the narrow stage.
+* **The price of Case 2 is its fixed Set B.** The union hybrid sweeps 3.6 beams per frame. B8 + 3 sweeps 11.5,
+  about three times as many, for 0.1-0.9 dB less loss. E9's cost model puts both well under 1% of airtime per UE
+  at a 100 ms period.
+
+**Consequence.** BM-Case2 with a learned Set-B predictor works as 3GPP intends:
+* the model adds clear value over the same measurements (RR1);
+* it is immune to exposure bias by construction.
+
+It does not replace the union hybrid at equal beams (RR2 not met): the hybrid matches or slightly beats it at most
+sites. The hybrid also reaches most of that loss with a third of the beams.
+
+**Recommendations.**
+* Deployments that can afford about 11 beams per frame, or that must avoid feeding a model its own decisions:
+  B8 + learned prediction is a sound, simpler-to-validate choice, and the most robust at the weakest site.
+* Overhead-limited deployments: the union hybrid at K=3 stays the default.
