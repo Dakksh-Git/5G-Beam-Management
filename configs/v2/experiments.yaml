@@ -101,3 +101,10 @@ e6:                                             # E6_drift_monitor.md
   m1: {window: 30, on_db: 1.0, off_db: 0.5}
   rule: {min_sites_rescued: 6, max_healthy_overhead_increase: 0.02, min_sites_overhead_ok: 7}
   bootstrap_seed: 20261112
+
+e6b:                                            # E6b_monitor_fault.md
+  design: docs/v2/experiments/E6b_monitor_fault.md
+  fault: {array_rotation_deg: 30}
+  monitor: m1                                   # e6.m1, unchanged
+  rule: {min_sites_rescued: 6}
+  bootstrap_seed: 20261113

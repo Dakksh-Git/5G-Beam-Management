@@ -163,7 +163,11 @@ The beam-only models are served with `requires_gps=False` (detected from the ONN
   * E6 did not validate a replacement. Its stand-in "broken" models had been trained on the site's own
     drives.
   * `create_app` therefore takes no monitor unless one is passed. `v2_serve.py --monitor loss` (the E6
-    LossMonitor) or `--monitor psi` turns one on, unvalidated.
+    LossMonitor) or `--monitor psi` turns one on.
+  * **Update (E6b, `experiments/E6b_monitor_fault.md`):** against a simulated 30° array rotation, the LossMonitor
+    cut the loss at 6 of 8 sites, which meets the pre-registered rule. `--monitor loss` is therefore the
+    recommended opt-in. It is partial, and adds 13-19 pp of overhead while active. The PSI monitor stays
+    unvalidated.
   * The confidence fallback (`min_conf`) and the input-validation fallbacks are unaffected.
 
 * **Fixed 2026-11-09** (found by the E5 parity check): the replay history used to drop the frame before the 1 s

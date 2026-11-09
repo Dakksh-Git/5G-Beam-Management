@@ -151,3 +151,15 @@ def test_replay_inputs_equal_the_training_windows_with_gaps_and_low_rates(make_t
                 np.testing.assert_allclose(g, inp.gps_side[inp.steps[k]], atol=1e-6)
                 checked += 1
         assert checked > 20
+
+
+def test_e6b_fault_rotates_positions_only():
+    from beammgmt.v2.pipeline.runner_e6 import rotate_drive
+
+    d = synthetic_drive()
+    r = rotate_drive(d, 90.0)
+    assert r.powers is d.powers and r.link is d.link and r.t_s is d.t_s and r.gps_valid is d.gps_valid
+    # compass sense: a user due north (bearing 0) moves to due east (bearing 90)
+    north = Drive("n", d.powers[:1], np.array([[0.0, 10.0]]), d.gps_valid[:1], d.t_s[:1], d.link[:1])
+    np.testing.assert_allclose(rotate_drive(north, 90.0).pos, [[10.0, 0.0]], atol=1e-12)
+    np.testing.assert_allclose(np.hypot(*r.pos.T), np.hypot(*d.pos.T))  # range unchanged

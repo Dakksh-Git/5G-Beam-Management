@@ -32,6 +32,8 @@ EXPERIMENTS = {  # name -> (results JSON, DRAFT tables, design)
     "E3_model_changes": ("outputs/v2/e3/e3_results.json", "docs/v2/experiments/E3_results_DRAFT.md", "E3_model_improvements.md"),
     "E4_site_adaptation": ("outputs/v2/e4/e4_results.json", "docs/v2/experiments/E4_results_DRAFT.md", "E4_site_adaptation.md"),
     "E5_deployment_replay": ("outputs/v2/e5/e5_results.json", "docs/v2/experiments/E5_results_DRAFT.md", "E5_deployment_replay.md"),
+    "E6_drift_monitor": ("outputs/v2/e6/e6_results.json", "docs/v2/experiments/E6_results_DRAFT.md", "E6_drift_monitor.md"),
+    "E6b_monitor_fault": ("outputs/v2/e6b/e6b_results.json", "docs/v2/experiments/E6b_results_DRAFT.md", "E6b_monitor_fault.md"),
 }
 KS = (1, 3, 5)
 
