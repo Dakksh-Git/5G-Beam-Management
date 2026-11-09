@@ -157,6 +157,12 @@ The beam-only models are served with `requires_gps=False` (detected from the ONN
 
 ## 6. Limitations
 
+* **Fixed 2026-11-09** (found by the E5 parity check): the replay history used to drop the frame before the 1 s
+  window. The oldest step's displacement was then 0, whereas training takes it from the previous frame of the
+  pass. It now passes that frame as `lead`, with the training window's 1e-9 s edge tolerance. Inputs now match
+  the training windows exactly at all 8 E2b sites. At 10 Hz sites such as S34 nothing changed, because the
+  extra frame was already inside the window. The S34 numbers above predate the fix.
+
 * Untuned 8-epoch models on one fold of one site; the export/latency/parity numbers are properties of the
   architecture and runtime, the replay numbers are only a demonstration of the simulator.
 * The replay feeds the served beam as the beam history, whereas the models were trained on argmax beams

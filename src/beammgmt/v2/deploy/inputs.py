@@ -8,7 +8,10 @@ observations exist, so this builds the same two tensors from lists:
   (validity flag 0 = "no fix"), exactly the training-time pad.
 
 Up to L + 1 frames are accepted so that the displacement feature of the oldest step is computed from the frame
-before it, as in training (where the displacement is a backward difference over the whole table).
+before it, as in training (where the displacement is a backward difference over the whole table). ``lead`` = 1 marks
+the first frame as that displacement-only frame explicitly: training takes the displacement from the previous frame
+of the pass even when that frame lies outside the 1 s history window (a gap, or a rate below 9 frames per second),
+so the replay passes it with ``lead`` = 1 and it never becomes a history step.
 """
 
 from __future__ import annotations
@@ -24,17 +27,20 @@ from beammgmt.v2.pipeline.sites import SEQ_LEN
 
 def build_model_inputs(
     beam_hist: Sequence[int], positions: Arr | Sequence[Sequence[float]], gps_valid: Sequence[bool] | Arr,
-    seq_len: int = SEQ_LEN,
+    seq_len: int = SEQ_LEN, lead: int = 0,
 ) -> tuple[Arr, Arr]:
-    """(beam (L,), gps (L, D)) from <= L + 1 recent frames (oldest first; the last is the current frame)."""
+    """(beam (L,), gps (L, D)) from <= L + 1 recent frames (oldest first; the last is the current frame); the first
+    ``lead`` (0 or 1) frames only feed the displacement of the next one."""
     beams = np.asarray(beam_hist, dtype=np.int64)
     pos = np.nan_to_num(np.asarray(positions, dtype=np.float64).reshape(-1, 2))
     valid = np.asarray(gps_valid, dtype=bool)
     m = len(beams)
     if m == 0 or len(pos) != m or len(valid) != m:
         raise ValueError("beam_hist, positions and gps_valid must be non-empty and the same length")
+    if lead not in (0, 1) or m <= lead:
+        raise ValueError("lead must be 0 or 1 and leave at least one history frame")
     geo = geo_features(pos, valid, np.zeros(m, dtype=np.int64))  # (m, D)
-    beams, geo = beams[-seq_len:], geo[-seq_len:]
+    beams, geo = beams[lead:][-seq_len:], geo[lead:][-seq_len:]
     n = len(beams)
     out_beam = np.full(seq_len, beams[0], dtype=np.int64)
     out_beam[seq_len - n :] = beams
