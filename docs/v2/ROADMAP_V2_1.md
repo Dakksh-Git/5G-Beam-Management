@@ -125,12 +125,14 @@ met for noise injection or DAgger (DAgger: K=1 better at 5 sites, but K=3 regres
    day/night session split. About 8-10 GPU-hours.
 2. **Faithful BM-Case2 with a fixed Set B** (8 or 16 uniformly spaced beams measured every occasion as input).
    Inputs are always measured, so there is no exposure bias by construction. About 1 GPU-day.
-3. **Life-cycle management layer.** A JSON sidecar per ONNX model (model ID, site, calibration, codebook, Δ,
+3. **Life-cycle management layer.** *Done 2026-11-10* (`deploy/lcm.py`, `deploy/session.py`,
+   `scripts/v2_lcm_sidecars.py`; DEPLOYMENT.md section 5). A JSON sidecar per ONNX model (model ID, site, calibration, codebook, Δ,
    training-data hash, parity), per-UE contexts, an applicability check at load, and a fallback ladder model →
    tracker → hold + refresh → full sweep.
-4. **Live demo mode.** A client streams a drive frame by frame to the Docker service and shows measured latency;
+4. **Live demo mode.** *Done 2026-11-10* (README, Demo). A client streams a drive frame by frame to the Docker service and shows measured latency;
    static mode stays the default.
-5. **Claims as tests.** Tests that read `outputs/v2/*.json` and assert the README/MODEL_CARD headline numbers.
+5. **Claims as tests.** *Done 2026-11-10* (`tests/v2/test_claims.py`; it caught a rounding error: E8b's
+   union-vs-tracker contrast is −0.49 dB, not −0.50). Tests that read `outputs/v2/*.json` and assert the README/MODEL_CARD headline numbers.
 
 ## 3. Rules for this phase
 

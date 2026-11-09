@@ -156,6 +156,54 @@ python scripts/v2_serve.py --model outputs/v2/e5/models/S34/ft_2_seed0.int8.onnx
 
 The beam-only models are served with `requires_gps=False` (detected from the ONNX inputs by `v2_serve.py`).
 
+### Per-UE closed loop (`session.py`, added 2026-11-10)
+
+`/predict` is stateless: the client sends the history. The recommended policy, the E8 union hybrid, is stateful
+(its tracker learns an offset from every sweep), so the service also runs one closed loop per UE:
+
+* `POST /ue/{id}/decide` `{"t_s": 12.3}` (the time of the occasion to serve) returns
+  `{"beams", "k", "confidence", "fallback", "reason", "level", "frame", "latency_ms"}`.
+* `POST /ue/{id}/report` `{"position": [e, n], "gps_valid": true, "swept": {"12": 3.1e-6, ...}}` gives the UE's fix
+  at that occasion (metres east/north of the BS, rotated by the service) and the **observed** powers of every swept
+  beam. Without `swept` the occasion counts as unmeasured: the previous beam is kept, as in the replay.
+* `DELETE /ue/{id}` ends a session. Idle sessions expire after 60 s, at most 10 000 at once.
+
+A session keeps the UE's history as a growing `replay.Drive` and calls the **same strategy objects** the replay
+evaluated. It reproduces the replay exactly:
+* **Unit tests** (`tests/v2/test_deploy_session.py`) cover the union hybrid, the fixed-K model, the tracker and
+  hold + refresh, under C0 and C1, with an unmeasurable frame and a GPS gap.
+* **Real models and drives** (`scripts/v2_lcm_sidecars.py --verify`): the session with the deployed models
+  serves exactly E8's `hybu:K3` beams on the first E7 test drive of all 13 scenarios under C1 (0 mismatches;
+  recorded in each sidecar).
+* **Measured latency:** in the demo's live mode, `decide` took 2.0 ms p50 and 3.5 ms p95 inside the service, and
+  11 ms p50 round trip from the browser, on a laptop CPU.
+
+### Model life-cycle management (`lcm.py`, `scripts/v2_lcm_sidecars.py`, added 2026-11-10)
+
+Every deployed ONNX file has a JSON sidecar `<model>.json` (schema `beammgmt.lcm/1`). It holds:
+* identity: model id, SHA-256, architecture, inputs, window, GPS width, codebook, horizon;
+* scope: site, and per scenario the calibration and the tracker gain;
+* provenance: protocol, adaptation cost, data-manifest hash, code commit;
+* parity: E5, and the session-vs-replay check;
+* the evaluated C1 losses at the site, and the recommended policy.
+
+At start `v2_serve.py` checks the model against its sidecar: the file hash, codebook size, window, ONNX inputs, GPS
+width, and that `--scenario` lies inside the model's site. It then picks the highest level of the **fallback
+ladder** the artefacts support:
+
+| Level | Needs | Policy |
+|---|---|---|
+| `hybu` (default) | applicable model + scenario calibration | E8 union hybrid, K=3 |
+| `model` | applicable model | `ft_2` fixed K=3 |
+| `tracker` | scenario calibration only | E7 self-calibrating tracker, K=3 |
+| `hold` | nothing | hold ±1 + full sweep every 10 frames (E7) |
+
+A model that fails its check is never used: the ladder steps down, and `/predict` answers with a full sweep (reason
+`model_inapplicable`). `--require-sidecar` refuses to start without a sidecar. `/health` reports the sidecar
+identity, the check result and the chosen level. Per frame, a missing history or an invalid model input is still
+a full sweep, exactly as evaluated. A per-frame step-down (for example to hold on a GPS outage) was not evaluated
+and is not done.
+
 ### Docker (CPU)
 
 The repo `Dockerfile` builds a CPU image with the `dev` and `serve` extras. Data and outputs are not copied in;
@@ -175,6 +223,17 @@ Checked 2026-11-09 with Docker Desktop 4.98 (engine 29.9.2, WSL 2):
 * the service, run in the container with `S34/ft_2_seed0.int8.onnx` mounted and `--monitor loss`, answered
   `/health`, `/predict` (K=3, about 4 ms), a malformed body (full sweep, reason `no_history`), `/feedback` and
   `/metrics`.
+
+Checked again 2026-11-10 with image `beammgmt:v2.1` (2.38 GB), built from the life-cycle branch, with the models
+mounted read-only:
+* **Union hybrid.** `--scenario S34 --require-sidecar` passed the sidecar check and served the union hybrid per UE
+  (`/ue/car7/decide` + `/report`, 40 frames). `decide` took 1.07 ms p50 and 1.83 ms p95 inside the container; the
+  only fallback was the first frame (`no_history`).
+* **Ladder.** The same S34 model started with `--scenario S9` was refused ("scenario S9 is outside the model's site
+  S34"). The ladder stepped down to `hold` (S34's sidecar has no S9 calibration for the tracker), and `/predict`
+  answered with a full sweep, reason `model_inapplicable`.
+* **Windows.** The Docker CLI needs `C:\Program Files\Docker\Docker\resources\bin` on `PATH` (for
+  `docker-credential-desktop`). From Git Bash, `MSYS_NO_PATHCONV=1` keeps `-v ...:/models` intact.
 
 ## 6. Limitations
 

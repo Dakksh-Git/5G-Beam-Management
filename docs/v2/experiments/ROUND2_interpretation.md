@@ -184,7 +184,7 @@ Design: `E8b_union_confirm.md`.
 | Contrast (C1, pooled) | Mean | Adjusted CI | Verdict |
 |---|---|---|---|
 | `hybu:K3 − ft_2:K3` | −0.12 dB | [−0.28, +0.05] | not worse (upper bound below δ = 0.1 dB) |
-| `hybu:K3 − trk:K3` | −0.50 dB | [−0.96, −0.22] | better (Holm p = 0.0004) |
+| `hybu:K3 − trk:K3` | −0.49 dB | [−0.96, −0.22] | better (Holm p = 0.0004) |
 
 Pooled C1 loss: union 0.44 dB, `ft_2` 0.57 dB, tracker 0.94 dB. Under C0 the union is also better than the tracker
 (−0.20 dB) and unresolved against `ft_2` (−0.025 dB).
