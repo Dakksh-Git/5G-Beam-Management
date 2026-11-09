@@ -414,6 +414,6 @@ fixed K ≤ 8 reaches its coverage there.
   adapts to that automatically: at az_s7, where the model is weak, it escalates almost to a full sweep (0.68).
 
 **Consequence.** A stated coverage guarantee is achievable on real drives with audit-only feedback, but it costs
-2-5 times the beams of a fixed K that happens to reach the same coverage. Its practical role is a **safety layer**:
+1.1-3.9 times the beams of a fixed K that happens to reach the same coverage. Its practical role is a **safety layer**:
 it detects sites where the predictor is weak and pays for coverage there. It is not a cheaper default. The union
 hybrid at K=3 (coverage 0.52-0.97) remains the recommended operating point where the per-site loss is acceptable.

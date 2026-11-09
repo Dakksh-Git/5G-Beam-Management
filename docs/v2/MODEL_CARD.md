@@ -88,7 +88,7 @@ quantisation):**
   * Feed it filtered positions. Independent per-fix noise of 0.5 m per axis costs the union hybrid 0.45 dB (the
     model alone 1.0 dB), because velocity is taken from successive fixes. A constant 1 m bias costs about 0.1 dB.
 * **Coverage guarantee (E11):** if a stated coverage is required, wrap the model in adaptive conformal inference
-  with periodic audit sweeps (valid at 8/8 sites). It costs 2-5 times the beams of a fixed K with the same coverage.
+  with periodic audit sweeps (valid at 8/8 sites). It costs 1.1-3.9 times the beams of a fixed K with the same coverage.
 * **Do not deploy at K=1 with beam-history input (E10).** In closed loop the model trusts served beams as if they
   were the true best (exposure bias). At K=1 a GPS-only model is better at 7 of 8 sites. DAgger and noise-injected
   training did not fix this without regressing at K=3.
