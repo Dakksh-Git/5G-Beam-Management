@@ -85,8 +85,87 @@ inside ±0.01 dB. The gap at K=1 grows with the horizon:
   89 / 144 / 46 / 153.5° against 86 / 143 / 49-40 / 154°.
 * **Hold:** hold on the E2 frames equals hold on the standalone site windows exactly.
 
-**Next:** E2b repeats this with 8 sites (S1-S9, S31-S34), with more and more varied training sites. It was
-pre-registered on 2026-11-08 and started on 2026-11-09.
+## E2b: unseen site, 8 sites (protocol B, pre-registered 2026-11-08, run 2026-11-09)
+
+Same design as E2, with S1-S8 added. A held-out site's model is trained on the other 7 sites. Calibration is per
+scenario. The flags were fixed in advance: tempe_s3_s4 and az_s7 have unreliable GPS calibration.
+
+**Family T, calibrated `tf_beam_gps` vs hold at equal K (12 tests per site, Holm):**
+
+| Held-out site | Transfers | Unresolved | Worse |
+|---|---|---|---|
+| tempe_s31 (S1, S2, S31) | 11 | 1 (0.1 s, K=1) | 0 |
+| tempe_s3_s4 (flagged) | 12 | 0 | 0 |
+| tempe_s5 | 12 | 0 | 0 |
+| tempe_s6 | 11 | 1 (0.1 s, K=1) | 0 |
+| az_s7 (flagged) | 11 | 1 (2 s, K=1) | 0 |
+| tempe_mcallister_s8s9 | 12 | 0 | 0 |
+| S32+S33 | 7 | 5 (K=1 at 0.5-2 s; 2 s, K=3 and K=5) | 0 |
+| S34 | 9 (every cell from 0.5 s on) | 3 (0.1 s) | 0 |
+
+* **No "worse" cell at any of the 8 sites** (85 transfers, 11 unresolved).
+* At the two flagged sites, the transfers are counted as the rule says, but GPS calibration there is
+  unreliable. The secondary family agrees: at tempe_s3_s4, calibrated is worse than zero-shot in 11 of 12 cells.
+* **Pooled claim (reading rule: all sites must agree in sign).** All 8 point estimates favour the model in 7
+  of 12 cells: 0.1 s K=5, all of 0.5 s, and K=3 and K=5 at 1 s and 2 s. The sign disagrees at K=1 for 0.1 s
+  (S34), 1 s and 2 s (S32+S33), and at 0.1 s K=3 (S34). Nothing is pooled beyond that sign count.
+
+**Family G, gap vs the E1 model, on the E1 site's own frames:**
+
+| E1 site | Gap | Unresolved | K=1 gap across horizons |
+|---|---|---|---|
+| S31 (in tempe_s31) | 12 | 0 | 0.08-1.00 dB |
+| S9 (in tempe_mcallister_s8s9) | 12 | 0 | 0.29-6.11 dB |
+| S32+S33 | 9 | 3 (all of 0.1 s) | 0.01-1.29 dB |
+| S34 | 5 | 7 (0.1 s K=5, all of 0.5 s and 1 s) | 0.05-0.38 dB |
+
+* No cell shows "no measurable gap", which needs a CI within ±0.01 dB. The 10 unresolved cells have small
+  point estimates (0.001-0.05 dB), but their CIs are wider than ±0.01 dB.
+* Family G is not available at the four sites without an E1 model, as fixed in advance.
+
+**Context only: E2 (3 training sites) vs E2b (7). Not a pre-registered contrast.** The test frames differ
+slightly, because E2b drops each scenario's first pass. The training set also changes in size as well as in
+variety, so the two effects cannot be separated.
+
+| Held-out | E2 family T (transfers / unresolved / worse) | E2b family T | E2 K=1 gap | E2b K=1 gap |
+|---|---|---|---|---|
+| S9 / s8s9 | 9 / 0 / 3 | 12 / 0 / 0 | 2.7-4.8 dB | 0.29-6.11 dB |
+| S31 / tempe_s31 | 9 / 2 / 1 | 11 / 1 / 0 | 0.15-1.22 dB | 0.08-1.00 dB |
+| S32+S33 | 0 / 0 / 12 | 7 / 5 / 0 | 1.1-1.9 dB | 0.01-1.29 dB |
+| S34 | 5 / 5 / 2 | 9 / 3 / 0 | 0.12-0.47 dB | 0.05-0.38 dB |
+
+* All of E2's "worse" cells are gone. The biggest change is at S32+S33, which went from 12 worse to 7
+  transfers and 5 unresolved.
+* The gap shrank at S31, S32+S33 and S34 at every horizon.
+* **S9 is the exception.** Its gap fell at 0.1 s and 0.5 s (0.29 / 2.35 dB against 2.70 / 4.48 dB), but rose
+  at 1 s and 2 s (4.68 / 6.11 against 4.82 / 4.68). S9 is the most volatile site (E1), and it stays the hardest
+  to transfer to.
+
+**Secondary family (context):**
+* **Calibrated vs zero-shot GPS:**
+  * better at s8s9 (10 cells), S32+S33 (12) and tempe_s6 (3);
+  * worse at tempe_s3_s4 (11, flagged), S34 (3) and S5 and S7 (1 each).
+  * Calibration helps where the beam-vs-bearing fit is good and hurts where it is poor, as the flags
+    predicted.
+* **Calibrated `tf_beam_gps` vs GBM (both LOSO):**
+  * the learned model is better at S32+S33 (12), S34 (11), tempe_s6 (12) and tempe_s5 (7);
+  * **GBM is better at s8s9 (10 cells worse).**
+* **`tf_beam` vs hold at S32+S33:** 12 worse in E2; 1 worse, 1 tie and 10 unresolved in E2b.
+
+**Calibration sanity:** the boresight-equivalent matches the label-based note estimate to within 4° for
+S1, S2, S5, S6, S7, S9, S31, S32, S33 and S34. It is off by 7° at S4, 9° at S8 and **24° at S3**
+(flagged). Hold on the E2b frames equals hold on the standalone site windows exactly at all 32 site × horizon
+cells, and the full sweep scores 0 dB.
+
+**Reading:**
+* With 7 diverse training sites, a model never trained on the held-out site beats hold in 85 of 96 cells.
+  The other 11 are unresolved, and none is worse.
+* From 0.5 s on it beats hold everywhere except at S32+S33 (K=1 at 0.5-2 s, and all of 2 s) and at az_s7
+  (2 s, K=1). S32+S33 is the flattest site, where hold is already within 1.5 dB at 2 s.
+* At sites with a reference, a site-trained model is still better at almost every horizon; the gap narrowed
+  everywhere except S9 at long horizons.
+* Per-site adaptation (TR 38.843 Case 2A) remains the obvious next experiment. It is now measured against
+  this 8-site baseline.
 
 ## E3: model changes vs the E1 `tf_beam_gps` control
 
@@ -122,9 +201,11 @@ pre-registered on 2026-11-08 and started on 2026-11-09.
 1. **Known sites:** learned predictors cut the beam-sweep overhead by 94% at ≤ 0.015 dB loss for 0.1 s. They
    beat hold clearly from 0.5 s on. They beat a well-tuned GBM clearly only where beams are
    volatile (S9).
-2. **Unseen sites:** transfer from 3 sites is poor. The models beat hold only at long horizons and not at
-   every site, and the gap to a site-trained model is 0.1-4.8 dB. This makes per-site adaptation (TR 38.843
-   Case 2A, the E3 site-adaptation curve in the plan) and E2b the most informative next steps.
+2. **Unseen sites:** transfer from 3 sites is poor (E2): the models beat hold only at long horizons and not
+   at every site. With 7 training sites (E2b), there is no "worse" cell at any of 8 held-out sites, and 85 of
+   96 cells transfer. A site-trained model is still better wherever a reference exists. The K=1 gap is up to
+   1.3 dB at three sites and up to 6.1 dB at the volatile S9. Per-site adaptation (TR 38.843 Case 2A) is the
+   next experiment.
 3. **Model changes:** none passes the bar. The one with real effects (A2) helps where beam neighbourhoods
    are flat and hurts where they are steep. That points to a site-dependent objective, which would need
    its own pre-registered experiment.
