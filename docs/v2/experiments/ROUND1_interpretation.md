@@ -167,6 +167,74 @@ cells, and the full sweep scores 0 dB.
 * Per-site adaptation (TR 38.843 Case 2A) remains the obvious next experiment. It is now measured against
   this 8-site baseline.
 
+## E4: fine-tuning on a few labelled passes of the new site (pre-registered 2026-11-09, run the same day)
+
+Design: `E4_site_adaptation.md`. The E2b model of each held-out site is fine-tuned on the first N passes of
+every scenario there (`ft_N`, N = 1, 2, 4), using one fixed recipe that was not tuned. It is compared with the
+same model without fine-tuning (`loso`, family F), and with a model trained on those passes alone
+(`scratch_N`, family R). All arms are scored on the same windows, the passes after the first 4.
+
+**Sanity:**
+* The refit base reproduces E2b exactly: a K=1 difference of 0.0000 dB in all 32 site × horizon cells.
+* The full sweep scores 0 dB, and hold matches the standalone windows.
+* Training loss falls for every arm.
+
+**Pre-registered reading rule:** a site benefits at N if it has at least 1 "adapts" cell and no "hurts" cell.
+N is recommended when at least 6 of 8 sites benefit and none is hurt.
+
+| N | Sites that benefit | Site with a "hurts" cell | Rule met |
+|---|---|---|---|
+| 1 | 6 | tempe_s5 (5 cells, up to +0.45 dB at 2 s) | no |
+| 2 | 7 (all except tempe_s6) | none | **yes, the recommended N** |
+| 4 | 7 (all except tempe_s6) | none | yes |
+
+**Recommendation (by the rule):** fine-tune on the first 2 passes of each scenario. At these sites that is
+8-91 s of labelled driving (16 s at tempe_s3_s4, 30 s at S5, 36 s at S34, 76 s at S32+S33).
+
+**Family F, `ft_N` − `loso` (K=1, examples):**
+
+| Site | N=2, 1 s | N=4, 1 s | N=4, 2 s |
+|---|---|---|---|
+| tempe_mcallister_s8s9 | −2.50 dB (4.80 → 2.30) | −2.91 dB (→ 1.89) | −3.42 dB (6.68 → 3.27) |
+| S32+S33 | −0.73 dB (0.94 → 0.22) | −0.77 dB | −1.33 dB |
+| tempe_s3_s4 (flagged) | −0.64 dB | −0.99 dB | −1.09 dB |
+| tempe_s31 | −0.54 dB | −0.61 dB | −0.91 dB |
+| tempe_s5 | −0.37 dB | −0.62 dB | −1.17 dB |
+| S34 | −0.11 dB | −0.20 dB | −0.41 dB |
+
+* **Gains grow with N and with the horizon.** At 0.1 s they are small: 0.02-0.06 dB at S31, S5, S32+S33 and
+  S34; 0.2-0.5 dB at S8S9 and S3/S4.
+* **tempe_s6 resolves nothing:** 8 test passes and 446-537 windows; the point estimates are mostly negative
+  at N=4.
+* **az_s7 (flagged):** only the 2 s cells and a few K=3/5 cells adapt.
+* **N=1 can hurt:** at tempe_s5, with 1 pass of 105 frames, fine-tuning made the model worse.
+
+**Family R, `ft_N` − `scratch_N`:** pretraining on other sites helps.
+* It is better in all 36 cells at tempe_s31, S5, S32+S33 and S34, and in 29 of 36 at S8S9.
+* Scratch is better in a few cells at the flagged sites and at S8S9 with N=1: 7 at az_s7 (5 of them at N=1),
+  4 at S3/S4, and 5 at S8S9 N=1.
+* The scratch models memorise their few passes: their training loss falls to about 0.002-0.06. This
+  comparison is about the fixed scratch recipe only.
+
+**Context only: `ft_4` vs the site-trained E1 model, on matched frames (unadjusted CIs).** The E1 model was
+trained on about 80% of the site's passes, which is far more than A_4.
+* **S32+S33 and S34:** `ft_4` is level with or better than the E1 model.
+  * Every CI contains 0 or lies below 0. Examples: S34, 1 s, K=1: −0.18 dB [−0.30, −0.05]; S32+S33, 2 s, K=3:
+    −0.07 [−0.14, −0.02].
+  * A plausible reason, not tested: `ft_4` starts from 7 other sites, and these sites have flat beam
+    neighbourhoods.
+* **S31:** a gap remains, 0.03-0.40 dB at K=1.
+* **S9:** a gap remains, 0.08-1.59 dB at K=1. This is down from 0.29-6.11 dB without fine-tuning (E2b), but
+  the frames differ slightly.
+
+**Reading:**
+* A model trained on other sites, then fine-tuned on about 2 passes of the new site, is the recommended
+  deployment recipe under the pre-registered rule.
+* It closes most of the transfer gap. It reaches the site-trained model at the two flattest sites. At the
+  most volatile site (S9) it more than halves the remaining gap at 1-2 s.
+* The recipe was fixed in advance and not tuned, so a tuned one may do better. Any tuning would need its
+  own design.
+
 ## E3: model changes vs the E1 `tf_beam_gps` control
 
 **Adoption rule:** an arm needs ≥ 1 improving cell at ≥ 3 of 4 sites, and must never be significantly worse.
@@ -206,6 +274,10 @@ cells, and the full sweep scores 0 dB.
    96 cells transfer. A site-trained model is still better wherever a reference exists. The K=1 gap is up to
    1.3 dB at three sites and up to 6.1 dB at the volatile S9. Per-site adaptation (TR 38.843 Case 2A) is the
    next experiment.
-3. **Model changes:** none passes the bar. The one with real effects (A2) helps where beam neighbourhoods
+3. **Adaptation (E4):** fine-tuning the cross-site model on the first 2 passes of each new scenario (8-91 s
+   of labelled driving) meets the pre-registered rule: 7 of 8 sites benefit and none is hurt. Gains grow with
+   the horizon, up to 3.4 dB at S8S9. With 4 passes, it is level with or better than the site-trained model
+   at S32+S33 and S34 (context only). One pass can hurt (tempe_s5).
+4. **Model changes:** none passes the bar. The one with real effects (A2) helps where beam neighbourhoods
    are flat and hurts where they are steep. That points to a site-dependent objective, which would need
    its own pre-registered experiment.
