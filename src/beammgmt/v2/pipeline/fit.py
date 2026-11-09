@@ -117,6 +117,25 @@ def run_learned(
     log.info("%s budgets per fold %s (%.0fs)", name, budgets.tolist(), secs["select"])
 
     t0 = time.perf_counter()
+    eng, rep = refit(name, table, inp, folds, budgets, n_seeds, device, arm, loss_table)
+    secs["refit"] = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
+    test_sets = [folds[f].test for f in range(len(folds))]
+    pos, fold_id, scores = predict_sets(eng, table, test_sets, rep, n_seeds)
+    secs["predict"] = time.perf_counter() - t0
+    del eng, table
+    if device.startswith("cuda"):
+        torch.cuda.empty_cache()
+    return CellResult(scores, pos, fold_id, np.arange(n_seeds), budgets, np.array(grid), losses, secs)
+
+
+def refit(
+    name: str, table: Any, inp: WindowInputs, folds: list[Fold], budgets: Arr, n_seeds: int, device: str,
+    arm: str | None = None, loss_table: Any = None,
+) -> tuple[Any, list[tuple[int, int]]]:
+    """Stage 2. One replica per (fold, seed), trained on the fold's training windows for its budget, all in ONE
+    ``BatchedTrainer`` (replica order: folds, then seeds). Returns (engine, [(fold, seed)] per replica)."""
     models, sets, epochs, seeds, rep = [], [], [], [], []
     for fd in folds:
         for s in range(n_seeds):
@@ -130,19 +149,19 @@ def run_learned(
     first, last = float(np.nanmean(fit_res.train_loss[0])), float(np.nanmean(fit_res.train_loss[-1]))
     log.info("%s[%s] refit train loss, first -> last epoch: %.4f -> %.4f", name, arm, first, last)
     _cuda_sync(device)
-    secs["refit"] = time.perf_counter() - t0
+    return eng, rep
 
-    t0 = time.perf_counter()
-    test_sets = [folds[f].test for f, _ in rep]
-    _, out = eng.predict(table, test_sets, return_logits=True, which="final")
-    pos = np.concatenate([fd.test for fd in folds])
-    fold_id = np.concatenate([np.full(len(fd.test), fd.fold) for fd in folds])
+
+def predict_sets(
+    eng: Any, table: Any, test_sets: list[Arr], rep: list[tuple[int, int]], n_seeds: int,
+) -> tuple[Arr, Arr, Arr]:
+    """Stage 3. Final-epoch logits of replica (f, s) on ``test_sets[f]``. Returns (window positions, fold of each
+    position, (S, n, 64) scores), positions concatenated in fold order."""
+    _, out = eng.predict(table, [test_sets[f] for f, _ in rep], return_logits=True, which="final")
+    pos = np.concatenate(test_sets)
+    fold_id = np.concatenate([np.full(len(t), f) for f, t in enumerate(test_sets)])
     scores = np.zeros((n_seeds, len(pos), NUM_BEAMS), dtype=np.float32)
-    start = np.concatenate([[0], np.cumsum([len(fd.test) for fd in folds])]).astype(int)
+    start = np.concatenate([[0], np.cumsum([len(t) for t in test_sets])]).astype(int)
     for (f, s), (logits, _tgt) in zip(rep, out, strict=True):
         scores[s, start[f] : start[f + 1]] = logits.float().cpu().numpy()
-    secs["predict"] = time.perf_counter() - t0
-    del eng, models, table
-    if device.startswith("cuda"):
-        torch.cuda.empty_cache()
-    return CellResult(scores, pos, fold_id, np.arange(n_seeds), budgets, np.array(grid), losses, secs)
+    return pos, fold_id, scores
