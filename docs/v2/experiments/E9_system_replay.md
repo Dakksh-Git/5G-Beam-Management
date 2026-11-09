@@ -181,3 +181,24 @@ the replay.
   * `deploy/nr_system.py` (numerology, cost, UCI, SE, GPS degradation);
   * `pipeline/runner_e9.py`;
   * `scripts/v2_run_e9.py`.
+
+## 10. Amendment 1 (2026-11-09, after the smoke run, before the full run)
+
+**Problem found in the smoke run.**
+* Under the delay model, frames j ≤ d of every drive have no position at all (j = 0 is a full sweep in every cell).
+* This is an artefact of cutting the data into passes: a real UE has fixes from before a pass starts.
+* Those frames force full sweeps. In the smoke run this raised overhead by 1.85 pp at d = 2, so the 1 pp overhead
+  rule of §6 would have failed every arm at every d ≥ 1 for this reason alone. It would also have mixed winner's-curse
+  full sweeps into the loss.
+
+**Change.**
+* For a cell with delay d, frames j ≤ d of every drive are excluded from both sides of the contrast: the cell, and its
+  exact-GPS reference (or `hold_local_n1+refresh10` for "GPS still pays").
+* The exclusion applies to the loss and to the overhead. d = 0 cells exclude frame 0, which is a full sweep in every
+  arm.
+* To support this, the replay now records the beams measured at every frame (`DriveResult.frame_swept`). Nothing else
+  in the replay changes.
+
+**Unchanged.** Everything else: δ, the 1 pp rule, the reading rules and the cells.
+
+**Disclosure.** The smoke numbers (A_2 passes, cell (2, 1)) were seen. They are not analysed and are not cited.

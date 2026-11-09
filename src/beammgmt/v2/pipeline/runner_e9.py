@@ -156,7 +156,7 @@ def replay_grid(job: GridJob) -> dict[str, Any]:
                 for d in drives:
                     r = replay_drive(d, st, rcfg)
                     rows.append({**r.as_dict(), "beams_swept": r.beams_swept, "eval_frames": r.eval_frames,
-                                 "eval_loss": r.eval_loss, "eval_served": r.eval_served, "scenario": spec.scenario,
+                                 "eval_loss": r.eval_loss, "eval_served": r.eval_served, "frame_swept": r.frame_swept, "scenario": spec.scenario,
                                  **secondary(d, r, spec.noise_floor)})
     return {"site": job.site, "cond": job.cond, "group": job.group, "seconds": time.perf_counter() - t0, "cells": res}
 
@@ -234,13 +234,20 @@ def load_grid(cfg: E9Config, site: str, cond: str) -> dict[str, Any] | None:
     return {"site": site, "results": results}
 
 
-def _overhead(rep: dict[str, Any]) -> dict[str, tuple[float, float]]:
-    """(seed-mean beams swept, frames) per base strategy."""
-    acc: dict[str, list[tuple[float, float]]] = {}
+def _swept(rep: dict[str, Any]) -> dict[str, Arr]:
+    """Seed-mean beams measured at every frame (drives concatenated, drive order) per base strategy."""
+    acc: dict[str, list[Arr]] = {}
     for name, rows in rep["results"].items():
-        acc.setdefault(_strategy_base(name)[0], []).append((float(sum(r["beams_swept"] for r in rows)),
-                                                           float(sum(r["n_frames"] for r in rows))))
-    return {k: (float(np.mean([x[0] for x in v])), v[0][1]) for k, v in acc.items()}
+        acc.setdefault(_strategy_base(name)[0], []).append(
+            np.concatenate([np.asarray(r["frame_swept"], np.float64) for r in rows]))
+    return {k: np.mean(np.stack(v), 0) for k, v in acc.items()}
+
+
+def _frame_index(rep: dict[str, Any]) -> tuple[Arr, Arr]:
+    """(frame index of every frame, frame index of every scored frame), drives concatenated in replay order."""
+    rows = next(iter(rep["results"].values()))
+    return (np.concatenate([np.arange(r["n_frames"]) for r in rows]),
+            np.concatenate([np.asarray(r["eval_frames"], np.int64) for r in rows]))
 
 
 def regression(cfg: E9Config, site: str, rep: dict[str, Any]) -> dict[str, Any]:
@@ -261,12 +268,42 @@ def regression(cfg: E9Config, site: str, rep: dict[str, Any]) -> dict[str, Any]:
     return {"checked": True, "identical": out, "all_identical": all(out.values())}
 
 
+@dataclass
+class _Pooled:
+    """Grid frames pooled over sites: pass of every scored frame, frame index of every scored frame and of every
+    frame, per-key losses and per-frame sweep counts."""
+
+    g: Arr
+    j: Arr
+    fj: Arr
+    loss: dict[str, Arr]
+    swept: dict[str, Arr]
+
+    def over(self, key: str, d: int) -> float:
+        m = self.fj > d
+        return float(self.swept[key][m].sum() / (m.sum() * NUM_BEAMS))
+
+    def contrast(self, a: str, b: str, d: int, seed: int, n_tests: int) -> dict[str, Any]:
+        m = self.j > d
+        la, lb, g = self.loss[a][m], self.loss[b][m], self.g[m]
+        ps = S.paired_contrast(la, lb, g, np.random.default_rng(seed), N_BOOT)
+        lo, hi = _boot_ci(la - lb, g, np.random.default_rng(seed + 500_000), ALPHA / n_tests)
+        return {"loss_db": float(la.mean()), "ref_loss_db": float(lb.mean()), "mean_db_diff": ps.mean,
+                "ci_lo": ps.ci_lo, "ci_hi": ps.ci_hi, "ci_adj_lo": lo, "ci_adj_hi": hi,
+                "p": float((ps.p * N_BOOT + 1) / (N_BOOT + 1)), "frames": int(m.sum()),
+                "overhead": self.over(a, d), "ref_overhead": self.over(b, d)}
+
+
 def grid_analysis(cfg: E9Config, u: Universe) -> dict[str, Any]:
+    """Pooled grid contrasts. Amendment 1 (pre-registration section 10): for a cell with delay d, frames j <= d of every
+    drive are excluded from the loss and the overhead of both sides of the contrast."""
     out: dict[str, Any] = {"conds": {}, "regression": {}, "cells": [c.key for c in cfg.cells]}
     for ci, cond in enumerate(GRID_CONDS):
         G: list[Arr] = []
+        J: list[Arr] = []
+        FJ: list[Arr] = []
         L: dict[str, list[Arr]] = {}
-        ov: dict[str, list[tuple[float, float]]] = {}
+        W: dict[str, list[Arr]] = {}
         per_site: dict[str, Any] = {}
         for s in cfg.sites:
             rep = load_grid(cfg, s, cond)
@@ -275,43 +312,41 @@ def grid_analysis(cfg: E9Config, u: Universe) -> dict[str, Any]:
             if cond == "C1":
                 out["regression"][s] = regression(cfg, s, rep)
             f = site_frames(u, rep)
+            fj, ej = _frame_index(rep)
             G.append(f.groups)
+            J.append(ej)
+            FJ.append(fj)
             for k, v in f.loss.items():
                 L.setdefault(k, []).append(v)
-            for k, bf in _overhead(rep).items():
-                ov.setdefault(k, []).append(bf)
+            for k, w in _swept(rep).items():
+                W.setdefault(k, []).append(w)
             per_site[s] = {k: {"loss_db": float(v.mean()), "overhead": f.pooled[k]["overhead"]} for k, v in f.loss.items()}
         if not G:
             continue
-        g = np.concatenate(G)
+        g, j, fj = np.concatenate(G), np.concatenate(J), np.concatenate(FJ)
         loss = {k: np.concatenate(v) for k, v in L.items()}
-        over = {k: sum(x[0] for x in v) / (sum(x[1] for x in v) * NUM_BEAMS) for k, v in ov.items()}
+        swept = {k: np.concatenate(v) for k, v in W.items()}
+
+        pz = _Pooled(g, j, fj, loss, swept)
         cells = [c for c in cfg.cells if c != ZERO]
         arms: dict[str, Any] = {}
         for ai, arm in enumerate(GRID_ARMS):
             b = f"{arm}@{ZERO.key}"
             rows = []
             for i, c in enumerate(cells):
-                a = f"{arm}@{c.key}"
-                ps = S.paired_contrast(loss[a], loss[b], g, np.random.default_rng(SEED_BOOT + 1000 * ci + 100 * ai + i), N_BOOT)
-                lo, hi = _boot_ci(loss[a] - loss[b], g, np.random.default_rng(SEED_BOOT + 50_000 + 1000 * ci + 100 * ai + i), ALPHA / len(cells))
-                dov = over[a] - over[b]
-                rows.append({"cell": c.key, "d": c.d, "sigma": c.sigma, "mode": c.mode, "loss_db": float(loss[a].mean()),
-                             "mean_db_diff": ps.mean, "ci_lo": ps.ci_lo, "ci_hi": ps.ci_hi, "ci_adj_lo": lo, "ci_adj_hi": hi,
-                             "p": float((ps.p * N_BOOT + 1) / (N_BOOT + 1)), "overhead": over[a], "d_overhead": dov,
-                             "tolerated": bool(hi < DELTA_DB and dov <= OVERHEAD_TOL)})
-            arms[arm] = {"base_loss_db": float(loss[b].mean()), "base_overhead": over[b], "cells": rows,
+                r = pz.contrast(f"{arm}@{c.key}", b, c.d, SEED_BOOT + 1000 * ci + 100 * ai + i, len(cells))
+                r["d_overhead"] = r["overhead"] - r["ref_overhead"]
+                r["tolerated"] = bool(r["ci_adj_hi"] < DELTA_DB and r["d_overhead"] <= OVERHEAD_TOL)
+                rows.append({"cell": c.key, "d": c.d, "sigma": c.sigma, "mode": c.mode} | r)
+            arms[arm] = {"base_loss_db": float(loss[b].mean()), "base_overhead": pz.over(b, -1), "cells": rows,
                          "budget": budget(rows)}
         pays = []
         ref = f"{REF}@{ZERO.key}"
         for i, c in enumerate(cfg.cells):
-            a = f"hybu:K3@{c.key}"
-            ps = S.paired_contrast(loss[a], loss[ref], g, np.random.default_rng(SEED_BOOT + 20_000 + 1000 * ci + i), N_BOOT)
-            lo, hi = _boot_ci(loss[a] - loss[ref], g, np.random.default_rng(SEED_BOOT + 70_000 + 1000 * ci + i), ALPHA / len(cfg.cells))
-            pays.append({"cell": c.key, "mean_db_diff": ps.mean, "ci_adj_lo": lo, "ci_adj_hi": hi, "overhead": over[a],
-                         "ref_overhead": over[ref], "gps_pays": bool(hi < DELTA_DB)})
+            r = pz.contrast(f"hybu:K3@{c.key}", ref, c.d, SEED_BOOT + 20_000 + 1000 * ci + i, len(cfg.cells))
+            pays.append({"cell": c.key} | r | {"gps_pays": bool(r["ci_adj_hi"] < DELTA_DB)})
         out["conds"][cond] = {"passes": int(len(np.unique(g))), "frames": int(len(g)), "ref_loss_db": float(loss[ref].mean()),
-                              "ref_overhead": over[ref], "arms": arms, "gps_pays": pays, "per_site": per_site}
+                              "ref_overhead": pz.over(ref, -1), "arms": arms, "gps_pays": pays, "per_site": per_site}
     out["summary"] = grid_summary(out)
     return out
 
