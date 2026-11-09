@@ -54,7 +54,11 @@
 * With 4 passes it is level with or better than the site-trained model at S32+S33 and S34 (context, not a
   test).
 
-**Closed-loop deployment (E5):** see `E5_results_DRAFT.md`, as served beams feed back into the input.
+**Closed-loop deployment (E5):** the setup is INT8 on the CPU, served-beam history, and 555 held-out drives.
+* The fine-tuned model sweeping its top 3 or 5 beams beats hold + local sweep at the same K at all 8 unseen sites:
+  22 of 24 cells are better and none is worse.
+* Examples at K=3: 0.05 dB against 5.44 dB at S8S9, and 0.02 against 0.21 dB at S34.
+* The untuned adaptive policy sweeps 5.7-9.6% of the beams for 0.015-0.47 dB, at every site except az_s7.
 
 ## Known limitations and failure modes
 
@@ -67,10 +71,15 @@
   unresolved, not absent.
 * **Recipes are not tuned.** The fine-tuning recipe (lr 1e-4, 200 steps) and the deployment operating point
   (mass 0.9, k_max 16, min_conf 0.15) were fixed in advance and never tuned.
-* **Training is open-loop.** The model is trained on true best-beam histories but deployed on served-beam
-  histories. E5 measures the cost of this.
+* **Do not deploy with K = 1.** The model is trained on true best-beam histories but deployed on served-beam
+  histories. With a single beam, one miss corrupts the next input. In E5, the closed-loop K=1 loss is
+  0.86-4.1 dB, against 0.08-0.49 dB open loop. At K ≥ 3 the closed-loop loss stays close to the open-loop
+  value.
+* **az_s7 is not served well** by any predictor (5 Hz, 36% link frames). The best non-full strategy loses
+  1.7 dB with 54% outage.
 * **Drift monitor:** its input-feature drift alarms (PSI on range or speed) false-alarm on single drives, so
-  it is shipped flagging only on the realised loss.
+  it is shipped flagging only on the realised loss. In E5 even that latches at some sites, raising the
+  overhead to about 0.6 at tempe_s31. It needs recalibration before use.
 * **Not modelled in the data:** no measurement noise, beam-switch cost or latency. Swept powers are taken as
   exact.
 * **Data scope:** one testbed family (DeepSense 6G, Arizona), daytime and nighttime drives, vehicles only. No
