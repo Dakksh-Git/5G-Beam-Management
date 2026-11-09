@@ -203,3 +203,172 @@ Pooled C1 loss: union 0.44 dB, `ft_2` 0.57 dB, tracker 0.94 dB. Under C0 the uni
 * It needs no per-site choice and no tuned parameter.
 * It is the recommended default. Use `ft_2` alone where beams change fastest (S8S9-like sites) if a per-site choice
   is possible.
+
+## E10: exposure bias (pre-registered 2026-11-09)
+
+**Setup**
+* Pre-registration: `E10_exposure_bias.md`. Code: commit 180c781. Results: `outputs/v2/e10/e10_results.json`,
+  `E10_results_DRAFT.md`.
+* Same drives, harness and conditions as E7: 555 test drives, lag 1, C0 exact and C1 realistic.
+* Arms: the E5 `ft_2` (control); `gps_2`, a GPS-only model with no beam history, LOSO base plus the `ft_2`
+  fine-tune; `noise_2`, trained on histories with closed-loop-like errors; `dagger_2`, 3 rounds of the model's own
+  closed-loop histories. 3 seeds each, labels from the same two adaptation passes.
+
+**Checks**
+* Re-running the `ft_2` recipe from the saved E5 base reproduces the E4 logits exactly (maximum difference 0.0) at
+  all 8 sites.
+* The replayed `ft_2` and `hybu` arms equal E5/E7/E8 per drive.
+
+**RR1 (mechanism): exposure bias supported, 8 of 8 sites.**
+* With genie histories (open loop), `ft_2` beats the GPS-only model at K=1 at every site. Examples: S31 0.18 vs
+  1.28 dB; S32+S33 0.08 vs 0.16 dB.
+* Deployed closed loop, `ft_2:K1` is never better than `gps_2:K1`:
+  * the GPS-only model is better at 7 sites (C0);
+  * it is unresolved at S3/S4.
+* So the K=1 collapse comes from the beam-history input: the model trusts a served beam as if it were the true best.
+* At K=1 the model serves a beam other than the true best on 21-89% of adaptation-pass frames (median 69%; first
+  DAgger rollout). That is how far deployment drifts from training.
+
+**RR2 (mitigation, C1): neither fix meets the rule.**
+
+| Fix | Practically better at K=1 (needs ≥ 5) | Not worse at K=3 (needs ≥ 7) | Mitigates |
+|---|---|---|---|
+| `dagger_2` | 5 sites: S31, S5, S8S9, S32+S33, S34 | 4 sites | no |
+| `noise_2` | 3 sites | 6 sites | no |
+
+DAgger fails on the K=3 condition: it is practically worse at S8S9 (+0.64 dB), and S3/S4, S5 and az_s7 are
+unresolved with an adjusted upper bound above δ. Training on its own mistakes makes the model rely less on the history, and at S8S9, where the beam moves
+fastest, that history is exactly what K=3 needs.
+
+**C1 losses (dB, seeds averaged; context for the rules above):**
+
+| Site | ft_2 K1 | gps_2 K1 | noise_2 K1 | dagger_2 K1 | ft_2 K3 | gps_2 K3 | noise_2 K3 | dagger_2 K3 |
+|---|---|---|---|---|---|---|---|---|
+| tempe_s31 | 2.79 | 1.26 | 1.85 | 1.53 | 0.76 | 0.70 | 0.48 | 0.57 |
+| tempe_s3_s4 | 2.76 | 2.52 | 2.78 | 2.69 | 1.53 | 1.91 | 1.48 | 1.59 |
+| tempe_s5 | 2.65 | 1.01 | 2.13 | 1.79 | 0.67 | 0.75 | 0.46 | 0.67 |
+| tempe_s6 | 3.76 | 1.08 | 1.68 | 1.59 | 1.35 | 0.83 | 0.87 | 0.84 |
+| az_s7 | 3.20 | 2.87 | 3.21 | 3.18 | 2.96 | 2.58 | 2.98 | 3.00 |
+| S8S9 | 4.00 | 3.17 | 3.87 | 3.42 | 0.65 | 1.95 | 1.31 | 1.29 |
+| S32+S33 | 1.67 | 0.16 | 0.63 | 0.26 | 0.36 | 0.14 | 0.26 | 0.17 |
+| S34 | 1.02 | 0.24 | 0.77 | 0.67 | 0.23 | 0.17 | 0.20 | 0.20 |
+
+**Observations outside the reading rules (exploratory, not citable as results):**
+* **The best K=1 policy is the GPS-only model.** At K=1 the memoryless model has the lowest C1 point estimate of
+  all four arms at every site. A one-beam deployment should not feed served beams back into a model.
+* **The GPS-only model is also competitive at K=3 under C1.** It has the lowest K=3 loss at S6, az_s7, S32+S33 and
+  S34. There was no pre-registered `gps_2:K3` contrast, so this is a hypothesis for a later test, not a finding.
+* **DAgger inside the union hybrid (`hybud:K3`).** Lower than E8's `hybu:K3` at 5 sites (C1), higher at 3. No
+  rule was set because no fix mitigated, and the recommended policy is unchanged.
+* **Recovery time is not informative.** The median is 1-3 frames for every arm.
+
+**Consequence.** The roadmap's claim 4 ("first diagnosis and mitigation of exposure bias") holds only in half:
+* the diagnosis is supported: a matched memoryless control isolates the history input;
+* the tested mitigations do not pass. Within the same label budget, DAgger trades K=1 gains for K=3 regressions at
+  fast-beam sites.
+
+The deployed K=3 union hybrid already limits the damage, because the tracker's beam does not depend on the model's
+history.
+
+## E9: 3GPP-timed system replay (pre-registered 2026-11-09)
+
+**Setup**
+* Pre-registration: `E9_system_replay.md`, with two amendments (§10, §11). Code: commits e97dda4, af022f5 and the
+  amendment-2 commit. Results: `outputs/v2/e9/e9_results.json`, `E9_results_DRAFT.md`.
+* Same 555 test drives as E7, lag 1.
+* Two 3GPP mappings:
+  * **NW-UL**, the faithful one (DeepSense measures the uplink): condition C1u, 1 dB measurement error, no report
+    quantisation;
+  * **UE-DL**, emulated: condition C1, 1 dB error plus NR L1-RSRP.
+* GPS grid: delay 0-10 frames × white error 0-5 m per axis, plus two constant-bias cells, pooled over sites.
+
+**Regression.** Grid cell (0, 0) under C1 equals E7/E8 per drive at all 8 sites.
+
+### Reading rules
+
+**RR1, network-side placement: supported with a loss.**
+* At the Rel-17 commercial operating point (1 frame = 100 ms delay; 0.5 m white error per axis ≈ 1 m at 90%),
+  `hybu:K3` loses +0.41 dB against exact GPS (C1u; not tolerated). It still beats the GPS-free hold ± 1 + refresh 10
+  by 0.75 dB (adjusted CI upper bound −0.59 dB; corrected reference −0.71, upper bound −0.55) at lower overhead.
+* The verdict is the same under the corrected delay reference (amendment 2).
+* The error, not the delay, causes the loss (next point).
+
+**RR2, GPS budget.**
+
+*Error (d = 0, unaffected by the amendments).* Under white error, no GPS-using arm with memory tolerates even 0.5 m:
+
+| Arm | Penalty at 0.5 m white error (C1u) | Tolerates 0.5 m? |
+|---|---|---|
+| `hybu:K3` | +0.45 dB | no |
+| `ft_2:K3` | +1.01 dB | no |
+| `trk:K3` | +0.79 dB | no |
+| memoryless pointer `geo:K3` | 0.00 dB | yes |
+
+The pointer only degrades from 1 m (+0.07 dB) upward. The models and the tracker use velocity from successive fixes,
+and white error of σ at 10 Hz is velocity noise of about 14σ m/s.
+
+A **constant** (correlated) error of 1 m costs:
+
+| Arm | C1u | C1 |
+|---|---|---|
+| `hybu:K3` | +0.09 dB | +0.10 dB |
+| `ft_2:K3` | +0.12 dB | +0.13 dB |
+| `trk:K3` | +0.01 dB | +0.03 dB (tolerated under C1) |
+
+Real positioning error is mostly correlated over seconds, so the white grid is a worst case.
+
+*Delay.* The pre-registered contrasts (amendment 1) were confounded in favour of delay (see amendment 2). The
+**corrected, post-hoc** budgets:
+
+| Arm | d* (C1u / C1) | Loss at d = 10 frames, 1 s (C1u) |
+|---|---|---|
+| `hybu:K3` | 1 / 1 frame | +0.55 dB |
+| `ft_2:K3` | 0 / 0 | +1.20 dB |
+| `trk:K3` | 0 / 1 | +0.18 dB |
+| `geo:K3` | 0 / 0 | +1.72 dB |
+
+Under the pre-registered (confounded) contrasts `hybu` had d* = 2 and the tracker d* = 10. Those numbers are not
+used.
+
+**RR3, robustness (C1u, `trk:K3` vs `ft_2:K3`): "tracker more robust" by the rule, in both versions.**
+* In the corrected version this rests on one tolerated cell (d = 2) against none, so it is a weak ordering.
+* The descriptive picture is clearer: at long delays the tracker loses far less than the model (+0.18 vs +1.20 dB at
+  1 s), because its online offset absorbs a stale position.
+* Under white error the tracker and the model are both fragile.
+
+### Cost in 3GPP units (descriptive; formulas fixed in §8)
+
+**Airtime.**
+* At FR2 120 kHz, a full 64-beam sweep every 100 ms costs 0.57% of the OFDM symbols per UE.
+* A K=3 set with its fallbacks (3.97 beams per occasion) costs 0.035%.
+* The saving is about 0.5% of airtime per UE, as finding F7 estimated.
+
+**Crossover with a shared DL sweep.** A UE-specific predicted set (3.97 symbols) is cheaper than one shared CSI-RS
+sweep up to N\* = 16 UEs, and than a shared SSB sweep (4 symbols per beam) up to 64.
+
+**UCI (UE-DL).** A UE-side model needs 27 bits and about 2 report rounds per occasion, against 43 bits and 1 round for
+a 4-beam full-sweep report. Prediction does not save uplink control bits.
+
+**Latency.** The model's inference (0.61 ms p95) dominates a K=3 occasion. A full 64-beam sweep spans about 0.75 ms.
+Both are below 1 ms against a 100 ms update, so latency does not discriminate, as expected.
+
+**Net relative spectral efficiency** (offset +10 dB, pooled; the full sweep is shared, other arms UE-specific):
+
+| Mapping | Period | Highest net SE |
+|---|---|---|
+| NW-UL | 100 ms | full sweep at 1-4 UEs; `hybu:K3` from 16 UEs (0.923 vs 0.879) |
+| NW-UL | 20 ms | `hybu:K3` from 4 UEs |
+| UE-DL | 100 ms | the shared full sweep at every N |
+| UE-DL | 20 ms | `hybu:K3` only at 1-4 UEs |
+
+Under realistic measurement the full sweep's own loss is 0.33 dB (C1u) and 0.55 dB (C1), the winner's curse.
+
+**Consequence.** Beam prediction pays, in 3GPP terms, where each UE needs its own sweep: the faithful uplink mapping
+with tens of UEs per cell, or short periodicities. In the downlink a shared broadcast sweep is hard to beat. The
+network side can host the model at 100 ms position latency. It cannot take position fixes with independent metre-level
+noise: positions must be filtered before use, or the error must be correlated (bias-like), which costs about 0.1 dB at
+1 m.
+
+**Exploratory, not citable.** A few forced full sweeps at the start of a drive lower the tracker's loss by
+0.31-0.73 dB (C1u, amendment-2 references). The tracker's offset initialisation is its weakest part, which is a
+candidate improvement to test under a new pre-registration.

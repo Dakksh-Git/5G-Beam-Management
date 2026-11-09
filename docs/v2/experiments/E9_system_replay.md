@@ -202,3 +202,25 @@ the replay.
 **Unchanged.** Everything else: δ, the 1 pp rule, the reading rules and the cells.
 
 **Disclosure.** The smoke numbers (A_2 passes, cell (2, 1)) were seen. They are not analysed and are not cited.
+
+## 11. Amendment 2 (2026-11-09, POST HOC: written after the full results were seen)
+
+**Problem.** Amendment 1 removed frames j ≤ d from the scoring. In those frames the delayed system has no position
+and does a full sweep. Arms that learn from full sweeps carry that information into later frames, while the
+exact-GPS reference never had those sweeps. The comparison therefore favoured delay. It showed up as an implausible
+*gain* for the tracker under delay (−0.58 dB at d = 5, C1u).
+
+**Diagnosis (exploratory).** Exact GPS with the same forced full sweeps at frames 1..d had a tracker loss of
+0.567 dB, against 0.722 dB with a 5-frame delay and 1.298 dB with plain exact GPS. The start-up sweeps, not the
+delay, made the difference.
+
+**Correction.** For a cell with d > 0 the reference becomes exact GPS **plus forced full sweeps at frames 1..d**
+(`d{d}_s0_fs`, the `ForcedStart` wrapper). That holds for each arm and for the hold ± 1 + refresh 10 reference of
+"GPS still pays". The same rules (§6-§7) are applied to these corrected contrasts.
+
+**What stands.**
+* d = 0 cells (error only, white and bias) are unaffected; their pre-registered results stand.
+* For delay cells, both versions are reported:
+  * the pre-registered (amendment 1) result;
+  * the corrected result, labelled **post hoc**.
+* The corrected delay budgets are not confirmatory.
