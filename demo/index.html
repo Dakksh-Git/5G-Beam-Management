@@ -13,7 +13,7 @@
     <span class="mark" aria-hidden="true"></span>
     <div>
       <h1>Predictive Beam Management</h1>
-      <p>Multimodal viewer · 60 GHz, 64-beam codebook</p>
+      <p>Beam + GPS predictor · 60 GHz, 64-beam codebook · camera, LiDAR and radar shown as context only</p>
     </div>
   </div>
   <div class="controls">
@@ -68,17 +68,17 @@
     <div class="tools"><button class="chip" id="beammode">Show linear</button></div>
   </section>
   <section class="panel">
-    <h2>LiDAR <span class="sub" id="lidarsub"></span></h2>
+    <h2>LiDAR <span class="sub" id="lidarsub"></span><span class="sub">· context only, not a model input</span></h2>
     <div class="body chart"><canvas id="lidar"></canvas></div>
     <div class="tools" id="lidartools"></div>
   </section>
   <section class="panel">
-    <h2>Range–angle map <span class="sub">moving targets</span></h2>
+    <h2>Range–angle map <span class="sub">moving targets · context only, not a model input</span></h2>
     <div class="body chart"><canvas id="ra"></canvas></div>
     <div class="tools note" id="ranote"></div>
   </section>
   <section class="panel">
-    <h2>Range–Doppler map <span class="sub">all reflectors</span></h2>
+    <h2>Range–Doppler map <span class="sub">all reflectors · context only, not a model input</span></h2>
     <div class="body chart"><canvas id="rd"></canvas></div>
     <div class="tools note" id="rdnote"></div>
   </section>

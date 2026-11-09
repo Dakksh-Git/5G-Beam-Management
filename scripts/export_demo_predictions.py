@@ -41,10 +41,13 @@ ROOT = Path(__file__).resolve().parents[1]
 BUNDLE_SITE = {"scenario9": ("S9", "tempe_mcallister_s8s9"), "scenario31": ("S31", "tempe_s31")}
 LABELS = {
     "hold_local_n1": "Hold + local sweep (K=3), baseline",
+    "hold_local_n2": "Hold + local sweep (K=5), baseline",
     "loso_K3": "Model from 7 other sites, top 3",
     "ft_2_K3": "Fine-tuned on 2 passes, top 3 (recommended)",
     "ft_2_adaptive": "Fine-tuned, adaptive K with fallback",
+    "ft_2_K1": "Fine-tuned, top 1 only (fails in closed loop)",
 }
+SEEDS = (0, 1, 2)
 
 
 class Recorder:
@@ -104,6 +107,11 @@ def main() -> None:
         rcfg = ReplayConfig(noise_floor=nf, lag=1)
         sc_ft = OnnxScorer(model_path(cfg, site, FT, 0, ".int8.onnx"))
         sc_lo = OnnxScorer(model_path(cfg, site, "loso", 0, ".int8.onnx"))
+        seed_scorers = {(arm, sd): OnnxScorer(model_path(cfg, site, arm, sd, ".int8.onnx"))
+                        for arm in (FT, "loso") for sd in SEEDS}
+        e2b = json.loads((ROOT / "outputs" / "v2" / "e2b" / "e2_results.json").read_text())
+        hz01 = [h for h in e2b["sites"][site]["horizons"].values() if float(h["horizon"]) == H][0]
+        hier = [r for r in hz01["models"]["hier_8x8"] if r.get("k") == 1][0]["mean_db_loss"]
         for entry in man["passes"]:
             uid = num * 1_000_000 + int(entry["seq"])
             if uid not in test_uids:
@@ -115,10 +123,17 @@ def main() -> None:
             drive = drives_from_table(tab, np.array([uid]))[0]
             strategies = {
                 "hold_local_n1": Recorder(Hold(1)),
+                "hold_local_n2": Recorder(Hold(2)),
                 "loso_K3": Recorder(Adaptive(sc_lo, PolicyConfig(k_min=3, k_max=3, min_conf=0.0), "loso_K3"), sc_lo),
                 "ft_2_K3": Recorder(Adaptive(sc_ft, PolicyConfig(k_min=3, k_max=3, min_conf=0.0), "ft_2_K3"), sc_ft),
                 "ft_2_adaptive": Recorder(Adaptive(sc_ft, PolicyConfig(**OP_A), "ft_2_adaptive"), sc_ft),  # type: ignore[arg-type]
+                "ft_2_K1": Recorder(Adaptive(sc_ft, PolicyConfig(k_min=1, k_max=1, min_conf=0.0), "ft_2_K1"), sc_ft),
             }
+            # the same model strategies with each of the 3 seeds (summaries only): the page shows seed 0 per frame
+            seed_policies = {"loso_K3": ("loso", PolicyConfig(k_min=3, k_max=3, min_conf=0.0)),
+                             "ft_2_K3": (FT, PolicyConfig(k_min=3, k_max=3, min_conf=0.0)),
+                             "ft_2_adaptive": (FT, PolicyConfig(**OP_A)),  # type: ignore[arg-type]
+                             "ft_2_K1": (FT, PolicyConfig(k_min=1, k_max=1, min_conf=0.0))}
             # beam -> compass bearing from the BS, by inverting the scenario's first-pass calibration (E2b):
             # beam = a sin(bearing - theta) + b  =>  bearing = theta + asin((beam - b) / a), clipped to the codebook span
             c = u.features.calibrations[sc]
@@ -131,6 +146,11 @@ def main() -> None:
             out: dict[str, Any] = {"uid": uid, "site": site, "csv_index": [int(x) for x in tab.row[rows]],
                                    "best": [int(np.nanargmax(np.where(np.isnan(r), -np.inf, r))) for r in p],
                                    "link": [bool(x) for x in drive.link], "strategies": {},
+                                   "snr_db": [round(float(10 * np.log10(max(b_, 1e-30) / nf)), 2) for b_ in best],
+                                   "seeds": "per-frame decisions are INT8 seed 0; summary_seeds gives seeds 0, 1, 2",
+                                   "reference": {"hier_8x8_loss_db": float(hier), "hier_8x8_overhead": 16 / 64,
+                                                 "note": "E2b, 0.1 s, open loop; wide beams emulated as the mean of 8 "
+                                                         "narrow beams (optimistic); memoryless, so valid closed loop"},
                                    "beam_to_bearing": {"theta_deg": float(np.degrees(c.theta)), "b": float(c.b), "a": float(c.a),
                                                        "check_median_abs_deg_true_beam_vs_user": float(np.median(err))}}
             for key, rec in strategies.items():
@@ -144,6 +164,10 @@ def main() -> None:
                     row["loss_db"] = round(float(10 * np.log10(best[j] / p[j, srv])), 3) if np.isfinite(p[j, srv]) and p[j, srv] > 0 else None
                     row["swept"] = sw[:16]  # a full sweep is stored as its first 16 beams; n_swept keeps the count
                 out["strategies"][key] = {"label": LABELS[key], "frames": rec.rows, "summary": res.as_dict()}
+                if key in seed_policies:
+                    arm, pol = seed_policies[key]
+                    out["strategies"][key]["summary_seeds"] = [
+                        replay_drive(drive, Adaptive(seed_scorers[(arm, sd)], pol, key), rcfg).as_dict() for sd in SEEDS]
             (Path(a.bundle) / scen / entry["dir"] / "pred.json").write_text(json.dumps(out))
             entry["prediction"] = "pred.json"
             s = out["strategies"]

@@ -14,6 +14,12 @@ Request body of ``/predict`` (history oldest first, the last entry is the newest
 
 ``beams`` are the beams the system SERVED (best of what it swept); ``positions`` are metres east/north of the
 base station. A beam-only model ignores positions.
+
+Position frame: the E5 models were trained on positions rotated to the scenario's calibrated boresight
+(``siteagnostic.rotate_positions`` with ``Calibration.boresight_rad``), not on raw east/north. Pass
+``boresight_deg`` (the scenario's stored calibration, ``outputs/v2/e2b/e2_results.json`` -> ``calibration``) and the
+service rotates the east/north positions itself. ``boresight_deg=None`` means the client already sends positions in
+the model's frame (the tests' untrained models, or a client that applies the calibration).
 """
 
 from __future__ import annotations
@@ -28,6 +34,7 @@ import numpy as np
 from fastapi import Body, FastAPI
 from pydantic import BaseModel
 
+from beammgmt.v2.pipeline.siteagnostic import rotate_positions
 from beammgmt.v2.pipeline.sites import SEQ_LEN
 
 from .inputs import build_model_inputs
@@ -66,14 +73,15 @@ class ServiceState:
 
     def __init__(
         self, model_path: str | Path, policy: PolicyConfig, monitor: Monitor | None = None,
-        seq_len: int = SEQ_LEN, model_name: str = "",
+        seq_len: int = SEQ_LEN, model_name: str = "", boresight_deg: float | None = None,
     ) -> None:
         self.scorer = OnnxScorer(model_path)
+        self.boresight_deg = boresight_deg
         # no monitor by default: E6 (docs/v2/experiments/E6_drift_monitor.md) did not validate one, so a drift
         # fallback is opt-in (pass a monitor, or --monitor in scripts/v2_serve.py)
         self.policy, self.monitor, self.seq_len = policy, monitor, seq_len
         self.model_name = model_name or Path(model_path).name
-        self.lock = threading.Lock()
+        self.lock = threading.Lock()  # counters and the monitor (its update is not thread-safe)
         self.n_requests = 0
         self.n_fallback = 0
         self.fallback_reasons: dict[str, int] = {}
@@ -92,15 +100,22 @@ class ServiceState:
             assert req.beams is not None
             pos: Any = req.positions if self.policy.requires_gps else [[0.0, 0.0]] * len(req.beams)
             valid: Any = req.gps_valid if self.policy.requires_gps else [True] * len(req.beams)
-            b, g = build_model_inputs([int(x) for x in req.beams], pos, [bool(v) for v in valid], self.seq_len)
+            flags = [bool(v) for v in valid]
+            if self.policy.requires_gps and self.boresight_deg is not None:
+                pos = rotate_positions(np.asarray(pos, dtype=np.float64), np.asarray(flags, dtype=bool),
+                                       math.radians(self.boresight_deg)).tolist()
+            b, g = build_model_inputs([int(x) for x in req.beams], pos, flags, self.seq_len)
             scores = self.scorer(b, g)
-            force = "drift" if self.monitor is not None and self.monitor.drifting else ""
+            with self.lock:
+                force = "drift" if self.monitor is not None and self.monitor.drifting else ""
             dec = decide(scores, self.policy, force_reason=force)
             has_track = req.positions is not None and len(req.positions) > 1
             if self.monitor is not None and has_track and np.isfinite(dec.confidence):
                 p = np.nan_to_num(np.asarray(req.positions, dtype=np.float64))
-                self.monitor.update({"range_m": float(np.hypot(*p[-1])),
-                                     "step_m": float(np.hypot(*(p[-1] - p[-2]))), "confidence": dec.confidence})
+                with self.lock:
+                    self.monitor.update({"range_m": float(np.hypot(*p[-1])),
+                                         "step_m": float(np.hypot(*(p[-1] - p[-2]))),
+                                         "confidence": dec.confidence})
         ms = (time.perf_counter() - t0) * 1e3
         with self.lock:
             self.n_requests += 1
@@ -120,8 +135,10 @@ class ServiceState:
         loss = float(10.0 * np.log10(max(best, 1e-30) / max(powers[fb.top1], 1e-30)))
         if self.monitor is None:
             return {"accepted": True, "loss_db": loss, "drifting": False, "monitor": "off"}
-        self.monitor.update({"loss_db": loss})
-        return {"accepted": True, "loss_db": loss, "drifting": self.monitor.drifting}
+        with self.lock:
+            self.monitor.update({"loss_db": loss})
+            drifting = self.monitor.drifting
+        return {"accepted": True, "loss_db": loss, "drifting": drifting}
 
     def metrics(self) -> dict[str, Any]:
         with self.lock:
@@ -145,11 +162,12 @@ class ServiceState:
 
 def create_app(
     model_path: str | Path, policy: PolicyConfig | None = None, monitor: Monitor | None = None,
-    seq_len: int = SEQ_LEN, model_name: str = "",
+    seq_len: int = SEQ_LEN, model_name: str = "", boresight_deg: float | None = None,
 ) -> FastAPI:
-    """Build the app around an ONNX file. ``policy.requires_gps`` must match the exported model's inputs."""
+    """Build the app around an ONNX file. ``policy.requires_gps`` must match the exported model's inputs.
+    ``boresight_deg``: see the module docstring (position frame)."""
     pol = policy or PolicyConfig()
-    state = ServiceState(model_path, pol, monitor, seq_len, model_name)
+    state = ServiceState(model_path, pol, monitor, seq_len, model_name, boresight_deg)
     app = FastAPI(title="beam-prediction service", version="0.1")
     app.state.service = state
 
@@ -157,6 +175,8 @@ def create_app(
     def health() -> dict[str, Any]:
         return {"status": "ok", "model": state.model_name, "inputs": state.scorer.input_names,
                 "num_beams": pol.num_beams, "seq_len": seq_len, "monitor": state.monitor is not None,
+                "positions": (f"east/north, rotated by boresight {state.boresight_deg:.2f} deg"
+                              if state.boresight_deg is not None else "model frame (no rotation)"),
                 "drifting": state.monitor is not None and state.monitor.drifting}
 
     @app.post("/predict")

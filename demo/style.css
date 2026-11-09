@@ -11,9 +11,9 @@
   --bar: #8a9bb0;
   --chip: #edf0f4;
   --plot-bg: #0d1117;
-  --ok: #2f9e6e;
-  --warn: #d9a21b;
-  --bad: #d64545;
+  --ok: #0072b2;
+  --warn: #c98a00;
+  --bad: #d55e00;
   --na: #c3cad3;
   color-scheme: light;
 }
@@ -31,9 +31,9 @@
     --bar: #56657a;
     --chip: #19212b;
     --plot-bg: #0d1117;
-    --ok: #3fbf86;
+    --ok: #56b4e9;
     --warn: #e6b740;
-    --bad: #ff6b6b;
+    --bad: #f07d3c;
     --na: #3a4553;
     color-scheme: dark;
   }
@@ -51,9 +51,9 @@
   --bar: #56657a;
   --chip: #19212b;
   --plot-bg: #0d1117;
-  --ok: #3fbf86;
+  --ok: #56b4e9;
   --warn: #e6b740;
-  --bad: #ff6b6b;
+  --bad: #f07d3c;
   --na: #3a4553;
   color-scheme: dark;
 }
@@ -124,7 +124,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 #lidar { cursor: grab; touch-action: none; }
 #lidar:active { cursor: grabbing; }
 .tools { display: flex; gap: 6px; margin-top: 6px; min-height: 26px; align-items: center; flex-wrap: wrap; }
-.tools.note { color: var(--muted); font-size: 11px; }
+.tools.note { color: var(--muted); font-size: 12px; }
 #map .leaflet-container { background: var(--plot-bg); }
 
 .decision {
@@ -138,7 +138,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   display: grid; grid-template-columns: minmax(220px, 1.1fr) minmax(0, 2.4fr) minmax(200px, 1fr);
   gap: 8px 16px; align-items: center; margin-top: 6px;
 }
-.dec-now, .dec-total { font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.5; }
+.dec-now, .dec-total { font-size: 13px; font-variant-numeric: tabular-nums; line-height: 1.5; }
 .dec-now b, .dec-total b { font-weight: 600; }
 .dec-time { min-width: 0; }
 #timeline { width: 100%; height: 26px; display: block; cursor: pointer; border-radius: 4px; }
@@ -165,10 +165,11 @@ footer { margin-top: 14px; color: var(--muted); font-size: 12px; }
   .panel.wide { grid-column: auto; }
 }
 
-.note { color: var(--muted); font-size: 11px; }
+.note { color: var(--muted); font-size: 12px; }
 
-/* Wide, tall-enough screens: the whole dashboard fits one view, like an instrument panel. */
-@media (min-width: 1101px) and (min-height: 600px) {
+/* Wide, tall screens (>= 860 px): the whole dashboard fits one view, like an instrument panel. Shorter screens,
+   e.g. a 1280x720 projector, scroll instead, so the charts keep a readable size. */
+@media (min-width: 1101px) and (min-height: 860px) {
   body { height: 100vh; display: flex; flex-direction: column; padding-bottom: 8px; }
   .bar { flex: none; }
   .decision { flex: none; }
@@ -178,3 +179,5 @@ footer { margin-top: 14px; color: var(--muted); font-size: 12px; }
   .panel .body img { object-fit: contain; }
   footer { flex: none; margin-top: 8px; }
 }
+
+.dec-total .note, .dec-now .note { display: block; line-height: 1.35; margin-top: 2px; }

@@ -12,7 +12,9 @@ const S = {
   beamDb: true, lidarScr: false,
   pred: null, predRow: [], strategy: 'ft_2_K3', predNote: '',
   view3d: { yaw: -Math.PI / 2, pitch: 0.95, zoom: 1 },
+  loadSeq: 0, passSeq: null,  // loadSeq: only the latest scenario/pass load may write state (no stale overwrite)
 };
+const FEW_SCORED = 20;  // a test drive with fewer scored (link) frames is flagged as near-empty
 
 // ---------- colour map (viridis) ----------
 const VIRIDIS = ['#440154', '#482878', '#3e4989', '#31688e', '#26828e', '#1f9e89', '#35b779', '#6ece58', '#b5de2b', '#fde725'];
@@ -135,26 +137,38 @@ async function boot() {
 }
 
 async function loadScenario(i) {
-  S.entry = S.index.scenarios[i];
-  S.manifest = await getJSON(`data/${S.entry.manifest}`);
+  const seq = ++S.loadSeq;
+  const entry = S.index.scenarios[i];
+  const manifest = await getJSON(`data/${entry.manifest}`);
+  if (seq !== S.loadSeq) return;  // a newer selection superseded this one
+  S.entry = entry; S.manifest = manifest;
   S.base = `data/${S.entry.scenario}/`;
   const m = S.manifest;
-  $('pass').innerHTML = m.passes.map((p, j) => `<option value="${j}">${p.seq} · ${p.frames} frames</option>`).join('');
-  $('ranote').textContent = `Static clutter removed. Range: ${m.radar.range_note}.`;
+  const kind = (p) => (p.prediction ? 'test drive' : 'calibration / fine-tune');
+  $('pass').innerHTML = m.passes.map((p, j) => `<option value="${j}">${p.seq} · ${p.frames} frames · ${kind(p)}</option>`).join('');
+  $('ranote').textContent = `Static clutter removed. Range: ${m.radar.range_note}. 4 receive antennas: about 29° native ` +
+    'angular resolution (the heatmap is interpolated).';
   $('rdnote').textContent = m.radar.doppler_mps_per_bin
     ? `Zero-Doppler line = static scene. ${m.radar.doppler_mps_per_bin.toFixed(3)} m/s per bin.`
     : 'Zero-Doppler line = static scene. Doppler in bins (chirp period not published).';
   setupLidarTools();
-  await loadPass(0);
+  // open on the first test drive (pass 1 only calibrates and fine-tunes the model, so it has no predictions)
+  const first = Math.max(0, m.passes.findIndex((p) => p.prediction));
+  $('pass').value = String(first);
+  await loadPass(first, seq, true);
 }
 
-async function loadPass(j) {
+async function loadPass(j, seq = ++S.loadSeq, midDrive = false) {
   pause();
-  const entry = S.manifest.passes[j];
-  const dir = `${S.base}${entry.dir}/`;
+  const manifest = S.manifest, base = S.base;
+  const entry = manifest.passes[j];
+  const dir = `${base}${entry.dir}/`;
   const [fj, ra, rd, li] = await Promise.all([
     getJSON(`${dir}frames.json`), getBin(`${dir}ra.bin`), getBin(`${dir}rd.bin`), getBin(`${dir}lidar.bin`),
   ]);
+  const pred = entry.prediction ? await getJSON(`${dir}${entry.prediction}`) : null;
+  if (seq !== S.loadSeq) return;  // the user picked another pass or scenario while this one was loading
+  S.passSeq = entry.seq;
   S.frames = fj.frames;
   S.ra = new Uint8Array(ra);
   S.rd = new Uint8Array(rd);
@@ -168,16 +182,21 @@ async function loadPass(j) {
     S.lidarOffsets.push(starts);
   }
   S.imgs = S.frames.map((_, k) => { const im = new Image(); im.src = `${dir}img/${k}.jpg`; return im; });
-  S.pred = null; S.predRow = []; S.predNote = entry.prediction_note || 'no predictions exported for this pass';
-  if (entry.prediction) {
-    S.pred = await getJSON(`${dir}${entry.prediction}`);
-    const at = new Map(S.pred.csv_index.map((c, i) => [c, i]));
+  S.pred = pred; S.predRow = []; S.predNote = entry.prediction_note || 'no predictions exported for this pass';
+  if (pred) {
+    const at = new Map(pred.csv_index.map((c, i) => [c, i]));
     S.predRow = S.frames.map((f) => (at.has(f.index) ? at.get(f.index) : -1));
   }
   setupStrategies();
   $('frame').max = S.frames.length - 1;
   mapPass();
-  setFrame(0);
+  let k0 = 0;
+  if (midDrive && pred) {  // start mid-drive on a scored frame, where the strategies differ
+    const half = Math.floor(S.frames.length / 2);
+    const k = S.predRow.findIndex((r, i) => i >= half && r >= 0 && pred.link[r]);
+    k0 = k >= 0 ? k : 0;
+  }
+  setFrame(k0);
 }
 
 // ---------- frame + playback ----------
@@ -187,7 +206,7 @@ function setFrame(k) {
   const f = S.frames[S.k];
   $('cam').src = S.imgs[S.k].src;
   $('readout').textContent = `Frame ${S.k + 1} / ${S.frames.length} · sample ${f.index} · ${f.time}`;
-  $('camsub').textContent = `pass ${S.manifest.passes[$('pass').value].seq}`;
+  $('camsub').textContent = `pass ${S.passSeq} · context only, not a model input`;
   drawAll();
 }
 
@@ -202,10 +221,11 @@ function tick(now) {
   if (!S.playing) return;
   S.acc += now - S.lastTick; S.lastTick = now;
   const step = (S.manifest.frame_interval_s * 1000) / S.speed;
-  if (S.acc >= step) {
-    S.acc -= step;
+  if (S.acc >= step) {  // advance as many frames as real time requires (a slow redraw drops frames, not time)
+    const adv = Math.floor(S.acc / step);
+    S.acc -= adv * step;
     if (S.k >= S.frames.length - 1) { pause(); return; }
-    setFrame(S.k + 1);
+    setFrame(Math.min(S.frames.length - 1, S.k + adv));
   }
   requestAnimationFrame(tick);
 }
@@ -250,7 +270,7 @@ function drawBeams() {
     : [0, 0.25, 0.5, 0.75, 1].map((v) => ({ f: v, label: String(v) }));
   drawAxes(ctx, p, { xTicks, yTicks, xLabel: 'Beam index (1–64, as published)', yLabel: S.beamDb ? 'dB re. best beam' : 'Power / best' });
   $('beamsub').textContent = `best beam ${f.beam + 1}` + (f.relabelled ? ' · label corrected (NaN row)' : '') +
-    (d ? ` · served ${d.served + 1} (▼) · measured: ${d.n_swept < n ? 'blue' : 'all 64'}` : '');
+    (d ? ` · served ${d.served + 1} (▼) · measured: ${d.n_swept < n ? 'blue only; grey bars are the full sweep, shown for reference, not measured' : 'all 64'}` : '');
 }
 
 // ---------- beam decision (E5 closed-loop replay) ----------
@@ -290,15 +310,28 @@ function drawDecision() {
     return;
   }
   const st = S.pred.strategies[S.strategy];
-  $('decsub').textContent = `${S.pred.site} · held-out test drive · INT8 model on the CPU`;
+  $('decsub').textContent = `${S.pred.site} · held-out test drive · replayed offline (INT8 ONNX, seed 0 of 3; ` +
+    'about 0.3 ms per inference on a CPU)';
   const d = decisionAt(S.k), f = S.frames[S.k];
+  const row = S.predRow[S.k];
+  const snr = S.pred.snr_db && row >= 0 ? S.pred.snr_db[row] : null;
+  const snrTxt = snr === null ? '' : ` · best beam ${snr.toFixed(1)} dB above the noise floor`;
   if (d) {
     const cls = bucket(d, S.k).replace('--', '');
-    const loss = d.loss_db === null ? 'no measurable beam' : `<b class="${cls === 'ok' ? 'good' : cls}">${d.loss_db.toFixed(2)} dB</b> below the best`;
-    const top = d.top ? `model top 3: ${d.top.map(([b, q]) => `${b + 1} (${Math.round(q * 100)}%)`).join(', ')}<br>` : '';
+    const top = d.top ? `model top ${d.top.length}: ${d.top.map(([b, q]) => `${b + 1} (${Math.round(q * 100)}%)`).join(', ')}<br>` : '';
     const why = d.reason ? ` · <b>full sweep</b> (${d.reason.replace('_', ' ')})` : '';
-    $('decnow').innerHTML = `${top}measured <b>${d.n_swept}</b> of 64 beams${why}<br>` +
-      `served beam <b>${d.served + 1}</b>, true best <b>${f.beam + 1}</b>: ${loss}`;
+    if (!S.pred.link[row]) {
+      $('decnow').innerHTML = `${top}measured <b>${d.n_swept}</b> of 64 beams${why}<br>` +
+        `served beam <b>${d.served + 1}</b>. <span class="note">No usable link on this frame${snrTxt} ` +
+        '(a link needs at least 3 dB): the "best" beam is noise, so the frame is not scored.</span>';
+    } else {
+      const loss = d.loss_db === null ? 'no measurable beam'
+        : `<b class="${cls === 'ok' ? 'good' : cls}">${d.loss_db.toFixed(2)} dB</b> below the best`;
+      $('decnow').innerHTML = `${top}measured <b>${d.n_swept}</b> of 64 beams${why}<br>` +
+        `served beam <b>${d.served + 1}</b>, true best <b>${f.beam + 1}</b>: ${loss}<br>` +
+        `<span class="note" title="The loss of a wrong beam is bounded by this margin: at low SNR even a far-off beam ` +
+        `costs only a few dB.">${snrTxt.slice(3)} (bounds the possible loss)</span>`;
+    }
   } else {
     $('decnow').innerHTML = '<span class="note">This frame is not in the replay.</span>';
   }
@@ -316,14 +349,25 @@ function drawDecision() {
   legend.innerHTML = `<span><i style="background:${css('--ok')}"></i>≤ ${LOSS_OK} dB</span>` +
     `<span><i style="background:${css('--warn')}"></i>≤ ${LOSS_WARN} dB</span>` +
     `<span><i style="background:${css('--bad')}"></i>> ${LOSS_WARN} dB</span>` +
-    `<span><i style="background:${css('--na')}"></i>no link</span><span>underline = full-sweep fallback</span>`;
-  // pass totals: selected strategy against the hold + local baseline
-  const sm = st.summary, base = S.pred.strategies.hold_local_n1?.summary;
+    `<span><i style="background:${css('--na')}"></i>no link (not scored)</span><span>underline = full-sweep fallback</span>` +
+    '<span title="Link: best beam at least 3 dB above the noise floor. Outage: the served beam is below that.">' +
+    'link: best ≥ 3 dB above noise · outage: served below it</span>';
+  // pass totals: selected strategy, its 3-seed spread, the two hold baselines and the fixed references
+  const sm = st.summary;
   const pct = (x) => `${(100 * x).toFixed(1)}%`;
-  $('dectotal').innerHTML = `This drive, ${sm.n_frames} frames:<br>` +
+  const few = sm.n_eval < FEW_SCORED
+    ? `<br><b class="warn">Near-empty drive: only ${sm.n_eval} scored frames.</b> Its totals say little.` : '';
+  const seeds = st.summary_seeds
+    ? `<span class="note">seeds 0/1/2: ${st.summary_seeds.map((x) => x.mean_loss_db.toFixed(2)).join(' / ')} dB</span>` : '';
+  const hold = ['hold_local_n1', 'hold_local_n2'].filter((k) => k !== S.strategy && S.pred.strategies[k])
+    .map((k) => { const b = S.pred.strategies[k].summary; return `hold + local K=${k.endsWith('1') ? 3 : 5}: ${b.mean_loss_db.toFixed(2)} dB at ${pct(b.mean_overhead)}`; });
+  const ref = S.pred.reference;
+  const refs = [...hold, 'full sweep: 0 dB at 100%',
+    ref ? `hierarchical 8+8: about ${ref.hier_8x8_loss_db.toFixed(2)} dB at 25% (site average, open loop, emulated wide beams)` : ''];
+  $('dectotal').innerHTML = `This drive: <b>${sm.n_eval}</b> of ${sm.n_frames} frames scored (link frames)${few}<br>` +
     `beams measured <b>${pct(sm.mean_overhead)}</b> of a full sweep (saves ${pct(1 - sm.mean_overhead)})<br>` +
-    `mean loss <b>${sm.mean_loss_db.toFixed(2)} dB</b>, outage ${pct(sm.outage_frac)}` +
-    (base && S.strategy !== 'hold_local_n1' ? `<br><span class="note">baseline hold + local: ${base.mean_loss_db.toFixed(2)} dB at ${pct(base.mean_overhead)}</span>` : '');
+    `mean loss <b>${sm.mean_loss_db.toFixed(2)} dB</b>, outage ${pct(sm.outage_frac)}${seeds}` +
+    `<span class="note">for comparison on this drive: ${refs.filter(Boolean).join(' · ')}</span>`;
 }
 $('timeline').onclick = (e) => {
   if (!S.frames.length) return;
@@ -498,9 +542,21 @@ function initMap() {
     return;
   }
   M.map = L.map('map', { zoomControl: true, attributionControl: true });
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  const tiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 21, maxNativeZoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
   }).addTo(M.map);
+  // Leaflet can be cached while the tile server is unreachable (offline viva room): fall back to the canvas map
+  let loaded = 0, failed = 0;
+  tiles.on('tileload', () => { loaded++; });
+  tiles.on('tileerror', () => {
+    if (++failed >= 4 && loaded === 0 && M.map) {
+      M.map.remove(); M.map = null;
+      $('map').innerHTML = '<canvas id="mapcanvas"></canvas>';
+      M.canvas = $('mapcanvas');
+      if (S.frames.length) mapFrame();
+    }
+  });
+  L.control.scale({ imperial: false }).addTo(M.map);
   M.layers = L.layerGroup().addTo(M.map);
 }
 
@@ -521,7 +577,11 @@ function mapPass() {
 }
 
 // Beam direction: invert the scenario's first-pass calibration (E2b), beam = a sin(bearing - theta) + b.
-const CONE_HALF_DEG = 1.5;  // drawn half-width; about one codebook step near broadside (asin(1/45) = 1.3 deg)
+// The cone is drawn as an uncertainty sector: half-width = the drive's median calibration error (true beam vs the
+// user's GPS bearing), never less than about one codebook step. At S9 that error is 4.5-17 deg, far wider than a beam,
+// so the cones show a rough direction only; they are hidden on frames without a usable link.
+const CONE_HALF_DEG = 1.5;  // floor: about one codebook step near broadside (asin(1/45) = 1.3 deg)
+const coneHalfDeg = () => Math.max(CONE_HALF_DEG, S.pred?.beam_to_bearing?.check_median_abs_deg_true_beam_vs_user ?? 0);
 function beamBearingDeg(beam) {
   const c = S.pred && S.pred.beam_to_bearing;
   if (!c) return null;
@@ -530,7 +590,9 @@ function beamBearingDeg(beam) {
 }
 function conePoints(bearingDeg, len) {  // [east, north] metres: BS, left edge, right edge
   const at = (d) => { const r = (d * Math.PI) / 180; return [len * Math.sin(r), len * Math.cos(r)]; };
-  return [[0, 0], at(bearingDeg - CONE_HALF_DEG), at(bearingDeg + CONE_HALF_DEG)];
+  const hw = coneHalfDeg(), pts = [[0, 0]];
+  for (let i = 0; i <= 8; i++) pts.push(at(bearingDeg - hw + (2 * hw * i) / 8));
+  return pts;
 }
 function enToLatLng([e, n]) {
   const R = 6371000, lat0 = (M.bs[0] * Math.PI) / 180;
@@ -538,7 +600,7 @@ function enToLatLng([e, n]) {
 }
 function cones() {  // served beam (filled) and true best beam (outline), or [] without predictions
   const d = decisionAt(S.k);
-  if (!d) return [];
+  if (!d || !S.pred.link[S.predRow[S.k]]) return [];
   const len = 1.25 * Math.max(...S.frames.map((g) => Math.hypot(g.east, g.north)));
   return [
     { pts: conePoints(beamBearingDeg(d.served), len), served: true },
@@ -550,7 +612,7 @@ function mapFrame() {
   const f = S.frames[S.k];
   const chk = S.pred && S.pred.beam_to_bearing;
   $('mapsub').textContent = `user ${Math.hypot(f.east, f.north).toFixed(1)} m from base station` +
-    (chk ? ` · beam directions from the calibrated fit (median ${chk.check_median_abs_deg_true_beam_vs_user.toFixed(1)}° from the user's GPS bearing on this drive)` : '');
+    (chk ? ` · beam sectors approximate: ±${coneHalfDeg().toFixed(1)}°, the calibration's median error on this drive` : '');
   if (M.map) {
     M.ue.setLatLng([f.lat, f.lon]);
     M.link.setLatLngs([M.bs, [f.lat, f.lon]]);
@@ -587,11 +649,13 @@ function mapFrame() {
 // ---------- wiring ----------
 function applyTheme(t) {
   if (t) document.documentElement.setAttribute('data-theme', t);
+  if (M.map && M.ue) { M.ue.setStyle({ fillColor: css('--accent') }); M.link.setStyle({ color: css('--accent') }); }
   drawAll();
 }
 
-$('scenario').onchange = (e) => loadScenario(Number(e.target.value)).catch(report);
-$('pass').onchange = (e) => loadPass(Number(e.target.value)).catch(report);
+// blur the selects after a choice, so the arrow keys step frames instead of silently switching drives
+$('scenario').onchange = (e) => { e.target.blur(); loadScenario(Number(e.target.value)).catch(report); };
+$('pass').onchange = (e) => { e.target.blur(); loadPass(Number(e.target.value)).catch(report); };
 $('frame').oninput = (e) => { pause(); setFrame(Number(e.target.value)); };
 $('prev').onclick = () => { pause(); setFrame(S.k - 1); };
 $('next').onclick = () => { pause(); setFrame(S.k + 1); };
@@ -607,6 +671,7 @@ $('theme').onclick = () => {
   applyTheme(dark ? 'light' : 'dark');
 };
 document.addEventListener('keydown', (e) => {
+  // the frame slider handles its own arrows; a focused select keeps native keys (it is blurred after a change)
   if (['SELECT', 'INPUT'].includes(e.target.tagName) || !S.frames.length) return;
   if (e.key === ' ') { e.preventDefault(); S.playing ? pause() : play(); }
   if (e.key === 'ArrowLeft') { pause(); setFrame(S.k - 1); }

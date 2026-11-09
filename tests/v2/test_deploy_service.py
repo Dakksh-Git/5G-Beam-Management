@@ -128,6 +128,25 @@ def test_predict_valid_window(exported, name, variant):
     assert j["beams"] == top.tolist()
 
 
+def test_boresight_rotation_puts_east_north_into_the_model_frame(exported):
+    """The E5 models take positions rotated to the scenario's calibrated boresight. With ``boresight_deg`` the
+    service rotates east/north itself: its answer must equal scoring the rotated window directly, and differ from
+    scoring raw east/north (the silent frame mismatch this contract prevents)."""
+    from beammgmt.v2.pipeline.siteagnostic import rotate_positions
+    pol = PolicyConfig(min_conf=0.0, mass=0.5, k_max=12)
+    bore = 153.0
+    c = TestClient(create_app(exported["tf_beam_gps"]["fp32"], pol, seq_len=L, boresight_deg=bore))
+    j = c.post("/predict", json=GOOD).json()
+    assert not j["fallback"]
+    rot = rotate_positions(np.asarray(GOOD["positions"], float), np.asarray(GOOD["gps_valid"], bool), np.radians(bore))
+    scorer = OnnxScorer(exported["tf_beam_gps"]["fp32"])
+    s_rot = scorer(*build_model_inputs(GOOD["beams"], rot.tolist(), GOOD["gps_valid"], L))
+    s_raw = scorer(*build_model_inputs(GOOD["beams"], GOOD["positions"], GOOD["gps_valid"], L))
+    assert j["beams"] == np.argsort(-s_rot, kind="stable")[: j["k"]].tolist()
+    assert not np.allclose(s_rot, s_raw)
+    assert "153.00" in c.get("/health").json()["positions"]
+
+
 @pytest.mark.parametrize("body", [
     None, {}, [], "garbage", 7, {"beams": "abc"}, {"beams": []}, {"beams": [99], "positions": [[0, 0]], "gps_valid": [True]},
     {**GOOD, "gps_valid": [True, True, False]}, {**GOOD, "gps_age_s": 30.0}, {**GOOD, "gps_age_s": None},
