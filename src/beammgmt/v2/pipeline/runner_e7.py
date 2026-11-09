@@ -79,6 +79,8 @@ def condition_cfg(cond: str, noise_floor: float) -> ReplayConfig:
         return ReplayConfig(noise_floor=noise_floor, lag=1)
     if cond == "C1":
         return ReplayConfig(noise_floor=noise_floor, lag=1, meas_sigma_db=SIGMA_C1_DB, nr_quant=True, meas_seed=SEED_MEAS)
+    if cond == "C1u":  # E9 network-side uplink: the C1 error draw without report quantisation
+        return ReplayConfig(noise_floor=noise_floor, lag=1, meas_sigma_db=SIGMA_C1_DB, nr_quant=False, meas_seed=SEED_MEAS)
     raise ValueError(cond)
 
 
