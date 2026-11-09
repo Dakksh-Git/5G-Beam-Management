@@ -1,0 +1,103 @@
+# v2 experiment settings, one section per pre-registered experiment (docs/v2/experiments/).
+#
+# The values here are the settings the confirmatory runs used. The code constants are the ones that ran
+# (src/beammgmt/v2/pipeline/*). tests/v2/test_experiment_configs.py fails if this file and the code disagree,
+# so the file can be read and cited as the single place where the settings are listed. To change a setting
+# for a NEW experiment, write a new pre-registration first. The committed results belong to these values.
+
+common:
+  num_beams: 64
+  horizons_s: [0.1, 0.5, 1.0, 2.0]
+  window: {seq_len: 8, window_s: 1.0}           # the last <= 8 frames within 1 s
+  seeds: 3
+  link_rule_db: 3.0                             # link frame: best beam >= 3 dB above the scenario noise floor
+  training:                                     # every learned model unless an experiment overrides it
+    optimizer: adamw
+    lr: 1.0e-3
+    weight_decay: 1.0e-4
+    batch: 128
+    grad_clip: 1.0
+    schedule: cosine
+    inner_select_frac: 0.15                     # inner pass split for the epoch budget
+    inner_seed_base: 1000
+  statistics:
+    unit: pass
+    bootstrap_resamples: 5000
+    alpha: 0.05
+    multiplicity: holm_per_site
+    tie_mde_db: 0.01                            # "ties" needs the site MDE <= 0.01 dB
+
+e1:                                             # E1_protocolA_benchmark.md
+  design: docs/v2/experiments/E1_protocolA_benchmark.md
+  folds: 5
+  fold_seed: 0
+  models: [tf_gps, tf_beam, tf_beam_gps]
+  baselines: [full_sweep, hold, hier_8x8, gps_knn, gbm]
+  primary_k: [1, 2, 4]
+  sites:
+    S9: {scenarios: [S9], budget_grid: [10, 20, 40, 80]}
+    S31: {scenarios: [S31], budget_grid: [10, 20, 40, 80]}
+    S32+S33: {scenarios: [S32, S33], budget_grid: [5, 10, 20, 40, 80]}
+    S34: {scenarios: [S34], budget_grid: [5, 10, 20, 40, 80]}
+
+e2:                                             # E2_leave_one_site_out.md (E2a: the 4 E1 sites)
+  design: docs/v2/experiments/E2_leave_one_site_out.md
+  budget_grid: [5, 10, 20, 40, 80]
+  k: [1, 3, 5]
+  models: [tf_beam, tf_beam_gps_zs, tf_beam_gps_cal]
+  calibration_slope_a: 45.3                     # beams per unit sin; the codebook value
+  calibration: first pass in time (lowest pass_uid) of the held-out site, excluded from scoring
+  family_sizes: {T: 12, G: 12, S: 36}
+
+e2b:                                            # same design, 8 sites, per-scenario calibration
+  design: docs/v2/experiments/E2_leave_one_site_out.md
+  per_scenario_calibration: true
+  sites:
+    tempe_s31: [S1, S2, S31]
+    tempe_s3_s4: [S3, S4]
+    tempe_s5: [S5]
+    tempe_s6: [S6]
+    az_s7: [S7]
+    tempe_mcallister_s8s9: [S8, S9]
+    S32+S33: [S32, S33]
+    S34: [S34]
+  flagged: [tempe_s3_s4, az_s7]
+  excluded: {S35: no frame passes the 3 dB link rule}
+
+e3:                                             # E3_model_improvements.md
+  design: docs/v2/experiments/E3_model_improvements.md
+  control: tf_beam_gps
+  arms:
+    a1: {angle_tokens: true}
+    a2: {expected_db_loss: true}
+    a3: {regularise: true}
+    a4: {angle_tokens: true, expected_db_loss: true, regularise: true}
+  a2_ce_weight: 0.1
+  a3: {dropout: 0.3, weight_decay: 1.0e-2}
+  angle_frequencies: 8
+
+e4:                                             # E4_site_adaptation.md
+  design: docs/v2/experiments/E4_site_adaptation.md
+  adaptation_passes_per_scenario: [1, 2, 4]
+  fine_tune: {lr: 1.0e-4, steps: 200}
+  scratch: {lr: 1.0e-3, steps: 1000}
+  min_sites_benefit: 6
+  bootstrap_seed: 20261110
+
+e5:                                             # E5_deployment_replay.md
+  design: docs/v2/experiments/E5_deployment_replay.md
+  horizon_s: 0.1
+  lag_frames: 1
+  adaptation_passes_per_scenario: 2
+  k: [1, 3, 5]
+  hold_local_neighbours: {1: 0, 3: 1, 5: 2}
+  operating_point_A: {mass: 0.9, k_max: 16, min_conf: 0.15}
+  min_sites: 6
+  bootstrap_seed: 20261111
+
+e6:                                             # E6_drift_monitor.md
+  design: docs/v2/experiments/E6_drift_monitor.md
+  m0: {reference_size: 150, window: 300, n_bins: 5, check_every: 25, flag_streams: [loss_db]}
+  m1: {window: 30, on_db: 1.0, off_db: 0.5}
+  rule: {min_sites_rescued: 6, max_healthy_overhead_increase: 0.02, min_sites_overhead_ok: 7}
+  bootstrap_seed: 20261112

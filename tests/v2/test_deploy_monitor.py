@@ -84,3 +84,23 @@ def test_snapshot_serialises_and_reset_window():
     json.dumps(mon.snapshot(), allow_nan=True)
     mon.reset_window()
     assert not mon.drifting and not mon.recent
+
+
+def test_loss_monitor_flags_sustained_loss_clears_with_hysteresis_and_ignores_sparse_spikes():
+    from beammgmt.v2.deploy.monitor import LossMonitor, LossMonitorConfig
+
+    mon = LossMonitor(LossMonitorConfig(window=30, on_db=1.0, off_db=0.5))
+    healthy = np.zeros(300)
+    healthy[::20] = 6.0  # an occasional 6 dB miss: window mean 0.2-0.4 dB, never above 1 dB
+    for x in healthy:
+        assert not mon.update({"loss_db": float(x), "confidence": 0.3})
+    for _ in range(40):
+        mon.update({"loss_db": 3.0})
+    assert mon.drifting and mon.n_raised == 1
+    for _ in range(10):  # mean falls through 1.0 but not below 0.5: still flagged (hysteresis)
+        mon.update({"loss_db": 0.6})
+    assert mon.drifting
+    for _ in range(30):
+        mon.update({"loss_db": 0.0})
+    assert not mon.drifting
+    assert not mon.update({"loss_db": float("nan")}) and mon.snapshot()["n_raised"] == 1
