@@ -49,6 +49,7 @@ python scripts/v2_run_e2.py --design e2b --device cuda
 python scripts/v2_run_e4.py --device cuda          # needs the E2b score files
 python scripts/v2_run_e5.py --device cuda          # needs the E2b and E4 score files
 .\scripts\ci_local.ps1                             # ruff, strict mypy on v2, the full test suite
+python scripts/v2_log_mlflow.py                  # E1-E5 results into a local MLflow store (outputs/v2/mlflow.db)
 ```
 
 Engineering notes and the layout of `src/beammgmt/v2` are in `docs/v2/ENGINEERING.md`.
