@@ -1,6 +1,6 @@
 'use strict';
 // Demo dashboard: playback of an exported bundle (scripts/export_demo_bundle.py).
-// Raw-data panels only for now; see docs/DEMO_DASHBOARD_PLAN.md for the prediction layers.
+// Raw-data panels plus the E5 closed-loop predictions on test drives (scripts/export_demo_predictions.py).
 
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -10,6 +10,7 @@ const S = {
   frames: [], k: 0, ra: null, rd: null, lidar: null, lidarOffsets: [], imgs: [],
   playing: false, speed: 1, lastTick: 0, acc: 0,
   beamDb: true, lidarScr: false,
+  pred: null, predRow: [], strategy: 'ft_2_K3', predNote: '',
   view3d: { yaw: -Math.PI / 2, pitch: 0.95, zoom: 1 },
 };
 
@@ -167,6 +168,13 @@ async function loadPass(j) {
     S.lidarOffsets.push(starts);
   }
   S.imgs = S.frames.map((_, k) => { const im = new Image(); im.src = `${dir}img/${k}.jpg`; return im; });
+  S.pred = null; S.predRow = []; S.predNote = entry.prediction_note || 'no predictions exported for this pass';
+  if (entry.prediction) {
+    S.pred = await getJSON(`${dir}${entry.prediction}`);
+    const at = new Map(S.pred.csv_index.map((c, i) => [c, i]));
+    S.predRow = S.frames.map((f) => (at.has(f.index) ? at.get(f.index) : -1));
+  }
+  setupStrategies();
   $('frame').max = S.frames.length - 1;
   mapPass();
   setFrame(0);
@@ -204,7 +212,7 @@ function tick(now) {
 
 function drawAll() {
   if (!S.frames.length) return;
-  drawBeams(); drawLidar(); drawRA(); drawRD(); mapFrame();
+  drawBeams(); drawLidar(); drawRA(); drawRD(); mapFrame(); drawDecision();
 }
 
 // ---------- beam power ----------
@@ -219,18 +227,109 @@ function drawBeams() {
   const { ctx, w, h } = fit($('beams'));
   const p = plotRect(w, h);
   const bw = p.w / n;
+  const d = decisionAt(S.k);
+  const swept = d && d.n_swept < n ? new Set(d.swept) : null;
+  if (swept) {  // shade the beams this strategy measured
+    ctx.fillStyle = css('--accent2'); ctx.globalAlpha = 0.16;
+    for (const b of swept) ctx.fillRect(p.x + b * bw, p.y, bw, p.h);
+    ctx.globalAlpha = 1;
+  }
   for (let i = 0; i < n; i++) {
     const bh = vals[i] * p.h;
-    ctx.fillStyle = i === f.beam ? css('--accent') : css('--bar');
+    ctx.fillStyle = i === f.beam ? css('--accent') : (swept && swept.has(i) ? css('--accent2') : css('--bar'));
     ctx.fillRect(p.x + i * bw + 0.5, p.y + p.h - bh, Math.max(1, bw - 1), bh);
+  }
+  if (d) {  // the served beam: a marker above its bar
+    const x = p.x + (d.served + 0.5) * bw;
+    ctx.fillStyle = css('--text');
+    ctx.beginPath(); ctx.moveTo(x - 5, p.y + 1); ctx.lineTo(x + 5, p.y + 1); ctx.lineTo(x, p.y + 9); ctx.fill();
   }
   const xTicks = [1, 16, 32, 48, 64].filter((b) => b <= n).map((b) => ({ f: (b - 0.5) / n, label: String(b) }));
   const yTicks = S.beamDb
     ? [-30, -20, -10, 0].map((d) => ({ f: (d - floor) / -floor, label: String(d) }))
     : [0, 0.25, 0.5, 0.75, 1].map((v) => ({ f: v, label: String(v) }));
   drawAxes(ctx, p, { xTicks, yTicks, xLabel: 'Beam index (1–64, as published)', yLabel: S.beamDb ? 'dB re. best beam' : 'Power / best' });
-  $('beamsub').textContent = `best beam ${f.beam + 1}` + (f.relabelled ? ' · label corrected (NaN row)' : '');
+  $('beamsub').textContent = `best beam ${f.beam + 1}` + (f.relabelled ? ' · label corrected (NaN row)' : '') +
+    (d ? ` · served ${d.served + 1} (▼) · measured: ${d.n_swept < n ? 'blue' : 'all 64'}` : '');
 }
+
+// ---------- beam decision (E5 closed-loop replay) ----------
+const LOSS_OK = 0.5, LOSS_WARN = 3;  // dB buckets of the timeline
+function decisionAt(k) {
+  if (!S.pred || S.predRow[k] < 0) return null;
+  return S.pred.strategies[S.strategy].frames[S.predRow[k]];
+}
+function setupStrategies() {
+  const box = $('strategies');
+  if (!S.pred) { box.innerHTML = ''; return; }
+  const keys = Object.keys(S.pred.strategies);
+  if (!keys.includes(S.strategy)) S.strategy = keys[0];
+  box.innerHTML = keys.map((key) => `<button class="chip" data-s="${key}" aria-pressed="${key === S.strategy}">` +
+    `${S.pred.strategies[key].label}</button>`).join('');
+  for (const b of box.querySelectorAll('button')) {
+    b.onclick = () => {
+      S.strategy = b.dataset.s;
+      for (const o of box.querySelectorAll('button')) o.setAttribute('aria-pressed', String(o === b));
+      drawAll();
+    };
+  }
+}
+function bucket(d, k) {
+  if (!d) return '--na';
+  if (!S.pred.link[S.predRow[k]] || d.loss_db === null) return '--na';
+  return d.loss_db <= LOSS_OK ? '--ok' : d.loss_db <= LOSS_WARN ? '--warn' : '--bad';
+}
+function drawDecision() {
+  const legend = $('legend');
+  if (!S.pred) {
+    $('decsub').textContent = '';
+    $('decnow').innerHTML = `<span class="note">This pass has no predictions: ${S.predNote}.</span>`;
+    $('dectotal').innerHTML = '';
+    legend.innerHTML = '';
+    fit($('timeline'));
+    return;
+  }
+  const st = S.pred.strategies[S.strategy];
+  $('decsub').textContent = `${S.pred.site} · held-out test drive · INT8 model on the CPU`;
+  const d = decisionAt(S.k), f = S.frames[S.k];
+  if (d) {
+    const cls = bucket(d, S.k).replace('--', '');
+    const loss = d.loss_db === null ? 'no measurable beam' : `<b class="${cls === 'ok' ? 'good' : cls}">${d.loss_db.toFixed(2)} dB</b> below the best`;
+    const top = d.top ? `model top 3: ${d.top.map(([b, q]) => `${b + 1} (${Math.round(q * 100)}%)`).join(', ')}<br>` : '';
+    const why = d.reason ? ` · <b>full sweep</b> (${d.reason.replace('_', ' ')})` : '';
+    $('decnow').innerHTML = `${top}measured <b>${d.n_swept}</b> of 64 beams${why}<br>` +
+      `served beam <b>${d.served + 1}</b>, true best <b>${f.beam + 1}</b>: ${loss}`;
+  } else {
+    $('decnow').innerHTML = '<span class="note">This frame is not in the replay.</span>';
+  }
+  // timeline
+  const { ctx, w, h } = fit($('timeline'));
+  const n = S.frames.length, cw = w / n;
+  for (let k = 0; k < n; k++) {
+    ctx.fillStyle = css(bucket(decisionAt(k), k));
+    ctx.fillRect(k * cw, 4, Math.max(1, cw - (cw > 3 ? 1 : 0)), h - 8);
+    const dk = decisionAt(k);
+    if (dk && dk.reason) { ctx.fillStyle = css('--text'); ctx.fillRect(k * cw, h - 4, Math.max(1, cw - 1), 3); }
+  }
+  ctx.strokeStyle = css('--text'); ctx.lineWidth = 2;
+  ctx.strokeRect(S.k * cw + 1, 1, Math.max(2, cw - 2), h - 2);
+  legend.innerHTML = `<span><i style="background:${css('--ok')}"></i>≤ ${LOSS_OK} dB</span>` +
+    `<span><i style="background:${css('--warn')}"></i>≤ ${LOSS_WARN} dB</span>` +
+    `<span><i style="background:${css('--bad')}"></i>> ${LOSS_WARN} dB</span>` +
+    `<span><i style="background:${css('--na')}"></i>no link</span><span>underline = full-sweep fallback</span>`;
+  // pass totals: selected strategy against the hold + local baseline
+  const sm = st.summary, base = S.pred.strategies.hold_local_n1?.summary;
+  const pct = (x) => `${(100 * x).toFixed(1)}%`;
+  $('dectotal').innerHTML = `This drive, ${sm.n_frames} frames:<br>` +
+    `beams measured <b>${pct(sm.mean_overhead)}</b> of a full sweep (saves ${pct(1 - sm.mean_overhead)})<br>` +
+    `mean loss <b>${sm.mean_loss_db.toFixed(2)} dB</b>, outage ${pct(sm.outage_frac)}` +
+    (base && S.strategy !== 'hold_local_n1' ? `<br><span class="note">baseline hold + local: ${base.mean_loss_db.toFixed(2)} dB at ${pct(base.mean_overhead)}</span>` : '');
+}
+$('timeline').onclick = (e) => {
+  if (!S.frames.length) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  pause(); setFrame(Math.floor(((e.clientX - r.left) / r.width) * S.frames.length));
+};
 
 // ---------- LiDAR ----------
 function setupLidarTools() {
