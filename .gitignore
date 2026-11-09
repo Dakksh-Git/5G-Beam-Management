@@ -12,3 +12,5 @@ outputs/**
 *.egg-info/
 .ipynb_checkpoints/
 demo/data/
+outputs/v2/mlartifacts/
+outputs/v2/mlflow.db
