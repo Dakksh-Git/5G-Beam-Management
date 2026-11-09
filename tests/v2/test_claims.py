@@ -109,3 +109,18 @@ def test_e11_conformal_valid_not_efficient() -> None:
     stated("README.md", f"fixed K=3 ranges from {100 * min(cov):.0f}% to {100 * max(cov):.0f}%",
            f"It costs {min(ratios):.1f}-{max(ratios):.1f} times the beams of a fixed K with the same coverage",
            "the efficiency rule failed (3 of 8 sites)")
+
+
+def test_e12_union_hybrid_survives_spatial_grouping() -> None:
+    r = results("e12")
+    sm = r["summary"]
+    assert sm["rr2_union_default_without_neighbours"] and sm["rr4_one_session_suffices"]
+    assert not sm["rr1_robust_to_spatial_grouping"] and not sm["rr3_adaptation_transfers"]
+    p = {x["b"]: x for x in r["pooled_spatial"]["C1"]["P"]}
+    g = {s: {x["a"]: x for x in v["conds"]["C1"]["G"]} for s, v in r["sites"].items() if "G" in v["conds"]["C1"]}
+    lg = {s: g[s]["losog:K3"]["mean_db_diff"] for s in g}
+    hy = max(abs(g[s]["hybug:K3"]["mean_db_diff"]) for s in g)
+    stated("README.md", f"better than the model alone ({r2(p['ft2g:K3']['mean_db_diff'])} dB) and the tracker "
+           f"({r2(p['trk:K3']['mean_db_diff'])} dB)", f"within ±{hy:.2f} dB but mostly unresolved",
+           f"(S5 +{lg['tempe_s5']:.2f}, S8S9 {r2(lg['tempe_mcallister_s8s9'])} dB)",
+           "not worse on other sessions at 3 of 4 sites")
