@@ -66,6 +66,19 @@
   at most sites at a third of the overhead, but by much less.
 * The untuned adaptive policy sweeps 5.7-9.6% of the beams for 0.015-0.47 dB, at every site except az_s7.
 
+**Against strong non-learned baselines (E7, closed loop, realistic measurement: 1 dB error + NR L1-RSRP
+quantisation):**
+* The pre-registered rule for "the learned predictor is justified over non-learned tracking" is **not met**.
+* Against a self-calibrating GPS tracker at K=3, `ft_2` is practically better at 4 sites (S3/S4, S8S9, S32+S33,
+  S34: 0.45-0.65 dB), unresolved at tempe_s31, S5 and S6, and worse at az_s7 (+0.61 dB).
+* It matches or beats a hold that re-sweeps every 10 frames at 7 of 8 sites, at about 40% of its overhead.
+* Measurement noise hurts the non-learned arms more: at S34 `ft_2` K=3 goes from 0.02 to 0.23 dB, the tracker
+  from 0.17 to 0.88 dB.
+* With noisy reports a full sweep loses 0.50-0.67 dB; `ft_2` at K=5 loses less than that at 5 of 8 sites.
+* **Recommended use:** per site. `ft_2` where beams move fast or GPS calibration is poor (S8S9, S3/S4, S32+S33,
+  S34). The tracker or the GPS pointer is not worse elsewhere and better at az_s7. A hybrid is the next experiment
+  (E8, `docs/v2/ROADMAP_V2_1.md`).
+
 ## Known limitations and failure modes
 
 * **Volatile sites.** At S9 the beam changes fastest, and even the fine-tuned model is 1-1.6 dB behind a
