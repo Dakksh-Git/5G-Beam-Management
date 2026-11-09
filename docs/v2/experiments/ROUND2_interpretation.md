@@ -417,3 +417,76 @@ fixed K ≤ 8 reaches its coverage there.
 1.1-3.9 times the beams of a fixed K that happens to reach the same coverage. Its practical role is a **safety layer**:
 it detects sites where the predictor is weak and pays for coverage there. It is not a cheaper default. The union
 hybrid at K=3 (coverage 0.52-0.97) remains the recommended operating point where the per-site loss is acceptable.
+
+## E12: spatially grouped hold-out and session split (pre-registered 2026-11-10)
+
+**Setup**
+* Pre-registration: `E12_spatial_session.md` (a18d835). Code: 5bd564e. Results: `outputs/v2/e12/e12_results.json`,
+  `E12_results_DRAFT.md`. Δ = 0.1 s, the E7 test drives, C0 and C1, 3 seeds averaged per frame.
+* **Spatial groups.** Base stations within 200 m are held out together (single linkage; 200 m is twice the largest
+  UE range):
+  * Tempe-central: `tempe_s31`, `tempe_s5`, `tempe_mcallister_s8s9`;
+  * Tempe-west: `S32+S33`, `S34`.
+
+  The roadmap's groups would have left S8/S9 (110-153 m away) in training; the rule replaced them before any
+  result existed. Without its group, a central site's base trains on 14,788 windows, a west site's on 26,674.
+* **Session split.** The E5 `loso` base is fine-tuned on the A_2 passes of the site's first scenario only (S1, S3, S8,
+  S32). It is scored on the drives of the other scenarios (S2/S31, S4, S9, S33), recorded in other sessions at other
+  times of day.
+
+**Checks.**
+* The reference arms reproduce E7/E8 per drive, under both conditions.
+* The `ft_2` recipe reproduces the E4 logits exactly (difference 0.0) at all 4 session sites.
+* The selected budgets equal E2b's except at S34 (10 against 20 epochs).
+
+**RR1, spatial robustness: not met (both arms not worse at 1 of 5; needs 4).** The rule failed on precision, not on
+harm. Under C1 almost every grouped-vs-original contrast is *unresolved*: per site there are 25-210 drives, and the
+adjusted intervals are ±0.1-0.3 dB.
+
+| Site (C1) | `hybug − hybu` | `ft2g − ft_2` | `losog − loso` |
+|---|---|---|---|
+| tempe_s31 | −0.04, equivalent | −0.11, unresolved | −0.16, unresolved |
+| tempe_s5 | +0.16, unresolved | −0.03, unresolved | **+0.63, worse (practical)** |
+| S8S9 | −0.02, unresolved | +0.11, worse (< δ) | **−1.21, better (practical)** |
+| S32+S33 | +0.03, unresolved | −0.05, unresolved | −0.05, unresolved |
+| S34 | +0.04, unresolved | +0.07, unresolved | +0.09, unresolved |
+
+Under exact measurement (C0) the grouped union hybrid is equivalent, or within +0.01 dB, at every site.
+
+**RR2, the default without neighbours: met.** Pooled over the 5 grouped sites (389 drives, C1):
+* the grouped union hybrid (0.47 dB) is better than the grouped model alone (0.58 dB): −0.11 dB, Holm p = 0.0004,
+  better (< δ);
+* it is better than the tracker (0.98 dB): −0.51 dB, better (practical).
+
+This is the E8b result reproduced with models that never saw a neighbouring site.
+
+**RR3, session transfer: not met (2 of 4; needs 3).** One-session adaptation beats no adaptation (`ft2s` vs `loso`)
+strongly where the base is weak:
+* S3/S4: −1.11 dB;
+* S8S9: −2.06 dB.
+
+It is unresolved at S31 (−0.07) and S32+S33 (−0.03), where the base is already close. Against in-session adaptation
+(`ft2s` vs `ft_2`) it costs +0.26 dB at S8S9 (practical) and is unresolved elsewhere.
+
+**RR4, one session suffices for the deployed policy: met (3 of 4).** `hybus − hybu` on the other sessions' drives:
+* S31: −0.04, unresolved but CI below δ;
+* S3/S4: −0.19, better (< δ);
+* S8S9: −0.04, unresolved but CI below δ;
+* S32+S33: +0.04, CI upper +0.11, just above δ.
+
+**What the numbers show (context).**
+* **The LOSO base is sensitive to what it trains on, in both directions.** Without its neighbours the base got worse
+  at S5 (+0.63 dB) but better at S8S9 (−1.21 dB). So "spatial leakage" did not inflate E2b uniformly: the base's
+  quality depends on the mix of training sites, and that mix shifts when a group leaves.
+* **Fine-tuning and the tracker absorb the shift.** After the 2-pass fine-tune the model differs by at most
+  ±0.11 dB. The union hybrid differs by at most +0.16 dB (S5, unresolved) and is the most stable arm in both splits.
+  The tracker anchors it to geometry, which does not depend on the training sites.
+* **Adaptation done once carries across sessions for the hybrid, less so for the model alone.** At S8S9 the model
+  adapted on S8 is 0.26 dB worse on S9 than one adapted on S9 itself. The hybrid adapted on S8 is no worse than the
+  in-session hybrid.
+
+**Consequence.** No E2b-era claim is overturned. The union hybrid's advantage holds without neighbouring sites
+(RR2) and with adaptation from a single session (RR4). What fails is the stronger claim that each grouped arm is
+provably equivalent at each site (RR1): the per-site data cannot resolve differences of 0.1 dB under realistic
+measurement. Per-site LOSO base numbers (E2b) should be read as depending on the training mix, by up to ±1 dB at
+the base stage. The deployed recipe (fine-tune + hybrid) is not that sensitive.

@@ -126,6 +126,9 @@ quantisation):**
   within 3 dB of the best. Many verdicts are hundredths of a dB, below the 1 dB step of NR L1-RSRP reports.
 * **Statistical scope.** Each scenario is one recording session, so intervals describe drives within that
   session. Some held-out sites have training sites 38-66 m away (S34 vs S32+S33, tempe_s31 vs S5).
+  **E12 (2026-11-10)** held out every site within 200 m together. The union hybrid stayed better than the model alone
+  and than the tracker (pooled, C1), and per-site differences stayed within ±0.16 dB, mostly unresolved. The LOSO
+  base alone moves by up to ±1 dB with the training mix, so always fine-tune and run the hybrid.
 * **Service position frame.** The E5 models take positions rotated to the scenario's calibrated boresight.
   Start the service with `--scenario <id>` so it applies the stored calibration to east/north input.
 * **Life-cycle sidecar and scope check (2026-11-10).**

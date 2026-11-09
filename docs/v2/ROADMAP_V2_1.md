@@ -121,7 +121,8 @@ met for noise injection or DAgger (DAgger: K=1 better at 5 sites, but K=3 regres
 
 ### Optional (only if time remains, in this order)
 
-1. **Spatially grouped leave-one-region-out** ({S32, S33, S34} and {S1, S2, S5, S31} held out together) and a
+1. **Spatially grouped leave-one-region-out** *Done 2026-11-10 as E12* (groups by a 200 m rule, which also holds out
+   S8/S9; RR2 and RR4 met, RR1 and RR3 not; ROUND2_interpretation.md). ({S32, S33, S34} and {S1, S2, S5, S31} held out together) and a
    day/night session split. About 8-10 GPU-hours.
 2. **Faithful BM-Case2 with a fixed Set B** (8 or 16 uniformly spaced beams measured every occasion as input).
    Inputs are always measured, so there is no exposure bias by construction. About 1 GPU-day.
