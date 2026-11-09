@@ -75,9 +75,14 @@ quantisation):**
 * Measurement noise hurts the non-learned arms more: at S34 `ft_2` K=3 goes from 0.02 to 0.23 dB, the tracker
   from 0.17 to 0.88 dB.
 * With noisy reports a full sweep loses 0.50-0.67 dB; `ft_2` at K=5 loses less than that at 5 of 8 sites.
-* **Recommended use:** per site. `ft_2` where beams move fast or GPS calibration is poor (S8S9, S3/S4, S32+S33,
-  S34). The tracker or the GPS pointer is not worse elsewhere and better at az_s7. A hybrid is the next experiment
-  (E8, `docs/v2/ROADMAP_V2_1.md`).
+* **Recommended use (E8b):** the union hybrid, which sweeps the self-calibrating tracker's nearest beam plus the
+  model's top 2 (K=3).
+  * On unused passes (26 drives, pooled, realistic measurement) it was not worse than `ft_2` (−0.12 dB, CI upper
+    bound +0.05 dB) and better than the tracker (−0.50 dB).
+  * The sample is small and pooled. At S8S9-like fast-beam sites `ft_2` alone was lower (0.32 vs 0.53 dB).
+  * The pre-registered fusion hybrid (E8) failed and is not recommended.
+* **How much is geometry:** the label-free tracker reaches 64-105% of `ft_2`'s gain over random beams at 7 of 8
+  sites (E8, descriptive).
 
 ## Known limitations and failure modes
 
