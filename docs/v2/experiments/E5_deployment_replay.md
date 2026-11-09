@@ -97,3 +97,27 @@ Learned strategies are replayed once per seed, and the per-frame loss is average
 * `scripts/v2_run_e5.py`. Models are trained on the GPU and replayed on the CPU, in parallel per site.
 * Outputs go under `outputs/v2/e5`, and draft tables to `docs/v2/experiments/E5_results_DRAFT.md`.
 * Bootstrap seed 20261111, 5000 resamples.
+
+## Implementation clarification (2026-11-09, found by the smoke run, before any E5 result)
+
+The open-loop parity check, run on smoke models, found that the deployment input builder did not reproduce
+the training GPS inputs at 6 of the 8 sites. The beam inputs matched everywhere. S32+S33 and S34 matched
+exactly.
+
+There were two causes, both in `deploy/replay.py` and `deploy/inputs.py`:
+
+1. **Displacement of the oldest history step.** Training computes it from the previous frame of the pass,
+   even when that frame is more than 1 s older than the newest one. That happens at 5 Hz and across
+   recording gaps. The replay dropped that frame, so the displacement became 0.
+   * **Fix:** the replay now passes the frame explicitly (`lead` = 1). It feeds the displacement only and is
+     never a history step.
+2. **Window edge.** Training keeps frames within `window_s` + 1e-9 s. The replay now uses the same tolerance.
+
+**After the fix:**
+* The replay inputs equal the training window tensors on 400 random windows at each of the 8 sites: 0
+  differ.
+* A synthetic regression test covers 5 Hz, gaps and irregular timing:
+  `test_replay_inputs_equal_the_training_windows_with_gaps_and_low_rates`.
+
+The design is unchanged. The parity check in the results is now expected to show a difference only at
+float precision.
