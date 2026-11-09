@@ -239,6 +239,7 @@ class DriveResult:
     eval_frames: list[int] = field(default_factory=list)  # frame index of every scored (link) frame
     eval_loss: list[float] = field(default_factory=list)  # its dB loss against the oracle best beam
     eval_served: list[int] = field(default_factory=list)  # the beam served on every scored frame
+    frame_swept: list[int] = field(default_factory=list)  # beams measured at every frame (E9 overhead masks)
 
     @property
     def mean_overhead(self) -> float:
@@ -276,7 +277,9 @@ def replay_drive(drive: Drive, strategy: Strategy, cfg: ReplayConfig) -> DriveRe
         dec = strategy.decide(ctx)
         if dec.beams.size == 0 or dec.beams.min() < 0 or dec.beams.max() >= cfg.num_beams:
             raise ValueError(f"{strategy.name}: invalid sweep set at frame {j}")
-        res.beams_swept += int(dec.beams.size) + (extra if not dec.fallback else 0)
+        n_swept = int(dec.beams.size) + (extra if not dec.fallback else 0)
+        res.beams_swept += n_swept
+        res.frame_swept.append(n_swept)
         if dec.fallback:
             if dec.reason == "refresh":
                 res.n_refresh += 1
