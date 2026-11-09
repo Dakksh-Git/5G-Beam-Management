@@ -173,6 +173,7 @@ def _engine(models: list[Any], lr: float, device: str) -> Any:
 
 def train_arm(
     cfg: E4Config, table: Any, inp: Any, train_idx: Arr, test_idx: Arr, base: tuple[torch.Tensor, dict[str, torch.Tensor]] | None,
+    out_weights: list[Any] | None = None,
 ) -> tuple[Arr, dict[str, Any]]:
     """Fine-tune (``base`` = (flat weights, buffers) of the site's seed replicas) or train from scratch (``base``
     None) one replica per seed on ``train_idx``; returns ((S, n_test, 64) scores, facts)."""
@@ -192,6 +193,8 @@ def train_arm(
     tl = np.asarray(res.train_loss, dtype=np.float64)  # (epochs, S)
     rep = [(0, s) for s in range(S)]
     _, _, scores = predict_sets(eng, table, [test_idx], rep, S)
+    if out_weights is not None:  # E5: the trained (flat weights, buffers) of the seed replicas, on the CPU
+        out_weights.append((eng.flat.detach().cpu().clone(), {k: v.detach().cpu().clone() for k, v in eng.buffers.items()}))
     del eng, models
     return scores, {"epochs": ep, "steps_per_epoch": math.ceil(len(train_idx) / BATCH), "n_train": int(len(train_idx)),
                     "train_loss_first": tl[0].tolist(), "train_loss_last": tl[-1].tolist(), "lr": lr}
