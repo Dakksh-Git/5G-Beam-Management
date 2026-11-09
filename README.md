@@ -50,7 +50,15 @@ python scripts/v2_run_e2.py --design e2b --device cuda
 python scripts/v2_run_e4.py --device cuda          # needs the E2b score files
 python scripts/v2_run_e5.py --device cuda          # needs the E2b and E4 score files
 .\scripts\ci_local.ps1                             # ruff, strict mypy on v2, the full test suite
-python scripts/v2_log_mlflow.py                  # E1-E5 results into a local MLflow store (outputs/v2/mlflow.db)
+python scripts/v2_log_mlflow.py                  # E1-E6b results into a local MLflow store (outputs/v2/mlflow.db)
+```
+
+Docker (CPU; torch pinned to 2.6.0; details in `docs/v2/DEPLOYMENT.md` section 5):
+
+```
+docker build -t beammgmt:v2 .
+docker run --rm beammgmt:v2                        # no-data test suite
+docker run --rm -p 8000:8000 -v "<repo>/outputs/v2/e5/models:/models:ro" beammgmt:v2 python scripts/v2_serve.py --model /models/S34/ft_2_seed0.int8.onnx --host 0.0.0.0
 ```
 
 Engineering notes and the layout of `src/beammgmt/v2` are in `docs/v2/ENGINEERING.md`.
