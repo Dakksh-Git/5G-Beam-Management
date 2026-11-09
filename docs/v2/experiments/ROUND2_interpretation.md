@@ -111,3 +111,61 @@ C1, the contrasts and the verdicts were unseen.
 3. E8 (physics-anchored hybrid) is next, as pre-registered.
 4. The winner's-curse observation should be stated in every overhead claim: under realistic measurement a
    shortlist is not only cheaper but can be more accurate than a noisy full sweep.
+
+## E8: physics-anchored hybrid (pre-registered 2026-11-09)
+
+Design: `E8_hybrid.md`.
+* Same drives, conditions, tracker gains and statistics as E7.
+* Primary arm `hyb`: fusion of the `ft_2` softmax with a Gaussian prior around the tracker centre, σ = 2 beams,
+  fixed a priori.
+* Secondary, context only: `hybu` (union: the tracker's nearest beam plus the model's top beams).
+* Label-free: `hybl` (fusion with `loso`).
+
+**Sanity:** the reference arms (`ft_2`, `trk`, `loso`) reproduce E7 per drive at 8/8 sites in both conditions.
+
+### Reading rules (C1, K=3): all three fail
+
+* **RR1 (dominance): no.**
+  * `hyb:K3` is not worse than both components at 0 sites.
+  * It is practically better than one of them at 2 (tempe_s3_s4 against the tracker, −0.34 dB; az_s7 against
+    `ft_2`, −0.71 dB).
+* **RR2 (no-regret against `ft_2`): no.** It is not worse than `ft_2` only at az_s7. It is practically worse at S8S9
+  (+0.55 dB at C1, +0.94 dB at C0) and at tempe_s3_s4 at K=5.
+* **RR3 (label-free): no.** `hybl:K3` is practically better than `loso:K3` at 2 sites (az_s7, S8S9); 4 were needed.
+* Consequence, as pre-registered: the E7 per-site recommendation stands. The fusion hybrid is not recommended.
+
+**Why the fusion fails (context).** With σ = 2 beams the prior dominates the model's softmax wherever the model is
+not very confident, so `hyb` behaves like the tracker. Its losses track the tracker's (S8S9 C0: `hyb` 0.99,
+tracker 1.05, `ft_2` 0.046 dB), not the better of the two. The fixed σ was a poor choice; that is the result.
+
+### How much of the predictor's gain is geometry (descriptive, K=3)
+
+The share of `ft_2`'s gain over random-3 that the label-free tracker already achieves,
+(loss_random3 − loss_trk) / (loss_random3 − loss_ft_2):
+* **C0:** 0.77-1.05 at the 7 sites other than az_s7. At tempe_s31, S5 and S6 it is about 1: the tracker achieves
+  all of it.
+* **C1:** 0.64-1.01.
+* **az_s7:** `ft_2` is barely better than random, so the share is undefined in practice (3.5 at C0, negative at C1).
+
+In other words, on this data most of what the learned predictor achieves at K=3 is reachable from GPS geometry and a
+2-parameter self-calibration. The model's distinct value is at the fast-beam and poorly calibrated sites (S8S9,
+S3/S4) and under realistic measurement.
+
+### Exploratory: the union hybrid (not a tested arm; not citable as a result)
+
+`hybu:K3` (tracker's nearest beam + the model's top 2) was registered as context only. Its C1 point estimates are
+below **both** `ft_2:K3` and `trk:K3` at 7 of 8 sites, and within 0.005 dB of `ft_2` at S34:
+
+| Site | `hybu` | `ft_2` | tracker |
+|---|---|---|---|
+| tempe_s31 | 0.50 | 0.76 | 0.75 |
+| tempe_s3_s4 | 1.35 | 1.53 | 2.00 |
+| S5 | 0.49 | 0.67 | 0.90 |
+| S6 | 1.24 | 1.35 | 1.64 |
+| az_s7 | 1.95 | 2.96 | 2.35 |
+| S8S9 | 0.59 | 0.65 | 1.26 |
+| S32+S33 | 0.32 | 0.36 | 0.81 |
+| S34 | 0.239 | 0.234 | 0.88 |
+
+Because these drives have now been seen, no confirmatory claim can be made on them. A confirmatory test needs data
+none of E5-E8 used (see E8b).
