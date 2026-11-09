@@ -171,7 +171,9 @@ def test_metrics_count_requests_fallbacks_and_latency(exported):
     lat = m["latency_ms"]
     assert lat["count"] == 4 and lat["cumulative"][-1] == 4 and len(lat["cumulative"]) == len(lat["buckets_le"])
     assert sum(m["k_histogram"].values()) == 4 and "64" in m["k_histogram"]
-    assert m["drift"]["drifting"] is False
+    assert m["drift"] == {"enabled": False, "drifting": False}  # no monitor unless one is passed (E6)
+    fb = c.post("/feedback", json={"top1": 3, "swept": {"3": 1e-4, "4": 1.0}}).json()
+    assert fb["accepted"] and fb["monitor"] == "off" and not c.post("/predict", json=GOOD).json()["reason"] == "drift"
 
 
 def test_feedback_updates_monitor_and_drift_forces_full_sweep(exported):

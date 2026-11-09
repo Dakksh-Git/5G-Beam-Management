@@ -31,7 +31,7 @@ from pydantic import BaseModel
 from beammgmt.v2.pipeline.sites import SEQ_LEN
 
 from .inputs import build_model_inputs
-from .monitor import DriftMonitor, MonitorConfig
+from .monitor import Monitor
 from .policy import Decision, PolicyConfig, decide, validate_inputs
 from .runtime import OnnxScorer
 
@@ -65,11 +65,13 @@ class ServiceState:
     """Model, policy, monitor and counters behind the endpoints (thread-safe)."""
 
     def __init__(
-        self, model_path: str | Path, policy: PolicyConfig, monitor: DriftMonitor | None = None,
+        self, model_path: str | Path, policy: PolicyConfig, monitor: Monitor | None = None,
         seq_len: int = SEQ_LEN, model_name: str = "",
     ) -> None:
         self.scorer = OnnxScorer(model_path)
-        self.policy, self.monitor, self.seq_len = policy, monitor or DriftMonitor(MonitorConfig()), seq_len
+        # no monitor by default: E6 (docs/v2/experiments/E6_drift_monitor.md) did not validate one, so a drift
+        # fallback is opt-in (pass a monitor, or --monitor in scripts/v2_serve.py)
+        self.policy, self.monitor, self.seq_len = policy, monitor, seq_len
         self.model_name = model_name or Path(model_path).name
         self.lock = threading.Lock()
         self.n_requests = 0
@@ -92,9 +94,10 @@ class ServiceState:
             valid: Any = req.gps_valid if self.policy.requires_gps else [True] * len(req.beams)
             b, g = build_model_inputs([int(x) for x in req.beams], pos, [bool(v) for v in valid], self.seq_len)
             scores = self.scorer(b, g)
-            force = "drift" if self.monitor.drifting else ""
+            force = "drift" if self.monitor is not None and self.monitor.drifting else ""
             dec = decide(scores, self.policy, force_reason=force)
-            if req.positions is not None and len(req.positions) > 1 and np.isfinite(dec.confidence):
+            has_track = req.positions is not None and len(req.positions) > 1
+            if self.monitor is not None and has_track and np.isfinite(dec.confidence):
                 p = np.nan_to_num(np.asarray(req.positions, dtype=np.float64))
                 self.monitor.update({"range_m": float(np.hypot(*p[-1])),
                                      "step_m": float(np.hypot(*(p[-1] - p[-2]))), "confidence": dec.confidence})
@@ -115,6 +118,8 @@ class ServiceState:
             return {"accepted": False, "reason": "top1 not among swept beams or negative power"}
         best = max(powers.values())
         loss = float(10.0 * np.log10(max(best, 1e-30) / max(powers[fb.top1], 1e-30)))
+        if self.monitor is None:
+            return {"accepted": True, "loss_db": loss, "drifting": False, "monitor": "off"}
         self.monitor.update({"loss_db": loss})
         return {"accepted": True, "loss_db": loss, "drifting": self.monitor.drifting}
 
@@ -132,13 +137,14 @@ class ServiceState:
                 "k_histogram": {str(k): v for k, v in sorted(self.k_hist.items())},
                 "latency_ms": {"buckets_le": [("inf" if math.isinf(e) else e) for e in edges], "cumulative": cum,
                                "sum": self.lat_sum_ms, "count": self.n_requests},
-                "drift": _json_safe(self.monitor.snapshot()),
+                "drift": (_json_safe(self.monitor.snapshot()) if self.monitor is not None
+                          else {"enabled": False, "drifting": False}),
                 "uptime_s": time.time() - self.started,
             }
 
 
 def create_app(
-    model_path: str | Path, policy: PolicyConfig | None = None, monitor: DriftMonitor | None = None,
+    model_path: str | Path, policy: PolicyConfig | None = None, monitor: Monitor | None = None,
     seq_len: int = SEQ_LEN, model_name: str = "",
 ) -> FastAPI:
     """Build the app around an ONNX file. ``policy.requires_gps`` must match the exported model's inputs."""
@@ -150,7 +156,8 @@ def create_app(
     @app.get("/health")
     def health() -> dict[str, Any]:
         return {"status": "ok", "model": state.model_name, "inputs": state.scorer.input_names,
-                "num_beams": pol.num_beams, "seq_len": seq_len, "drifting": state.monitor.drifting}
+                "num_beams": pol.num_beams, "seq_len": seq_len, "monitor": state.monitor is not None,
+                "drifting": state.monitor is not None and state.monitor.drifting}
 
     @app.post("/predict")
     def predict(body: Any = Body(default=None)) -> dict[str, Any]:  # noqa: B008

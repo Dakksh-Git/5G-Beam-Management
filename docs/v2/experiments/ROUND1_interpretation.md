@@ -305,6 +305,55 @@ is going.
 * Use K ≥ 3. K = 1 compounds errors.
 * The shipped drift monitor needs work before it is useful, since it false-alarms at some sites.
 
+## E6: drift monitor, healthy vs "broken" models (pre-registered 2026-11-09, run the same day)
+
+Design: `E6_drift_monitor.md`. The E5 drives were replayed with adaptive policy A and three monitors:
+* none;
+* M0, the shipped PSI monitor;
+* M1, a windowed mean of the observable loss with fixed 1.0 / 0.5 dB thresholds.
+
+Each monitor ran under three conditions: the site's own `ft_2` (healthy), another site's `ft_2` ("broken"),
+and the site's `loso` (unadapted).
+
+**Sanity:** at all 8 sites, healthy + none and healthy + M0 reproduce E5's `ft_2:adaptive_A` and
+`ft_2:adaptive_A+monitor` frame by frame, for every seed.
+
+**Pre-registered rule: not met.**
+* B, whether M1 rescues a broken model, is "better" at 1 site (tempe_s31) and needs 6.
+* H, whether M1 harms a healthy model, is worse nowhere.
+* The healthy overhead rises by ≤ 2 pp at 7 sites.
+* Per the rule, **the monitor ships disabled by default and its status is "not validated"**. The service now
+  starts with no monitor. `scripts/v2_serve.py --monitor loss|psi` turns one on as an explicit, unvalidated
+  option.
+
+**The "broken" condition was mis-designed.** The flaw was found in the results; the design is not changed after
+the fact.
+* The stand-in for a broken model was another site's fine-tuned model. Its E2b base, however, was trained on
+  all the other 7 sites, which include **every drive of the site it is replayed on, test drives too.** It is
+  therefore an in-distribution model that has seen these drives.
+* It is often better than the site's own model:
+  * S8S9: 0.019 against 0.120 dB;
+  * S3/S4: 0.20 against 0.47 dB;
+  * az_s7: 0.58 against 1.84 dB;
+  * S32+S33: 0.008 against 0.022 dB.
+* E6 therefore cannot tell whether either monitor detects a model that does not fit its site.
+* These "broken" numbers are contaminated by training data and must not be read as transfer results.
+* A valid test needs a model that has never seen the site, such as the site's own `loso`. That is a new design.
+
+**Context (no tests):**
+* **False alarms on healthy drives:**
+  * M0 raises the overhead from 0.065 to 0.59 at tempe_s31, and also at S5 (0.22), S34 (0.18) and S32+S33
+    (0.10).
+  * M1 stays within 2 pp of no monitor everywhere except tempe_s3_s4 (+4.2 pp). M1 is the much quieter of the
+    two.
+* **Unadapted model** (the one condition that is genuinely weaker): M1 lowers the loss where `loso` is poor,
+  at an overhead cost.
+  * S8S9: 1.005 → 0.689 dB, overhead 0.080 → 0.220.
+  * S3/S4: 0.837 → 0.538 dB, overhead 0.126 → 0.404.
+  * az_s7: 1.72 → 1.38 dB.
+  * S5: 0.49 → 0.43 dB.
+  * Elsewhere it does nothing.
+
 ## E3: model changes vs the E1 `tf_beam_gps` control
 
 **Adoption rule:** an arm needs ≥ 1 improving cell at ≥ 3 of 4 sites, and must never be significantly worse.
@@ -351,6 +400,9 @@ is going.
 4. **Deployment (E5):** in a closed loop, with served-beam history and INT8 models on the CPU, the fine-tuned
    model beats hold + local sweep at equal K at all 8 unseen sites (22 of 24 cells better, none worse). Use a
    shortlist of K ≥ 3: with K = 1, errors compound for every strategy.
-5. **Model changes:** none passes the bar. The one with real effects (A2) helps where beam neighbourhoods
+5. **Drift monitor (E6):** not validated. The test's stand-in for a broken model turned out to have been
+   trained on the site's own drives. The shipped monitor is now off by default. The new loss-window monitor
+   (M1) false-alarms far less than the old one, but whether it detects real drift is still untested.
+6. **Model changes:** none passes the bar. The one with real effects (A2) helps where beam neighbourhoods
    are flat and hurts where they are steep. That points to a site-dependent objective, which would need
    its own pre-registered experiment.

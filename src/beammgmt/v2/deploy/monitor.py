@@ -21,7 +21,7 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 from scipy import stats
@@ -29,6 +29,16 @@ from scipy import stats
 from beammgmt.v2.pipeline._compat import Arr
 
 _EPS = 1e-4
+
+
+class Monitor(Protocol):
+    """What the policy needs of a drift monitor (``DriftMonitor``, ``LossMonitor``)."""
+
+    drifting: bool
+
+    def update(self, sample: dict[str, float]) -> bool: ...
+
+    def snapshot(self) -> dict[str, Any]: ...
 
 
 def psi(reference: Arr, current: Arr, n_bins: int = 10) -> float:
