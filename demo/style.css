@@ -134,6 +134,10 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .dec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .dec-head h2 { font-size: 13px; font-weight: 600; margin: 0; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.live { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; font-size: 12px; }
+.live input { font: inherit; width: 15em; max-width: 100%; padding: 2px 6px; border: 1px solid var(--axis);
+  border-radius: 4px; background: transparent; color: inherit; }
+.live .note { flex: 1 1 18em; }
 .dec-body {
   display: grid; grid-template-columns: minmax(220px, 1.1fr) minmax(0, 2.4fr) minmax(200px, 1fr);
   gap: 8px 16px; align-items: center; margin-top: 6px;

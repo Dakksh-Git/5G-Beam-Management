@@ -11,6 +11,8 @@ of seed 0, lag 1 frame) with these strategies:
     loso_K3         the model trained on the other 7 sites, top 3
     ft_2_K3         the same model fine-tuned on 2 passes of the site (the recommended recipe), top 3
     ft_2_adaptive   the recipe with the adaptive policy A (mass 0.9, k_max 16, min_conf 0.15)
+    hybu_K3         the union hybrid (E8): the scenario's self-calibrating tracker + ft_2, K = 3; the default policy
+                    confirmed by E8b and served by the per-UE API of the service
 
 and demo/data/<scenario>/pass_<seq>/pred.json is written: per frame the swept beams, the served beam, its dB loss
 against the best beam, the model's top 3 with softmax probabilities, the confidence and any fallback reason. Passes
@@ -28,9 +30,11 @@ os.environ.setdefault("CUDA_VISIBLE_DEVICES", "-1")
 
 import numpy as np
 
+from beammgmt.v2.deploy.hybrid import Hybrid
 from beammgmt.v2.deploy.policy import Decision, PolicyConfig, softmax
 from beammgmt.v2.deploy.replay import Adaptive, Context, Hold, ReplayConfig, drives_from_table, replay_drive
 from beammgmt.v2.deploy.runtime import OnnxScorer
+from beammgmt.v2.deploy.tracking import Geometry, Tracker
 from beammgmt.v2.eval import metrics as M
 from beammgmt.v2.pipeline.runner_e2 import build_horizon, build_universe
 from beammgmt.v2.pipeline.runner_e5 import FT, OP_A, E5Config, H, model_path
@@ -43,7 +47,8 @@ LABELS = {
     "hold_local_n1": "Hold + local sweep (K=3), baseline",
     "hold_local_n2": "Hold + local sweep (K=5), baseline",
     "loso_K3": "Model from 7 other sites, top 3",
-    "ft_2_K3": "Fine-tuned on 2 passes, top 3 (recommended)",
+    "hybu_K3": "Union hybrid: tracker + fine-tuned model, K=3 (recommended)",
+    "ft_2_K3": "Fine-tuned on 2 passes, top 3",
     "ft_2_adaptive": "Fine-tuned, adaptive K with fallback",
     "ft_2_K1": "Fine-tuned, top 1 only (fails in closed loop)",
 }
@@ -112,6 +117,12 @@ def main() -> None:
         e2b = json.loads((ROOT / "outputs" / "v2" / "e2b" / "e2_results.json").read_text())
         hz01 = [h for h in e2b["sites"][site]["horizons"].values() if float(h["horizon"]) == H][0]
         hier = [r for r in hz01["models"]["hier_8x8"] if r.get("k") == 1][0]["mean_db_loss"]
+        cal = u.features.calibrations[sc]
+        geo = Geometry(float(cal.theta), float(cal.b), float(cal.a), float(cal.boresight_rad))
+        alpha = float(json.loads((ROOT / "outputs" / "v2" / "e7" / "e7_results.json").read_text())["sites"][site]["alpha"][sc])
+
+        def hybu(scorer: Any) -> Hybrid:
+            return Hybrid(scorer, Tracker(geo, 3, alpha), 3, "union", "hybu_K3")
         for entry in man["passes"]:
             uid = num * 1_000_000 + int(entry["seq"])
             if uid not in test_uids:
@@ -122,6 +133,7 @@ def main() -> None:
             rows = np.flatnonzero(tab.pass_uid == uid)
             drive = drives_from_table(tab, np.array([uid]))[0]
             strategies = {
+                "hybu_K3": Recorder(hybu(sc_ft), sc_ft),
                 "hold_local_n1": Recorder(Hold(1)),
                 "hold_local_n2": Recorder(Hold(2)),
                 "loso_K3": Recorder(Adaptive(sc_lo, PolicyConfig(k_min=3, k_max=3, min_conf=0.0), "loso_K3"), sc_lo),
@@ -164,6 +176,9 @@ def main() -> None:
                     row["loss_db"] = round(float(10 * np.log10(best[j] / p[j, srv])), 3) if np.isfinite(p[j, srv]) and p[j, srv] > 0 else None
                     row["swept"] = sw[:16]  # a full sweep is stored as its first 16 beams; n_swept keeps the count
                 out["strategies"][key] = {"label": LABELS[key], "frames": rec.rows, "summary": res.as_dict()}
+                if key == "hybu_K3":
+                    out["strategies"][key]["summary_seeds"] = [
+                        replay_drive(drive, hybu(seed_scorers[(FT, sd)]), rcfg).as_dict() for sd in SEEDS]
                 if key in seed_policies:
                     arm, pol = seed_policies[key]
                     out["strategies"][key]["summary_seeds"] = [
