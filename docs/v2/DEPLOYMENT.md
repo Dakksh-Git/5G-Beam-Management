@@ -224,6 +224,17 @@ Checked 2026-11-09 with Docker Desktop 4.98 (engine 29.9.2, WSL 2):
   `/health`, `/predict` (K=3, about 4 ms), a malformed body (full sweep, reason `no_history`), `/feedback` and
   `/metrics`.
 
+Checked again 2026-11-10 with image `beammgmt:v2.1` (2.38 GB), built from the life-cycle branch, with the models
+mounted read-only:
+* **Union hybrid.** `--scenario S34 --require-sidecar` passed the sidecar check and served the union hybrid per UE
+  (`/ue/car7/decide` + `/report`, 40 frames). `decide` took 1.07 ms p50 and 1.83 ms p95 inside the container; the
+  only fallback was the first frame (`no_history`).
+* **Ladder.** The same S34 model started with `--scenario S9` was refused ("scenario S9 is outside the model's site
+  S34"). The ladder stepped down to `hold` (S34's sidecar has no S9 calibration for the tracker), and `/predict`
+  answered with a full sweep, reason `model_inapplicable`.
+* **Windows.** The Docker CLI needs `C:\Program Files\Docker\Docker\resources\bin` on `PATH` (for
+  `docker-credential-desktop`). From Git Bash, `MSYS_NO_PATHCONV=1` keeps `-v ...:/models` intact.
+
 ## 6. Limitations
 
 * **Drift monitor: off by default since 2026-11-09 (E6, `experiments/E6_drift_monitor.md`).**
