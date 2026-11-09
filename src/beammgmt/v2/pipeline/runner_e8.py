@@ -223,6 +223,51 @@ def analyse(cfg: E8Config, u: Universe) -> dict[str, Any]:
     return out
 
 
+SEED_POOLED = 20261118
+POOLED_ARMS = ("hybu:K3", f"{FT}:K3", "trk:K3")
+
+
+def analyse_pooled(cfg: E8Config, u: Universe) -> dict[str, Any]:
+    """E8b (docs/v2/experiments/E8b_union_confirm.md): contrasts pooled over all sites, the pass as the unit."""
+    out: dict[str, Any] = {"spec": "docs/v2/experiments/E8b_union_confirm.md", "conds": {}, "per_site": {}}
+    for ci, c in enumerate(CONDITIONS):
+        loss: dict[str, list[np.ndarray]] = {a: [] for a in POOLED_ARMS}
+        groups: list[np.ndarray] = []
+        drives = 0
+        for s in cfg.sites:
+            p = e8_replay_path(cfg, s, c)
+            if not p.exists():
+                continue
+            rep = json.loads(p.read_text())
+            f = site_frames(u, rep)
+            drives += len(next(iter(rep["results"].values())))
+            groups.append(f.groups)
+            for a in POOLED_ARMS:
+                loss[a].append(f.loss[a])
+            out["per_site"].setdefault(s, {})[c] = {a: float(f.loss[a].mean()) for a in POOLED_ARMS} | {
+                "passes": int(len(np.unique(f.groups))), "frames": int(len(f.groups))}
+        g = np.concatenate(groups)
+        L = {a: np.concatenate(v) for a, v in loss.items()}
+        rows: list[dict[str, Any]] = []
+        for i, b in enumerate((f"{FT}:K3", "trk:K3")):
+            ps = S.paired_contrast(L["hybu:K3"], L[b], g, np.random.default_rng(SEED_POOLED + 100 * ci + i), N_BOOT)
+            rows.append({"a": "hybu:K3", "b": b, "mean_db_diff": ps.mean, "ci_lo": ps.ci_lo, "ci_hi": ps.ci_hi,
+                         "p": float((ps.p * N_BOOT + 1) / (N_BOOT + 1)), "n_passes": ps.n_passes, "_i": i})
+        adj, rej = S.holm([r["p"] for r in rows], ALPHA)
+        for r, pa, rj in zip(rows, adj, rej, strict=True):
+            lo, hi = _boot_ci(L[r["a"]] - L[r["b"]], g, np.random.default_rng(SEED_POOLED + 10_000 + 100 * ci + r["_i"]),
+                              ALPHA / len(rows))
+            r.update({"p_holm": float(pa), "reject_holm": bool(rj), "ci_adj_lo": lo, "ci_adj_hi": hi})
+            r["verdict"] = verdict(r)
+            r.pop("_i")
+        out["conds"][c] = {"drives": drives, "passes": int(len(np.unique(g))), "frames": int(len(g)),
+                           "mean_loss": {a: float(v.mean()) for a, v in L.items()}, "contrasts": rows}
+    c1 = {r["b"]: r for r in out["conds"].get("C1", {}).get("contrasts", [])}
+    m, t = c1.get(f"{FT}:K3"), c1.get("trk:K3")
+    out["confirmed"] = bool(m and t and m["ci_adj_hi"] < DELTA_DB and t["reject_holm"] and t["mean_db_diff"] < 0)
+    return out
+
+
 def to_markdown(r: dict[str, Any]) -> str:
     sm = r["summary"]
     out = ["# E8 results DRAFT (tables only, no interpretation)" + (" — SMOKE" if r["smoke"] else ""), "",

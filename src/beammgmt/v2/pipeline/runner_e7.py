@@ -88,6 +88,7 @@ class E7Config:
     e5: E5Config
     workers: int = 8
     smoke: bool = False  # smoke: the A_2 adaptation passes (2 per scenario) instead of the test drives
+    drive_set: str = "test"  # "test" (E5 test drives) or "fresh" (passes 3-4 of each scenario, A_4 minus A_2: E8b)
 
     @property
     def sites(self) -> tuple[str, ...]:
@@ -151,7 +152,13 @@ def scenario_specs(cfg: E7Config, u: Universe) -> dict[str, list[ScenarioSpec]]:
             a_drives = drives_from_table(tab, np.intersect1d(adapt, mine))
             alpha, losses = select_alpha(geo, a_drives, nf)
             pop = popular_beams(a_drives)
-            run = a_drives if cfg.smoke else drives_from_table(tab, np.intersect1d(test_uids, mine))
+            if cfg.smoke:
+                run = a_drives
+            elif cfg.drive_set == "fresh":
+                fresh = np.setdiff1d(np.asarray(sp.adapt_passes[4]), adapt)
+                run = drives_from_table(tab, np.intersect1d(fresh, mine))
+            else:
+                run = drives_from_table(tab, np.intersect1d(test_uids, mine))
             specs.append(ScenarioSpec(str(sc), nf, geo, alpha, losses, pop, run))
             log.info("%s %s: alpha %.1f (A_2 losses %s), pop3 %s, %d drives", s, sc, alpha, losses, pop, len(run))
         out[s] = specs
