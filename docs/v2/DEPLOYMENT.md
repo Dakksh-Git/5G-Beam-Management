@@ -155,6 +155,26 @@ python scripts/v2_serve.py --model outputs/v2/deploy/tf_beam_gps.int8.onnx --por
 
 The beam-only models are served with `requires_gps=False` (detected from the ONNX inputs by `v2_serve.py`).
 
+### Docker (CPU)
+
+The repo `Dockerfile` builds a CPU image with the `dev` and `serve` extras. Data and outputs are not copied in;
+models are mounted read-only.
+
+```
+docker build -t beammgmt:v2 .
+docker run --rm beammgmt:v2                                   # no-data test suite
+docker run --rm -p 8000:8000 -v "<repo>/outputs/v2/e5/models:/models:ro" beammgmt:v2 \
+    python scripts/v2_serve.py --model /models/S34/ft_2_seed0.int8.onnx --host 0.0.0.0 --port 8000
+```
+
+Checked 2026-11-09 with Docker Desktop 4.98 (engine 29.9.2, WSL 2):
+* the image builds (2.6 GB); the no-data suite passes inside it (315 passed, 6 skipped: raw-data tests);
+* `torch` is pinned to 2.6.0, the version behind the committed results. With an unpinned torch (2.15) the E3
+  bit-identity test failed, because the training numerics changed;
+* the service, run in the container with `S34/ft_2_seed0.int8.onnx` mounted and `--monitor loss`, answered
+  `/health`, `/predict` (K=3, about 4 ms), a malformed body (full sweep, reason `no_history`), `/feedback` and
+  `/metrics`.
+
 ## 6. Limitations
 
 * **Drift monitor: off by default since 2026-11-09 (E6, `experiments/E6_drift_monitor.md`).**

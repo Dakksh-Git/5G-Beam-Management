@@ -31,7 +31,7 @@ def main() -> None:
     ap.add_argument("--k-max", type=int, default=16)
     ap.add_argument("--min-conf", type=float, default=0.15)
     ap.add_argument("--max-gps-age", type=float, default=0.5)
-    ap.add_argument("--monitor", choices=("off", "loss", "psi"), default="off", help="drift fallback (unvalidated, see E6)")
+    ap.add_argument("--monitor", choices=("off", "loss", "psi"), default="off", help="drift fallback; loss = validated opt-in (E6b), psi = unvalidated")
     a = ap.parse_args()
     needs_gps = "gps" in OnnxScorer(a.model).input_names
     policy = PolicyConfig(mass=a.mass, k_max=a.k_max, min_conf=a.min_conf, max_gps_age_s=a.max_gps_age,
