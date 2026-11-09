@@ -69,16 +69,22 @@ class Context:
     def cur(self) -> int:
         return self.j - self.cfg.lag
 
-    def history(self) -> tuple[list[int], Arr, Arr, float]:
-        """(served beams, positions, gps_valid, age in s of the newest valid fix), observed frames, oldest first."""
+    def history(self) -> tuple[list[int], Arr, Arr, float, int]:
+        """(served beams, positions, gps_valid, age in s of the newest valid fix, lead), observed frames, oldest first.
+
+        The history window is the last <= ``seq_len`` frames within ``window_s`` of the newest (the training window).
+        When the drive has a frame before the window it is prepended (``lead`` = 1) whatever its age: training takes the
+        displacement of the oldest step from the previous frame of the pass, not only from one inside the window."""
         cur, d = self.cur, self.drive
         lo = cur
-        while lo > 0 and cur - lo < self.cfg.seq_len and d.t_s[cur] - d.t_s[lo - 1] <= self.cfg.window_s:
+        edge = self.cfg.window_s + 1e-9  # the make_windows tolerance
+        while lo > 0 and cur - lo < self.cfg.seq_len - 1 and d.t_s[cur] - d.t_s[lo - 1] <= edge:
             lo -= 1
-        idx = np.arange(lo, cur + 1)
+        lead = 1 if lo > 0 else 0
+        idx = np.arange(lo - lead, cur + 1)
         valid_idx = idx[d.gps_valid[idx]]
         age = float(d.t_s[cur] - d.t_s[valid_idx[-1]]) if valid_idx.size else float("inf")
-        return [int(b) for b in self.served[idx]], d.pos[idx], d.gps_valid[idx], age
+        return [int(b) for b in self.served[idx]], d.pos[idx], d.gps_valid[idx], age, lead
 
 
 class Strategy(Protocol):
@@ -156,11 +162,11 @@ class Adaptive(_Base):
         pre = self._preamble(ctx)
         if pre is not None:
             return pre
-        beams, pos, valid, age = ctx.history()
-        reason = validate_inputs(beams, pos, valid, age, self.policy, ctx.cfg.seq_len)
+        beams, pos, valid, age, lead = ctx.history()
+        reason = validate_inputs(beams[lead:], pos[lead:], valid[lead:], age, self.policy, ctx.cfg.seq_len)
         if reason:
             return decide(None, self.policy, invalid_reason=reason)
-        b, g = build_model_inputs(beams, pos, valid, ctx.cfg.seq_len)
+        b, g = build_model_inputs(beams, pos, valid, ctx.cfg.seq_len, lead=lead)
         scores = self.scorer(b, g)
         force = "drift" if (self.monitor is not None and self.monitor.drifting) else ""
         return decide(scores, self.policy, force_reason=force)
@@ -169,7 +175,7 @@ class Adaptive(_Base):
         """Feed the monitor: inputs, confidence and the realised loss of the predicted top-1 among the swept beams."""
         if self.monitor is None or ctx.cur < 0 or decision.beams.size == 0 or not np.isfinite(decision.confidence):
             return
-        _, pos, valid, _ = ctx.history()
+        _, pos, valid, _, _ = ctx.history()
         p_top1 = float(swept_power[0])  # the sweep set is ordered best-scored first
         loss = float(10.0 * np.log10(max(float(swept_power.max()), 1e-30) / max(p_top1, 1e-30)))
         step = float(np.hypot(*(pos[-1] - pos[-2]))) if len(pos) > 1 and valid[-1] and valid[-2] else float("nan")
@@ -189,6 +195,8 @@ class DriveResult:
     n_fallback: int
     n_refresh: int
     reasons: dict[str, int] = field(default_factory=dict)
+    eval_frames: list[int] = field(default_factory=list)  # frame index of every scored (link) frame
+    eval_loss: list[float] = field(default_factory=list)  # its dB loss against the oracle best beam
 
     @property
     def mean_overhead(self) -> float:
@@ -238,7 +246,10 @@ def replay_drive(drive: Drive, strategy: Strategy, cfg: ReplayConfig) -> DriveRe
         strategy.feedback(ctx, dec, swept_power)
         if drive.link[j]:
             res.n_eval += 1
-            res.loss_sum_db += float(10.0 * np.log10(best[j] / p[j, served[j]]))
+            loss = float(10.0 * np.log10(best[j] / p[j, served[j]]))
+            res.loss_sum_db += loss
+            res.eval_frames.append(j)
+            res.eval_loss.append(loss)
             snr = 10.0 * np.log10(max(float(p[j, served[j]]), 1e-30) / cfg.noise_floor)
             res.n_outage += int(snr < cfg.link_db)
     return res
