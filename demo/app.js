@@ -520,12 +520,45 @@ function mapPass() {
   M.map.fitBounds(L.latLngBounds([...pts, M.bs]).pad(0.3), { maxZoom: 20 });
 }
 
+// Beam direction: invert the scenario's first-pass calibration (E2b), beam = a sin(bearing - theta) + b.
+const CONE_HALF_DEG = 1.5;  // drawn half-width; about one codebook step near broadside (asin(1/45) = 1.3 deg)
+function beamBearingDeg(beam) {
+  const c = S.pred && S.pred.beam_to_bearing;
+  if (!c) return null;
+  const s = Math.max(-1, Math.min(1, (beam - c.b) / c.a));
+  return c.theta_deg + (Math.asin(s) * 180) / Math.PI;
+}
+function conePoints(bearingDeg, len) {  // [east, north] metres: BS, left edge, right edge
+  const at = (d) => { const r = (d * Math.PI) / 180; return [len * Math.sin(r), len * Math.cos(r)]; };
+  return [[0, 0], at(bearingDeg - CONE_HALF_DEG), at(bearingDeg + CONE_HALF_DEG)];
+}
+function enToLatLng([e, n]) {
+  const R = 6371000, lat0 = (M.bs[0] * Math.PI) / 180;
+  return [M.bs[0] + (n / R) * (180 / Math.PI), M.bs[1] + (e / (R * Math.cos(lat0))) * (180 / Math.PI)];
+}
+function cones() {  // served beam (filled) and true best beam (outline), or [] without predictions
+  const d = decisionAt(S.k);
+  if (!d) return [];
+  const len = 1.25 * Math.max(...S.frames.map((g) => Math.hypot(g.east, g.north)));
+  return [
+    { pts: conePoints(beamBearingDeg(d.served), len), served: true },
+    { pts: conePoints(beamBearingDeg(S.frames[S.k].beam), len), served: false },
+  ];
+}
+
 function mapFrame() {
   const f = S.frames[S.k];
-  $('mapsub').textContent = `user ${Math.hypot(f.east, f.north).toFixed(1)} m from base station`;
+  const chk = S.pred && S.pred.beam_to_bearing;
+  $('mapsub').textContent = `user ${Math.hypot(f.east, f.north).toFixed(1)} m from base station` +
+    (chk ? ` · beam directions from the calibrated fit (median ${chk.check_median_abs_deg_true_beam_vs_user.toFixed(1)}° from the user's GPS bearing on this drive)` : '');
   if (M.map) {
     M.ue.setLatLng([f.lat, f.lon]);
     M.link.setLatLngs([M.bs, [f.lat, f.lon]]);
+    for (const c of M.cones || []) M.layers.removeLayer(c);
+    M.cones = cones().map((c) => L.polygon(c.pts.map(enToLatLng), c.served
+      ? { color: css('--accent2'), weight: 1, fillColor: css('--accent2'), fillOpacity: 0.45 }
+      : { color: css('--accent'), weight: 1.5, dashArray: '4 4', fill: false })
+      .bindTooltip(c.served ? 'Served beam (selected strategy)' : 'True best beam').addTo(M.layers));
     return;
   }
   // offline fallback: metric plot, base station at the origin, north up
@@ -541,6 +574,11 @@ function mapFrame() {
   ctx.stroke(); ctx.setLineDash([]);
   const [bx, by] = P(0, 0), [ux, uy] = P(f.east, f.north);
   ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ux, uy); ctx.stroke();
+  for (const c of cones()) {
+    ctx.beginPath(); c.pts.forEach(([e, n], i) => { const [x, y] = P(e, n); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath();
+    if (c.served) { ctx.fillStyle = css('--accent2'); ctx.globalAlpha = 0.45; ctx.fill(); ctx.globalAlpha = 1; }
+    else { ctx.strokeStyle = css('--accent'); ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); }
+  }
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(bx, by, 5, 0, 2 * Math.PI); ctx.fill();
   ctx.fillStyle = css('--accent'); ctx.beginPath(); ctx.arc(ux, uy, 5, 0, 2 * Math.PI); ctx.fill();
   ctx.fillStyle = '#8a96a5'; ctx.font = '11px system-ui, sans-serif'; ctx.fillText('offline: metres from base station, north up', 8, h - 8);
