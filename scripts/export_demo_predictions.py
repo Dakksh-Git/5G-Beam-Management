@@ -119,11 +119,20 @@ def main() -> None:
                 "ft_2_K3": Recorder(Adaptive(sc_ft, PolicyConfig(k_min=3, k_max=3, min_conf=0.0), "ft_2_K3"), sc_ft),
                 "ft_2_adaptive": Recorder(Adaptive(sc_ft, PolicyConfig(**OP_A), "ft_2_adaptive"), sc_ft),  # type: ignore[arg-type]
             }
+            # beam -> compass bearing from the BS, by inverting the scenario's first-pass calibration (E2b):
+            # beam = a sin(bearing - theta) + b  =>  bearing = theta + asin((beam - b) / a), clipped to the codebook span
+            c = u.features.calibrations[sc]
+            fj = json.loads((Path(a.bundle) / scen / entry["dir"] / "frames.json").read_text())["frames"]
+            beam_brg = np.degrees(c.theta + np.arcsin(np.clip((np.array([f["beam"] for f in fj]) - c.b) / c.a, -1, 1)))
+            ue_brg = np.degrees(np.arctan2([f["east"] for f in fj], [f["north"] for f in fj]))
+            err = np.abs((beam_brg - ue_brg + 180.0) % 360.0 - 180.0)
             p = M.sanitize_powers(drive.powers)
             best = np.nanmax(np.where(np.isnan(p), -np.inf, p), axis=1)
             out: dict[str, Any] = {"uid": uid, "site": site, "csv_index": [int(x) for x in tab.row[rows]],
                                    "best": [int(np.nanargmax(np.where(np.isnan(r), -np.inf, r))) for r in p],
-                                   "link": [bool(x) for x in drive.link], "strategies": {}}
+                                   "link": [bool(x) for x in drive.link], "strategies": {},
+                                   "beam_to_bearing": {"theta_deg": float(np.degrees(c.theta)), "b": float(c.b), "a": float(c.a),
+                                                       "check_median_abs_deg_true_beam_vs_user": float(np.median(err))}}
             for key, rec in strategies.items():
                 res = replay_drive(drive, rec, rcfg)  # type: ignore[arg-type]
                 served = []
@@ -138,7 +147,7 @@ def main() -> None:
             (Path(a.bundle) / scen / entry["dir"] / "pred.json").write_text(json.dumps(out))
             entry["prediction"] = "pred.json"
             s = out["strategies"]
-            print(f"{scen} pass {entry['seq']}: " + ", ".join(f"{k} {v['summary']['mean_loss_db']:.3f} dB" for k, v in s.items()))
+            print(f"{scen} pass {entry['seq']}: beam->bearing check {np.median(err):.1f} deg; " + ", ".join(f"{k} {v['summary']['mean_loss_db']:.3f} dB" for k, v in s.items()))
         mpath.write_text(json.dumps(man, indent=1))
 
 

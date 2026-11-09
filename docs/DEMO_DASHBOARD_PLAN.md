@@ -160,11 +160,23 @@ Stage 2 (prediction layers) is next, once the final cross-validation results lan
   * On one frame, hold + local served beam 16 against a true best of 26 (5.19 dB). The fine-tuned model swept
     22, 23 and 26 and served 26 (0 dB).
   * Over the drive: 0.03 dB against 5.81 dB, both measuring 6.8% of the beams.
-* **Still open from the plan:**
-  * the beam-direction cones on map, camera and range-angle views (needs the per-site beam-to-angle fit);
-  * the look-ahead track;
+* **Beam-direction cones on the map (added 2026-11-09).**
+  * The served beam is drawn as a filled blue cone, and the true best beam as an orange outline.
+  * Each beam index is converted to a bearing by inverting the scenario's own E2b first-pass calibration:
+    bearing = θ + asin((beam − b)/a).
+  * Check, printed on the map: the true best beam's direction against the user's GPS bearing has a median
+    error of 1.1-2.7° on the S31 drives and 4.5-17° on the S9 drives. S9 users pass only 9-15 m from the base
+    station, so GPS error becomes a large angle.
+  * The cone width (±1.5°) is about one codebook step. It is not a measured beam pattern.
+  * The offline metric plot draws the same cones.
+* **Decided against:**
+  * **Vendoring Leaflet.** Offline, the CDN script fails and the page falls back to its own metre-scale canvas,
+    which still shows the drive and the cones. A vendored Leaflet would show a blank tile map, because the
+    satellite tiles need the internet.
+  * **Look-ahead track.** Each v2 model predicts one fixed horizon (Δ = 0.1 s here), so there are no 1-5-step
+    predictions to draw without training new models.
+* **Still open:**
+  * cones on the camera and range-angle views, which need a camera and radar calibration;
   * the per-modality comparison (the v2 models use beam + GPS only);
-  * the BM-Case1 Set-B overlay;
-  * the DT31 switcher;
-  * a phone-width check;
-  * vendoring Leaflet for offline use.
+  * the BM-Case1 Set-B overlay and the DT31 switcher, both v1 material;
+  * a phone-width check (`resize_window` does not work in this environment).
