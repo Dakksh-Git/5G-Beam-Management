@@ -38,6 +38,7 @@ from .policy import Decision, PolicyConfig, decide, full_sweep, validate_inputs
 from .runtime import ScoreFn
 
 NUM_BEAMS = 64
+COVER_DB = 1.0  # E11 coverage event: the swept set holds a beam within this many dB of the best
 
 
 @dataclass
@@ -240,6 +241,7 @@ class DriveResult:
     eval_loss: list[float] = field(default_factory=list)  # its dB loss against the oracle best beam
     eval_served: list[int] = field(default_factory=list)  # the beam served on every scored frame
     frame_swept: list[int] = field(default_factory=list)  # beams measured at every frame (E9 overhead masks)
+    eval_covered: list[bool] = field(default_factory=list)  # E11: a swept beam within COVER_DB of the best (scored)
 
     @property
     def mean_overhead(self) -> float:
@@ -301,6 +303,9 @@ def replay_drive(drive: Drive, strategy: Strategy, cfg: ReplayConfig) -> DriveRe
             res.eval_frames.append(j)
             res.eval_loss.append(loss)
             res.eval_served.append(int(served[j]))
+            sw = p[j, dec.beams]
+            top = np.max(np.where(np.isnan(sw), -np.inf, sw))
+            res.eval_covered.append(bool(top >= best[j] * 10.0 ** (-COVER_DB / 10.0)))
             snr = 10.0 * np.log10(max(float(p[j, served[j]]), 1e-30) / cfg.noise_floor)
             res.n_outage += int(snr < cfg.link_db)
     return res
