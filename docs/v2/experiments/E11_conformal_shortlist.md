@@ -87,3 +87,23 @@ fallbacks count as overhead.
   * `outputs/v2/e11/`;
   * `E11_results_DRAFT.md`;
   * an E11 section in `ROUND2_interpretation.md`.
+
+## 8. Amendment 1 (2026-11-10, after the smoke run, before the full run)
+
+**Problem found in the smoke run.** The smoke run used the A_2 passes, 2 sites, and its numbers are not analysed.
+* Calibration in a **K=3** closed loop produced small scores: with good histories the model is confident.
+* The deployed shortlist was then mostly one beam. Its own closed loop degraded the history, which is E10's exposure
+  bias, and coverage at S34 fell to 0.40.
+* ACI answered by pushing α below 1/(n+1). Below that point the threshold is infinite, which means full sweeps, and
+  the overhead reached 0.76.
+
+Split conformal needs the calibration scores to come from the same distribution as the deployed ones. A K=3
+calibration loop gives better histories than the shortlist's own loop, so the scores are not from the same
+distribution.
+
+**Change.**
+* Calibrate in the **K=1** closed loop: `Calibrator(k=1)`, the worst-case history per E10.
+* The deployed loop's history lies between K=1 and genie, so the calibration is conservative by construction
+  (expected coverage at or above target).
+
+**Unchanged.** Everything else: arms, R, γ, targets and reading rules.
