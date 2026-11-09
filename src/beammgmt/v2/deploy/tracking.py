@@ -111,17 +111,26 @@ class Tracker(_Base):
             pos = pos + (d.pos[f] - d.pos[g]) * (d.t_s[ctx.j] - d.t_s[f]) / (d.t_s[f] - d.t_s[g])
         return self.geo.centre(pos)
 
+    def centre_for(self, ctx: Context) -> float | None:
+        """The tracker centre for the frame being served (pointer + offset), or None without a usable position. It
+        is remembered for the offset update in ``feedback``, so call it once per frame before deciding."""
+        self._pointer = self._centre = float("nan")
+        ptr = self._pointer_at(ctx)
+        if ptr is None:
+            return None
+        self._pointer = ptr
+        self._centre = ptr + (self.offset or 0.0)
+        return self._centre
+
     def decide(self, ctx: Context) -> Decision:
         self._pointer = self._centre = float("nan")
         pre = self._preamble(ctx)
         if pre is not None:
             return pre
-        ptr = self._pointer_at(ctx)
-        if ptr is None:
+        c = self.centre_for(ctx)
+        if c is None:
             return full_sweep(None, PolicyConfig(num_beams=ctx.cfg.num_beams), "no_gps")
-        self._pointer = ptr
-        self._centre = ptr + (self.offset or 0.0)
-        return Decision(nearest_beams(self._centre, self.k, ctx.cfg.num_beams), self.k, float("nan"), False, "")
+        return Decision(nearest_beams(c, self.k, ctx.cfg.num_beams), self.k, float("nan"), False, "")
 
     def feedback(self, ctx: Context, decision: Decision, swept_power: Arr) -> None:
         served = int(decision.beams[int(np.argmax(swept_power))])
@@ -130,18 +139,19 @@ class Tracker(_Base):
             if self.anchor and d.gps_valid[j]:
                 self.offset = served - self.geo.centre(d.pos[j])
             return
-        if self.k < 3 or not np.isfinite(self._centre):
+        if decision.beams.size < 3 or not np.isfinite(self._centre):
             return
         db = {int(b): 10.0 * np.log10(max(float(p), 1e-30)) for b, p in zip(decision.beams, swept_power, strict=True)}
+        contiguous = int(decision.beams.max()) - int(decision.beams.min()) + 1 == decision.beams.size
         est = float(served)
         lo, hi = served - 1, served + 1
         if lo in db and hi in db:
             den = db[lo] - 2 * db[served] + db[hi]
             if den < 0:
                 est = served + 0.5 * (db[lo] - db[hi]) / den
-        elif lo not in db and served > 0:
-            est = served - 1.0  # served at the lower edge of the swept set: the peak is probably beyond it
-        elif hi not in db and served < ctx.cfg.num_beams - 1:
+        elif contiguous and lo not in db and served > 0:
+            est = served - 1.0  # served at the lower edge of a contiguous sweep: the peak is probably beyond it
+        elif contiguous and hi not in db and served < ctx.cfg.num_beams - 1:
             est = served + 1.0
         self.offset = (self.offset or 0.0) + self.alpha * (est - self._centre)
 

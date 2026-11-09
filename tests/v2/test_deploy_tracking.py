@@ -5,8 +5,8 @@ from test_deploy_replay import CFG, T, synthetic_drive
 
 from beammgmt.v2.deploy.replay import FullSweep, Hold, ReplayConfig, drive_seed, nr_l1rsrp, observe, replay_drive
 from beammgmt.v2.deploy.tracking import (
-    GeoPointer,
     Geometry,
+    GeoPointer,
     Hierarchical,
     HoldTrigger,
     Popularity,
