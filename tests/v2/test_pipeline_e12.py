@@ -2,14 +2,13 @@
 
 import numpy as np
 import pytest
+from test_pipeline_e2 import SITE_THETA, synthetic_site
 
 from beammgmt.v2.data.table import FrameTable, pool
 from beammgmt.v2.pipeline import runner_e12 as R
 from beammgmt.v2.pipeline.features import make_windows
 from beammgmt.v2.pipeline.folds_e2 import make_loso_folds
 from beammgmt.v2.pipeline.siteagnostic import build_site_features
-
-from test_pipeline_e2 import SITE_THETA, synthetic_site
 
 
 @pytest.fixture

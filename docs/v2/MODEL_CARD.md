@@ -78,7 +78,7 @@ quantisation):**
 * **Recommended use (E8b):** the union hybrid, which sweeps the self-calibrating tracker's nearest beam plus the
   model's top 2 (K=3).
   * On unused passes (26 drives, pooled, realistic measurement) it was not worse than `ft_2` (−0.12 dB, CI upper
-    bound +0.05 dB) and better than the tracker (−0.50 dB).
+    bound +0.05 dB) and better than the tracker (−0.49 dB).
   * The sample is small and pooled. At S8S9-like fast-beam sites `ft_2` alone was lower (0.32 vs 0.53 dB).
   * The pre-registered fusion hybrid (E8) failed and is not recommended.
 * **How much is geometry:** the label-free tracker reaches 64-105% of `ft_2`'s gain over random beams at 7 of 8
@@ -128,6 +128,14 @@ quantisation):**
   session. Some held-out sites have training sites 38-66 m away (S34 vs S32+S33, tempe_s31 vs S5).
 * **Service position frame.** The E5 models take positions rotated to the scenario's calibrated boresight.
   Start the service with `--scenario <id>` so it applies the stored calibration to east/north input.
+* **Life-cycle sidecar and scope check (2026-11-10).**
+  * Each deployed file carries a sidecar (`<model>.json`, `scripts/v2_lcm_sidecars.py`) with its hash, site,
+    scenarios, calibration, provenance, parity and evaluated losses.
+  * The service refuses a model whose file, codebook, window or inputs do not match, or whose site does not contain
+    the requested scenario. It then steps down to the scenario's tracker or to hold + refresh
+    (`docs/v2/DEPLOYMENT.md` section 5).
+  * The per-UE API runs the union hybrid with the same code as the replay. Its served beams equal E8's on every
+    checked scenario.
 * **Data scope:** one testbed family (DeepSense 6G, Arizona), daytime and nighttime drives, vehicles only. No
   cross-dataset validation has been done (charter phase 6, optional).
 

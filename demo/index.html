@@ -43,6 +43,12 @@
     <h2>Beam decision <span class="sub" id="decsub"></span></h2>
     <div class="chips" id="strategies" role="group" aria-label="Strategy"></div>
   </div>
+  <div class="live" role="group" aria-label="Live service">
+    <label>Service <input id="svc" value="http://127.0.0.1:8000" spellcheck="false" aria-label="Service URL"></label>
+    <button id="livebtn" class="chip" title="Stream this test drive frame by frame to the running service">Stream drive to service</button>
+    <span class="note" id="livestat">Live mode is optional: start the service (README, Demo) and stream a test drive.
+      The default view is the offline replay.</span>
+  </div>
   <div class="dec-body">
     <div class="dec-now" id="decnow"></div>
     <div class="dec-time">
