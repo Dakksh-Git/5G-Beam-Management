@@ -111,6 +111,9 @@ met for noise injection or DAgger (DAgger: K=1 better at 5 sites, but K=3 regres
 
 ### E11: coverage-guaranteed shortlist (CPU, ~4 days) — pre-registered after E8
 
+**Done 2026-11-10.** Calibrated on passes 3-4 in the K=1 loop (amendment 1, after the smoke run). RR1 validity met
+(ACI R=20 at 8/8 sites, both targets); RR2 efficiency not met (3/8). Safety layer, not a default.
+
 * **What.** Split conformal calibration on the adaptation passes plus adaptive conformal inference (ACI) updated
   only on audit frames (a full sweep every R ∈ {10, 20, 50} frames, counted as overhead). Coverage event: the swept
   set contains a beam within 1 dB of the best.

@@ -372,3 +372,48 @@ noise: positions must be filtered before use, or the error must be correlated (b
 **Exploratory, not citable.** A few forced full sweeps at the start of a drive lower the tracker's loss by
 0.31-0.73 dB (C1u, amendment-2 references). The tracker's offset initialisation is its weakest part, which is a
 candidate improvement to test under a new pre-registration.
+
+## E11: conformal beam shortlist (pre-registered 2026-11-09)
+
+**Setup**
+* Pre-registration: `E11_conformal_shortlist.md`, with amendment 1 made after the smoke run: calibrate in the K=1
+  closed loop. Code: 8d3b995. Results: `outputs/v2/e11/e11_results.json`, `E11_results_DRAFT.md`.
+* Same 555 test drives as E7, C1.
+* Calibration on passes 3-4 per site (148-373 scores).
+* Coverage event: the swept set holds a beam within 1 dB of the true best.
+
+**Regression.** Hold ± 1 + refresh 10 equals E7 per drive.
+
+**RR1, validity: met.** ACI with an audit sweep every 20 frames reaches ≥ 1 − α − 0.02 at all 8 sites, for
+α = 0.10 and for α = 0.05. Realised coverage is 0.95-1.00 for α = 0.10.
+
+**RR2, efficiency: not met (3 of 8 sites; needs 5).** ACI "wins" only at S31, S3/S4 and az_s7, and only because no
+fixed K ≤ 8 reaches its coverage there.
+
+| Site | ACI α=0.10, R=20: coverage / overhead | Cheapest fixed K with that coverage | Fixed K=3 (coverage / overhead) |
+|---|---|---|---|
+| tempe_s31 | 0.990 / 0.285 | none ≤ 8 (K8: 0.988 / 0.133) | 0.871 / 0.056 |
+| tempe_s3_s4 | 0.968 / 0.259 | none ≤ 8 (K8: 0.921 / 0.158) | 0.666 / 0.083 |
+| tempe_s5 | 0.962 / 0.408 | K6 | 0.935 / 0.059 |
+| tempe_s6 | 0.948 / 0.153 | K8 / 0.137 | 0.648 / 0.060 |
+| az_s7 | 0.986 / 0.684 | none ≤ 8 (K8: 0.474 / 0.183) | 0.239 / 0.110 |
+| S8S9 | 0.979 / 0.139 | K5 / 0.098 | 0.903 / 0.068 |
+| S32+S33 | 0.989 / 0.162 | K8 / 0.129 | 0.965 / 0.052 |
+| S34 | 0.997 / 0.230 | K7 / 0.134 | 0.957 / 0.057 |
+
+**What the numbers show (context).**
+* **Split conformal alone drifts** in both directions:
+  * under-covers at S5 (0.76 for a 0.90 target);
+  * very conservative at S31 (overhead 0.62).
+
+  Calibration on two passes does not transfer within a site. ACI repairs coverage everywhere.
+* **ACI is conservative.** Its audits judge coverage from the noisy, quantised sweep. Under 1 dB error the "within
+  1 dB of the observed best" set often misses the beam the model favoured, so ACI over-corrects towards larger sets.
+  The audits themselves cost 5% of beams at R = 20.
+* **Fixed K gives no guarantee.** K=3 coverage ranges from 0.24 (az_s7) to 0.97 (S32+S33). The conformal shortlist
+  adapts to that automatically: at az_s7, where the model is weak, it escalates almost to a full sweep (0.68).
+
+**Consequence.** A stated coverage guarantee is achievable on real drives with audit-only feedback, but it costs
+2-5 times the beams of a fixed K that happens to reach the same coverage. Its practical role is a **safety layer**:
+it detects sites where the predictor is weak and pays for coverage there. It is not a cheaper default. The union
+hybrid at K=3 (coverage 0.52-0.97) remains the recommended operating point where the per-site loss is acceptable.
