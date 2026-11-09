@@ -5,6 +5,77 @@ a history of past beam indices / sensing data, using a transformer-encoder archi
 motivated by 3GPP Release 18/19's standardized AI/ML-for-beam-management use case
 (TR 38.843, `NR_AIML_air` work item).
 
+## v2 (November 2026): an unseen-site beam-prediction benchmark and deployment recipe
+
+v1 is frozen at tag `v1.0`, and its confirmatory results are in `docs/CONFIRMATORY_RESULTS.md`. v2 rebuilds the
+project as a benchmark under the charter `docs/V2_CHARTER.md`. Every experiment was **pre-registered**: its design
+was committed before any result existed. The reading of each one applies only those rules. The full reading is in
+`docs/v2/experiments/ROUND1_interpretation.md`.
+
+**Task:** predict which of 64 beams to measure next, from the beams served so far and the vehicle's GPS track.
+**Data:** DeepSense 6G 60 GHz vehicle-to-infrastructure scenarios S1-S9 and S31-S34, grouped into 8 sites. A site
+is one base-station position (`docs/v2/notes/site_clustering.md`).
+**Metric:** the loss in dB of serving the best beam among the K beams swept, against the true best beam, on frames
+with a usable link (best beam at least 3 dB above the noise floor). The overhead saved is 1 − K/64.
+**Statistics:** the pass (one drive past the base station) is the unit. Each result is a paired bootstrap CI with
+Holm correction per site, plus a minimum detectable effect. "Ties" needs an MDE of at most 0.01 dB; otherwise a
+non-significant result is reported as "unresolved".
+
+| Experiment | Question | Pre-registered answer |
+|---|---|---|
+| E1 (`E1_protocolA_benchmark.md`) | At a known site, does the transformer (beam history + GPS) beat gradient boosting and hold? | It beats hold in all 16 cells. It beats a tuned GBM clearly only at S9, the site where beams move fastest. Elsewhere the difference is mostly unresolved. A 4-beam shortlist costs ≤ 0.015 dB at 0.1 s. |
+| E2 / E2b (`E2_leave_one_site_out.md`) | Does a model trained on other sites work at an unseen site? | With 3 training sites, at long horizons only, and it is worse than hold at S32+S33. With 7 training sites (E2b): 85 of 96 cells beat hold, 0 are worse. A gap to a site-trained model remains wherever one exists. |
+| E3 (`E3_model_improvements.md`) | Do angle-aware tokens, an expected-dB loss or regularisation help? | None meets the adoption rule. The expected-dB loss helps where beams are flat and hurts at S9. |
+| E4 (`E4_site_adaptation.md`) | Does fine-tuning on a few labelled passes of the new site help? | Yes: fine-tuning on 2 passes per scenario (8-91 s of driving) is recommended. 7 of 8 sites benefit and none is hurt. One pass can hurt. |
+| E5 (`E5_deployment_replay.md`) | In a closed loop, does that recipe beat hold + local sweep at equal K? | See `E5_results_DRAFT.md` (run 2026-11-09). |
+
+**Deployment** (`docs/v2/DEPLOYMENT.md`):
+* ONNX and INT8 export: `tf_beam_gps` has 164k parameters, 754 KB FP32 or 328 KB INT8, and takes about 0.3 ms
+  per CPU inference.
+* A confidence policy with a guaranteed full-sweep fallback.
+* A closed-loop replay simulator.
+* A drift monitor.
+* A FastAPI service: `scripts/v2_serve.py`.
+
+The model card is `docs/v2/MODEL_CARD.md`.
+
+**Run v2** (needs the raw DeepSense scenarios under `data/raw`; see `docs/v2/data_cards/`):
+
+```powershell
+pip install -e ".[serve,dev]"
+$env:PYTHONPATH = "src;scripts"; $env:BEAMMGMT_DATA_ROOT = "C:\path\to\data\raw"
+python scripts/v2_run_e1.py --device cuda          # E1 (resumable; --analyse-only rebuilds the tables)
+python scripts/v2_run_e2.py --design e2b --device cuda
+python scripts/v2_run_e4.py --device cuda          # needs the E2b score files
+python scripts/v2_run_e5.py --device cuda          # needs the E2b and E4 score files
+.\scripts\ci_local.ps1                             # ruff, strict mypy on v2, the full test suite
+```
+
+Engineering notes and the layout of `src/beammgmt/v2` are in `docs/v2/ENGINEERING.md`.
+
+## Licence and citation of the data
+
+The models are trained and evaluated on the DeepSense 6G dataset, which this repository does not redistribute. The
+dataset's licence statement, copied verbatim from https://www.deepsense6g.net/ on 2026-11-09:
+
+> In order to use the DeepSense dataset/scripts or any (modified) part of them, please cite:
+>
+> A. Alkhateeb, G. Charan, T. Osman, A. Hredzak, J. Morais, U. Demirhan, and N. Srinivas, "DeepSense 6G: A
+> Large-Scale Real-World Multi-Modal Sensing and Communication Datasets," IEEE Communications Magazine, 2023.
+
+```bibtex
+@Article{DeepSense,
+author={Alkhateeb, Ahmed and Charan, Gouranga and Osman, Tawfik and Hredzak, Andrew and Morais, Joao and Demirhan, Umut and Srinivas, Nikhil},
+title={DeepSense 6G: A Large-Scale Real-World Multi-Modal Sensing and Communication Dataset},
+journal={IEEE Communications Magazine},
+year={2023},
+publisher={IEEE}}
+```
+
+The site's "How to Cite" page (https://www.deepsense6g.net/citations) generates the full list of papers to cite for
+the scenarios and modalities used. This project uses the mmWave power and position data of S1-S9 and S31-S34. That
+list should be generated there and added before any publication. It was not retrieved automatically.
+
 ## Setup
 
 ```powershell
