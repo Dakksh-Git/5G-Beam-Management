@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from beammgmt.v2.deploy.monitor import LossMonitorConfig
+from beammgmt.v2.deploy.monitor import LossMonitor, LossMonitorConfig
 from beammgmt.v2.models import zoo
 from beammgmt.v2.pipeline import (
     analysis,
@@ -76,3 +76,9 @@ def test_e4_to_e6_settings_match_the_code():
     assert e6["rule"] == {"min_sites_rescued": runner_e6.MIN_B, "max_healthy_overhead_increase": runner_e6.MAX_OVERHEAD_PP,
                           "min_sites_overhead_ok": runner_e6.MIN_OVERHEAD_SITES}
     assert e6["bootstrap_seed"] == runner_e6.SEED
+
+
+def test_e6b_settings_match_the_code():
+    e6b = CFG["e6b"]
+    assert e6b["rule"] == {"min_sites_rescued": runner_e6.MIN_F} and e6b["bootstrap_seed"] == runner_e6.SEED_B
+    assert e6b["monitor"] == "m1" and isinstance(runner_e6.make_monitor("M1"), LossMonitor)

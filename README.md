@@ -28,7 +28,7 @@ non-significant result is reported as "unresolved".
 | E3 (`E3_model_improvements.md`) | Do angle-aware tokens, an expected-dB loss or regularisation help? | None meets the adoption rule. The expected-dB loss helps where beams are flat and hurts at S9. |
 | E4 (`E4_site_adaptation.md`) | Does fine-tuning on a few labelled passes of the new site help? | Yes: fine-tuning on 2 passes per scenario (8-91 s of driving) is recommended. 7 of 8 sites benefit and none is hurt. One pass can hurt. |
 | E5 (`E5_deployment_replay.md`) | In a closed loop, does that recipe beat hold + local sweep at equal K? | Yes, at all 8 unseen sites (22 of 24 cells better, none worse). At S8S9 with K=3 the loss is 0.05 dB, against 5.4 dB for hold + local. K=1 fails in a closed loop for every strategy, so use K ≥ 3. |
-| E6 (`E6_drift_monitor.md`) | Can a monitor flag a broken model without costing overhead on a healthy one? | Not validated. The rule was not met, and the test was flawed: its "broken" models had been trained on the site's own drives. The monitor now ships off by default. |
+| E6 / E6b (`E6_drift_monitor.md`, `E6b_monitor_fault.md`) | Can a monitor catch a model that no longer fits its site, without costing overhead when it does fit? | E6 was invalid: its "broken" models had been trained on the site's own drives. E6b, a simulated 30° array rotation: the loss-window monitor rescues the deployment at 6 of 8 sites, at 13-19 pp more overhead. It is recommended as an opt-in (`--monitor loss`) and is off by default. |
 
 **Deployment** (`docs/v2/DEPLOYMENT.md`):
 * ONNX and INT8 export: `tf_beam_gps` has 164k parameters, 754 KB FP32 or 328 KB INT8, and takes about 0.3 ms
@@ -74,9 +74,15 @@ year={2023},
 publisher={IEEE}}
 ```
 
-The site's "How to Cite" page (https://www.deepsense6g.net/citations) generates the full list of papers to cite for
-the scenarios and modalities used. This project uses the mmWave power and position data of S1-S9 and S31-S34. That
-list should be generated there and added before any publication. It was not retrieved automatically.
+The site's "How to Cite" page (https://www.deepsense6g.net/citations) generates the papers to cite for each
+scenario and modality. This project uses the mmWave power and position data of S1-S9 and S31-S34. On 2026-11-09 the
+generator returned, for every one of these 13 scenarios with the Position modality, only the DeepSense 6G paper
+above. Re-check it before publication, as the site may add papers.
+
+The site's licence badge links to **Creative Commons Attribution-NonCommercial-NoDerivatives 4.0**
+(https://creativecommons.org/licenses/by-nc-nd/4.0/). Use of the data and of anything derived from it here is
+therefore non-commercial, with attribution. For any use beyond research and teaching, check the terms with the
+DeepSense team.
 
 ## Setup
 

@@ -77,11 +77,12 @@
   value.
 * **az_s7 is not served well** by any predictor (5 Hz, 36% link frames). The best non-full strategy loses
   1.7 dB with 54% outage.
-* **Drift monitor: not validated, off by default.**
-  * The PSI monitor false-alarms, raising the overhead to about 0.6 at tempe_s31 in E5.
-  * E6 could not validate a replacement, because its "broken" models had seen the site's own drives.
-  * The service runs with no drift fallback unless `--monitor` is given.
-  * The confidence fallback and the input-validation fallback stay on.
+* **Drift monitor: off by default; `--monitor loss` is the validated opt-in.**
+  * In E6b (a simulated 30° array rotation), the loss-window monitor cut the extra loss at 6 of 8 sites,
+    exactly the threshold.
+  * The rescue is partial, and it raises the overhead by 13-19 pp while active.
+  * The old PSI monitor false-alarms, at about 0.6 overhead on healthy drives at tempe_s31.
+  * After a fault, recalibrate on one labelled pass. The monitor only bridges the gap.
 * **Not modelled in the data:** no measurement noise, beam-switch cost or latency. Swept powers are taken as
   exact.
 * **Data scope:** one testbed family (DeepSense 6G, Arizona), daytime and nighttime drives, vehicles only. No

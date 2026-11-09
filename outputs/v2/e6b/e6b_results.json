@@ -1,0 +1,427 @@
+{
+ "spec": "docs/v2/experiments/E6b_monitor_fault.md",
+ "fault_deg": 30.0,
+ "sites": {
+  "tempe_s31": {
+   "pooled": {
+    "fault+none": {
+     "overhead": 0.08273649060282068,
+     "loss_db": 0.8762550498810006,
+     "outage": 0.1478906714200832,
+     "fallbacks": 157.0,
+     "frames": 10943.0,
+     "seeds": 3.0
+    },
+    "fault+M1": {
+     "overhead": 0.21121950105090015,
+     "loss_db": 0.5435154863968769,
+     "outage": 0.10903149138443256,
+     "fallbacks": 1687.0,
+     "frames": 10943.0,
+     "seeds": 3.0
+    },
+    "fault+M0": {
+     "overhead": 0.5460282829205885,
+     "loss_db": 0.5692820728024723,
+     "outage": 0.08098633392751041,
+     "fallbacks": 5593.666666666667,
+     "frames": 10943.0,
+     "seeds": 3.0
+    }
+   },
+   "drift_frac": {
+    "fault+none": 0.0,
+    "fault+M1": 0.14243504218830913,
+    "fault+M0": 0.49952785646836634
+   },
+   "contrast": {
+    "site": "tempe_s31",
+    "family": "F",
+    "a": "fault+M1",
+    "b": "fault+none",
+    "mean_db_diff": -0.3327395634841236,
+    "ci_lo": -0.4760019112014669,
+    "ci_hi": -0.20281348241734085,
+    "p": 0.0,
+    "n_passes": 102,
+    "mde": 0.19428939192919378,
+    "reject": true,
+    "verdict": "better"
+   },
+   "fault_hurts": {
+    "healthy_none_loss_db": 0.17140725363139173,
+    "fault_none_loss_db": 0.8762550498810006
+   }
+  },
+  "tempe_s3_s4": {
+   "pooled": {
+    "fault+none": {
+     "overhead": 0.11711511527687997,
+     "loss_db": 0.3417343202485387,
+     "outage": 0.08069996602106695,
+     "fallbacks": 129.66666666666666,
+     "frames": 3094.0,
+     "seeds": 3.0
+    },
+    "fault+M1": {
+     "overhead": 0.30422794117647056,
+     "loss_db": 0.22690719550774052,
+     "outage": 0.053007135575942915,
+     "fallbacks": 762.0,
+     "frames": 3094.0,
+     "seeds": 3.0
+    },
+    "fault+M0": {
+     "overhead": 0.12216857897004955,
+     "loss_db": 0.3397252178901493,
+     "outage": 0.08002038735983691,
+     "fallbacks": 147.0,
+     "frames": 3094.0,
+     "seeds": 3.0
+    }
+   },
+   "drift_frac": {
+    "fault+none": 0.0,
+    "fault+M1": 0.20545141133376427,
+    "fault+M0": 0.005709976298211593
+   },
+   "contrast": {
+    "site": "tempe_s3_s4",
+    "family": "F",
+    "a": "fault+M1",
+    "b": "fault+none",
+    "mean_db_diff": -0.11482712474079823,
+    "ci_lo": -0.17428485300690877,
+    "ci_hi": -0.06571286028771549,
+    "p": 0.0,
+    "n_passes": 114,
+    "mde": 0.07739334362864603,
+    "reject": true,
+    "verdict": "better"
+   },
+   "fault_hurts": {
+    "healthy_none_loss_db": 0.4737139901433321,
+    "fault_none_loss_db": 0.3417343202485387
+   }
+  },
+  "tempe_s5": {
+   "pooled": {
+    "fault+none": {
+     "overhead": 0.08370905209966895,
+     "loss_db": 0.718646301335948,
+     "outage": 0.09350036310820625,
+     "fallbacks": 33.333333333333336,
+     "frames": 1913.0,
+     "seeds": 3.0
+    },
+    "fault+M1": {
+     "overhead": 0.25579369228088517,
+     "loss_db": 0.24589011012447157,
+     "outage": 0.028503994190268705,
+     "fallbacks": 386.0,
+     "frames": 1913.0,
+     "seeds": 3.0
+    },
+    "fault+M0": {
+     "overhead": 0.08370905209966895,
+     "loss_db": 0.718646301335948,
+     "outage": 0.09350036310820625,
+     "fallbacks": 33.333333333333336,
+     "frames": 1913.0,
+     "seeds": 3.0
+    }
+   },
+   "drift_frac": {
+    "fault+none": 0.0,
+    "fault+M1": 0.1847011674507754,
+    "fault+M0": 0.0
+   },
+   "contrast": {
+    "site": "tempe_s5",
+    "family": "F",
+    "a": "fault+M1",
+    "b": "fault+none",
+    "mean_db_diff": -0.47275619121147655,
+    "ci_lo": -0.8540869995850477,
+    "ci_hi": -0.17665119533814502,
+    "p": 0.0,
+    "n_passes": 25,
+    "mde": 0.5104480108377222,
+    "reject": true,
+    "verdict": "better"
+   },
+   "fault_hurts": {
+    "healthy_none_loss_db": 0.1719758112631223,
+    "fault_none_loss_db": 0.718646301335948
+   }
+  },
+  "tempe_s6": {
+   "pooled": {
+    "fault+none": {
+     "overhead": 0.10794315578465064,
+     "loss_db": 1.6420409466867654,
+     "outage": 0.35805860805860806,
+     "fallbacks": 16.0,
+     "frames": 582.0,
+     "seeds": 3.0
+    },
+    "fault+M1": {
+     "overhead": 0.14797215063001146,
+     "loss_db": 1.6403906450964207,
+     "outage": 0.35805860805860806,
+     "fallbacks": 42.333333333333336,
+     "frames": 582.0,
+     "seeds": 3.0
+    },
+    "fault+M0": {
+     "overhead": 0.10794315578465064,
+     "loss_db": 1.6420409466867654,
+     "outage": 0.35805860805860806,
+     "fallbacks": 16.0,
+     "frames": 582.0,
+     "seeds": 3.0
+    }
+   },
+   "drift_frac": {
+    "fault+none": 0.0,
+    "fault+M1": 0.04753722794959909,
+    "fault+M0": 0.0
+   },
+   "contrast": {
+    "site": "tempe_s6",
+    "family": "F",
+    "a": "fault+M1",
+    "b": "fault+none",
+    "mean_db_diff": -0.0016503015903449774,
+    "ci_lo": -0.004449977418669657,
+    "ci_hi": 0.0,
+    "p": 1.0,
+    "n_passes": 8,
+    "mde": 0.004210482558941707,
+    "reject": false,
+    "verdict": "ties"
+   },
+   "fault_hurts": {
+    "healthy_none_loss_db": 0.039170539430007076,
+    "fault_none_loss_db": 1.6420409466867654
+   }
+  },
+  "az_s7": {
+   "pooled": {
+    "fault+none": {
+     "overhead": 0.1662002487562189,
+     "loss_db": 2.003850293238687,
+     "outage": 0.651017214397496,
+     "fallbacks": 45.666666666666664,
+     "frames": 603.0,
+     "seeds": 3.0
+    },
+    "fault+M1": {
+     "overhead": 0.19441853233830844,
+     "loss_db": 1.9299574544939577,
+     "outage": 0.6259780907668232,
+     "fallbacks": 64.66666666666667,
+     "frames": 603.0,
+     "seeds": 3.0
+    },
+    "fault+M0": {
+     "overhead": 0.1662002487562189,
+     "loss_db": 2.003850293238687,
+     "outage": 0.651017214397496,
+     "fallbacks": 45.666666666666664,
+     "frames": 603.0,
+     "seeds": 3.0
+    }
+   },
+   "drift_frac": {
+    "fault+none": 0.0,
+    "fault+M1": 0.032061912658927584,
+    "fault+M0": 0.0
+   },
+   "contrast": {
+    "site": "az_s7",
+    "family": "F",
+    "a": "fault+M1",
+    "b": "fault+none",
+    "mean_db_diff": -0.07389283874472924,
+    "ci_lo": -0.1656897867002726,
+    "ci_hi": 0.0,
+    "p": 0.2506,
+    "n_passes": 39,
+    "mde": 0.11456997262236852,
+    "reject": false,
+    "verdict": "unresolved"
+   },
+   "fault_hurts": {
+    "healthy_none_loss_db": 1.839290649883866,
+    "fault_none_loss_db": 2.003850293238687
+   }
+  },
+  "tempe_mcallister_s8s9": {
+   "pooled": {
+    "fault+none": {
+     "overhead": 0.08229989947310039,
+     "loss_db": 0.7536565613433374,
+     "outage": 0.053170966964070414,
+     "fallbacks": 235.66666666666666,
+     "frames": 9616.0,
+     "seeds": 3.0
+    },
+    "fault+M1": {
+     "overhead": 0.2678673564891847,
+     "loss_db": 0.4844662666262301,
+     "outage": 0.039868177799212284,
+     "fallbacks": 2127.0,
+     "frames": 9616.0,
+     "seeds": 3.0
+    },
+    "fault+M0": {
+     "overhead": 0.3200335595188575,
+     "loss_db": 0.3101285905134585,
+     "outage": 0.018447070171208103,
+     "fallbacks": 2674.0,
+     "frames": 9616.0,
+     "seeds": 3.0
+    }
+   },
+   "drift_frac": {
+    "fault+none": 0.0,
+    "fault+M1": 0.19744869661674988,
+    "fault+M0": 0.25513033832501386
+   },
+   "contrast": {
+    "site": "tempe_mcallister_s8s9",
+    "family": "F",
+    "a": "fault+M1",
+    "b": "fault+none",
+    "mean_db_diff": -0.2691902947171072,
+    "ci_lo": -0.33791202080213983,
+    "ci_hi": -0.2043643664642864,
+    "p": 0.0,
+    "n_passes": 210,
+    "mde": 0.09646879537217881,
+    "reject": true,
+    "verdict": "better"
+   },
+   "fault_hurts": {
+    "healthy_none_loss_db": 0.11974085212645393,
+    "fault_none_loss_db": 0.7536565613433374
+   }
+  },
+  "S32+S33": {
+   "pooled": {
+    "fault+none": {
+     "overhead": 0.11248615241093814,
+     "loss_db": 1.0984556891396335,
+     "outage": 0.2385419720512069,
+     "fallbacks": 143.0,
+     "frames": 5717.0,
+     "seeds": 3.0
+    },
+    "fault+M1": {
+     "overhead": 0.26700520377820536,
+     "loss_db": 0.847997663455237,
+     "outage": 0.18977816866998928,
+     "fallbacks": 1159.0,
+     "frames": 5717.0,
+     "seeds": 3.0
+    },
+    "fault+M0": {
+     "overhead": 0.8182595038190194,
+     "loss_db": 0.14040093817444513,
+     "outage": 0.02706928564448353,
+     "fallbacks": 4565.333333333333,
+     "frames": 5717.0,
+     "seeds": 3.0
+    }
+   },
+   "drift_frac": {
+    "fault+none": 0.0,
+    "fault+M1": 0.18926010145181038,
+    "fault+M0": 0.7908576759372631
+   },
+   "contrast": {
+    "site": "S32+S33",
+    "family": "F",
+    "a": "fault+M1",
+    "b": "fault+none",
+    "mean_db_diff": -0.2504580256843966,
+    "ci_lo": -0.42764908060441315,
+    "ci_hi": -0.11310356345858437,
+    "p": 0.0,
+    "n_passes": 25,
+    "mde": 0.22979180250038345,
+    "reject": true,
+    "verdict": "better"
+   },
+   "fault_hurts": {
+    "healthy_none_loss_db": 0.021651573278055405,
+    "fault_none_loss_db": 1.0984556891396335
+   }
+  },
+  "S34": {
+   "pooled": {
+    "fault+none": {
+     "overhead": 0.10619141869141868,
+     "loss_db": 0.2993445702252253,
+     "outage": 0.06517126401939982,
+     "fallbacks": 66.33333333333333,
+     "frames": 3663.0,
+     "seeds": 3.0
+    },
+    "fault+M1": {
+     "overhead": 0.2933089339339339,
+     "loss_db": 0.1526623419602868,
+     "outage": 0.029200767909467518,
+     "fallbacks": 840.3333333333334,
+     "frames": 3663.0,
+     "seeds": 3.0
+    },
+    "fault+M0": {
+     "overhead": 0.39736611611611616,
+     "loss_db": 0.23238665226049357,
+     "outage": 0.052137011215519856,
+     "fallbacks": 1241.6666666666667,
+     "frames": 3663.0,
+     "seeds": 3.0
+    }
+   },
+   "drift_frac": {
+    "fault+none": 0.0,
+    "fault+M1": 0.21466921466921468,
+    "fault+M0": 0.32323232323232326
+   },
+   "contrast": {
+    "site": "S34",
+    "family": "F",
+    "a": "fault+M1",
+    "b": "fault+none",
+    "mean_db_diff": -0.1466822282649385,
+    "ci_lo": -0.25286589733284287,
+    "ci_hi": -0.07022832654815138,
+    "p": 0.0,
+    "n_passes": 27,
+    "mde": 0.13501518642311466,
+    "reject": true,
+    "verdict": "better"
+   },
+   "fault_hurts": {
+    "healthy_none_loss_db": 0.014572112267612751,
+    "fault_none_loss_db": 0.2993445702252253
+   }
+  }
+ },
+ "summary": {
+  "F_better_sites": [
+   "tempe_s31",
+   "tempe_s3_s4",
+   "tempe_s5",
+   "tempe_mcallister_s8s9",
+   "S32+S33",
+   "S34"
+  ],
+  "M1_validated": true,
+  "sites_present": 8,
+  "sites_expected": 8
+ }
+}

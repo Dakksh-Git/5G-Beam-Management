@@ -6,9 +6,10 @@
 
 A beam-only model (no "gps" input in the graph) is detected from the file and served with ``requires_gps=False``.
 
-The drift monitor is OFF by default: E6 (docs/v2/experiments/E6_drift_monitor.md) did not validate one. ``--monitor
-loss`` turns on the E6 LossMonitor (windowed observable loss, 1.0 / 0.5 dB); ``--monitor psi`` the original
-DriftMonitor flagging on the realised loss. Both are unvalidated: use them only with your own acceptance test.
+The drift monitor is OFF by default (E6, docs/v2/experiments/E6_drift_monitor.md). ``--monitor loss`` turns on the
+LossMonitor (windowed observable loss, 1.0 / 0.5 dB), validated against a simulated array rotation in E6b
+(E6b_monitor_fault.md: 6 of 8 sites; partial rescue, 13-19 pp more overhead while active) and the recommended opt-in.
+``--monitor psi`` is the original DriftMonitor flagging on the realised loss; it is not validated.
 """
 
 import argparse

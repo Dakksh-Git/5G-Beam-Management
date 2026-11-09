@@ -354,6 +354,47 @@ the fact.
   * S5: 0.49 → 0.43 dB.
   * Elsewhere it does nothing.
 
+## E6b: does M1 detect a rotated (mis-calibrated) array? (pre-registered 2026-11-09, after E6)
+
+Design: `E6b_monitor_fault.md`. Every test-drive position is rotated by +30° about the base station, which
+simulates an array knocked or re-mounted after calibration. The replay uses the site's own `ft_2` with adaptive
+policy A, and only the model's GPS input changes.
+
+**Disclosure:** unlike the E4/E5 smoke runs, the E6b smoke run used the real models, on 2 drives per scenario.
+That small subset was seen before the full run. Nothing in the design or code changed after it.
+
+**Does the fault hurt?** Yes at 7 of 8 sites. The loss without a monitor rises against E6's healthy run:
+* S32+S33: 0.022 → 1.10 dB;
+* tempe_s6: 0.039 → 1.64 dB;
+* S8S9: 0.12 → 0.75 dB;
+* tempe_s31: 0.17 → 0.88 dB;
+* S5: 0.17 → 0.72 dB;
+* S34: 0.015 → 0.30 dB;
+* az_s7: 1.84 → 2.00 dB.
+
+At tempe_s3_s4 (flagged: unreliable calibration) the loss goes down, 0.47 → 0.34 dB.
+
+**Family F, fault + M1 − fault + none:**
+* "better" at 6 sites: tempe_s31 −0.33 dB, S5 −0.47, S8S9 −0.27, S32+S33 −0.25, S34 −0.15, S3/S4 −0.11;
+* tie at tempe_s6;
+* unresolved at az_s7;
+* worse at none.
+
+By the pre-registered rule (≥ 6 of 8), **M1 is validated as a drift fallback**. This is exactly at the
+threshold.
+
+**Context:**
+* **The rescue is partial.** M1 spends 14-21% of frames under a full-sweep fallback at the six sites, and the
+  overhead rises to 0.21-0.30. The loss stays well above healthy, for example S32+S33 0.85 dB against 0.02 dB.
+* **The old PSI monitor (M0)** rescues more at S32+S33 (0.14 dB), but at 0.82 overhead. It does nothing at S5,
+  tempe_s6 and az_s7.
+* A real fix for a rotated array is to recalibrate (one labelled pass). The monitor only buys time until that
+  happens.
+
+**Consequence:**
+* The documentation now recommends `--monitor loss` (M1) where a drift fallback is wanted.
+* The default stays off: E6 found its healthy overhead +4.2 pp at tempe_s3_s4, above the 2 pp limit.
+
 ## E3: model changes vs the E1 `tf_beam_gps` control
 
 **Adoption rule:** an arm needs ≥ 1 improving cell at ≥ 3 of 4 sites, and must never be significantly worse.
@@ -400,9 +441,10 @@ the fact.
 4. **Deployment (E5):** in a closed loop, with served-beam history and INT8 models on the CPU, the fine-tuned
    model beats hold + local sweep at equal K at all 8 unseen sites (22 of 24 cells better, none worse). Use a
    shortlist of K ≥ 3: with K = 1, errors compound for every strategy.
-5. **Drift monitor (E6):** not validated. The test's stand-in for a broken model turned out to have been
-   trained on the site's own drives. The shipped monitor is now off by default. The new loss-window monitor
-   (M1) false-alarms far less than the old one, but whether it detects real drift is still untested.
+5. **Drift monitor (E6, E6b):** the E6 test was invalid: its stand-in for a broken model had been trained on
+   the site's own drives. A re-test against a simulated 30° array rotation (E6b) validated the new loss-window
+   monitor (M1) at 6 of 8 sites, exactly the threshold. It cuts the extra loss partly, at the cost of 13-19
+   pp more overhead. It is now the recommended opt-in (`--monitor loss`), off by default.
 6. **Model changes:** none passes the bar. The one with real effects (A2) helps where beam neighbourhoods
    are flat and hurts where they are steep. That points to a site-dependent objective, which would need
    its own pre-registered experiment.
