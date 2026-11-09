@@ -54,3 +54,23 @@ I2 caveat: sets with sparse codebooks (A, H, B, D) should have much lower label 
 3. TalTech n258 SSB (D): best match to 3GPP Case1/2 on paper but restricted, UAV/walk, one campus; request access.
 4. 802.11ad V2I (H): open on Zenodo, GPS + SLS SNR, feasibility set only.
 5. mMobile (F), Lumos5G (C) as supplementary; Chennai (E) when released. Exclude L (simulated), G, J, M, N.
+
+## 5. Access check, 2026-11-09 (signed-in IEEE DataPort account, no subscription)
+
+Checked for the optional cross-dataset test (charter phase 6). Nothing was downloaded in full; zip listings were read from the
+central directory by HTTP range requests in the browser.
+
+* **5G Beams (B), DataPort:** "Standard Dataset". A signed-in free account still sees "Subscribe to access dataset files"
+  (5GBeams-v0.91.zip 62.7 MB, v0.92.zip 70.1 MB). Needs a paid DataPort subscription (or the authors: fivegophers@umn.edu).
+  The project site 5gbeams.umn.edu redirects to networking.umn.edu/5g-beams, which returned HTTP 403.
+* **e-FLASH (A), DataPort:** "Standard Dataset", one file e-FLASH-processed.zip (22.3 GB). Same subscription wall.
+* **FLASH / e-FLASH, Northeastern repository** (hdl 2047/D20423471 -> repository.library.northeastern.edu/files/neu:k930bx06g):
+  a browser-verification page that reported "Verification is currently unavailable. Please sign in or contact DRS Staff".
+  Not bypassed.
+* **SMART / e-FLASH, Texas Dataverse** (doi:10.18738/T8/9K6RR3, CC0, open): the real-world files
+  (Cat_1_Episodes_0-9, Cat_4_Opposite_Front_View_Episodes_0-9, ~17 GB) contain **only camera PNGs** (Front_View, Side_View),
+  with no RSSI, sector labels or GPS. The S-FLASH files are ray-traced (synthetic) and do not count as a real cross-dataset test.
+
+**Result:** no real per-beam dataset is reachable with the current access. Phase 6 stays open. Routes: a DataPort
+subscription (e.g. institutional, via the university library), or e-mail the FLASH (gu.je@northeastern.edu) or 5G Beams
+authors for the RF files.
