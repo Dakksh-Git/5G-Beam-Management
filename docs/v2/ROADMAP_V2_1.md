@@ -77,6 +77,11 @@ the recommended default (`ROUND2_interpretation.md`).
 
 ### E9: 3GPP-timed system replay (CPU, ~6 days) — pre-registered after E7
 
+**Done 2026-11-09** (`ROUND2_interpretation.md`). RR1 "supported with a loss" (network-side placement at Rel-17
+positioning; white fix noise, not delay, causes the loss). Delay budgets come from a post-hoc corrected analysis
+(amendment 2: the amendment-1 contrasts favoured delay). Prediction pays in airtime only with per-UE uplink sweeps at
+≥ 16 UEs (100 ms) or short periods.
+
 * **What.** `deploy/nr_system.py` wraps `replay_drive` and re-scores every E5/E7/E8 strategy in TR 38.843 KPI units:
   * RS overhead in OFDM symbols (FR2, 120 kHz SCS, 1 symbol per analog beam);
   * UCI report bits (UE-side mode only);
@@ -93,6 +98,9 @@ the recommended default (`ROUND2_interpretation.md`).
 * **Regression.** No quantisation, no delay, network mode must reproduce E5 losses exactly.
 
 ### E10: exposure bias (light GPU, ~4 days) — pre-registered after E7
+
+**Done 2026-11-09.** RR1 met (exposure bias supported at 8/8 sites against a memoryless GPS-only control). RR2 not
+met for noise injection or DAgger (DAgger: K=1 better at 5 sites, but K=3 regressions, practically worse at S8S9).
 
 * **Question.** Is the K=1 collapse exposure bias, and do noise-injected histories or DAgger fix it?
 * **Arms (same adaptation passes, same label budget).** `ft_2` (control); `tf_gps` (memoryless) LOSO + fine-tune,

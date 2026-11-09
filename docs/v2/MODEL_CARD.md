@@ -83,6 +83,13 @@ quantisation):**
   * The pre-registered fusion hybrid (E8) failed and is not recommended.
 * **How much is geometry:** the label-free tracker reaches 64-105% of `ft_2`'s gain over random beams at 7 of 8
   sites (E8, descriptive).
+* **Placement and position quality (E9):**
+  * The model can run network-side with position updates delayed by 100 ms.
+  * Feed it filtered positions. Independent per-fix noise of 0.5 m per axis costs the union hybrid 0.45 dB (the
+    model alone 1.0 dB), because velocity is taken from successive fixes. A constant 1 m bias costs about 0.1 dB.
+* **Do not deploy at K=1 with beam-history input (E10).** In closed loop the model trusts served beams as if they
+  were the true best (exposure bias). At K=1 a GPS-only model is better at 7 of 8 sites. DAgger and noise-injected
+  training did not fix this without regressing at K=3.
 
 ## Known limitations and failure modes
 

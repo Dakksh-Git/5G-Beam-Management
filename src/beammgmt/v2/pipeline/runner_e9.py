@@ -28,8 +28,8 @@ import numpy as np
 
 from beammgmt.v2.deploy import nr_system as NR
 from beammgmt.v2.deploy.hybrid import Hybrid
-from beammgmt.v2.deploy.policy import PolicyConfig
-from beammgmt.v2.deploy.replay import NUM_BEAMS, Adaptive, Hold, Strategy, replay_drive
+from beammgmt.v2.deploy.policy import Decision, PolicyConfig, full_sweep
+from beammgmt.v2.deploy.replay import NUM_BEAMS, Adaptive, Context, Hold, Strategy, replay_drive
 from beammgmt.v2.deploy.runtime import OnnxScorer
 from beammgmt.v2.deploy.tracking import GeoPointer, Tracker
 from beammgmt.v2.eval import metrics as M
@@ -85,6 +85,31 @@ class Cell:
 
 ZERO = Cell(0, 0.0)
 NW_POINT = Cell(1, 0.5)
+
+
+def fs_cells(smoke: bool = False) -> list[Cell]:
+    """Amendment 2 (post hoc): exact-GPS references with forced full sweeps at frames 1..d, one per grid delay."""
+    return [Cell(2, 0.0, "fs")] if smoke else [Cell(d, 0.0, "fs") for d in DELAYS[1:]]
+
+
+class ForcedStart:
+    """Exact GPS, but a full sweep at frames 1..d (what a d-frame GPS delay forces); the inner strategy still decides
+    (and so keeps its state path) and learns from the forced sweep."""
+
+    def __init__(self, inner: Strategy, d: int) -> None:
+        self.inner, self.d, self.name = inner, d, inner.name
+
+    def reset(self) -> None:
+        self.inner.reset()
+
+    def decide(self, ctx: Context) -> Decision:
+        dec = self.inner.decide(ctx)
+        if 1 <= ctx.j <= self.d:
+            return full_sweep(None, PolicyConfig(num_beams=ctx.cfg.num_beams), "no_gps")
+        return dec
+
+    def feedback(self, ctx: Context, decision: Decision, swept_power: Arr) -> None:
+        self.inner.feedback(ctx, decision, swept_power)
 
 
 def all_cells() -> list[Cell]:
@@ -150,8 +175,10 @@ def replay_grid(job: GridJob) -> dict[str, Any]:
     for spec in job.scenarios:
         rcfg = condition_cfg(job.cond, spec.noise_floor)
         for cell in job.cells:
-            drives = [NR.degrade_gps(d, cell.d, cell.sigma, cell.mode) for d in spec.drives]
-            for st in grid_strategies(spec, scorers, job.n_seeds, cell == ZERO):
+            fs = cell.mode == "fs"
+            drives = spec.drives if fs else [NR.degrade_gps(d, cell.d, cell.sigma, cell.mode) for d in spec.drives]
+            for st0 in grid_strategies(spec, scorers, job.n_seeds, cell == ZERO or fs):
+                st: Strategy = ForcedStart(st0, cell.d) if fs else st0
                 rows = res.setdefault(cell.key, {}).setdefault(st.name, [])
                 for d in drives:
                     r = replay_drive(d, st, rcfg)
@@ -186,7 +213,7 @@ def _site_weight(cfg: E9Config, site: str) -> float:
 def run_replays(cfg: E9Config, u: Universe) -> None:
     e5 = cfg.e7.e5
     groups: dict[str, list[Cell]] = {}
-    for c in cfg.cells:
+    for c in cfg.cells + fs_cells(cfg.smoke):
         groups.setdefault(c.group, []).append(c)
     todo_grid = [(s, c, g) for s in cfg.sites for c in GRID_CONDS for g in groups if not grid_path(cfg, s, c, g).exists()]
     todo_arms = [] if cfg.smoke else [(s, a) for s in cfg.sites for a in ("e7arms", "e8arms") if not c1u_path(cfg, s, a).exists()]
@@ -222,7 +249,7 @@ def run_replays(cfg: E9Config, u: Universe) -> None:
 def load_grid(cfg: E9Config, site: str, cond: str) -> dict[str, Any] | None:
     """All grid cells of one site and condition as one replay dict; strategies renamed ``<arm>@<cell>[:s<k>]``."""
     results: dict[str, list[dict[str, Any]]] = {}
-    groups = {c.group for c in cfg.cells}
+    groups = {c.group for c in cfg.cells + fs_cells(cfg.smoke)}
     for g in sorted(groups):
         p = grid_path(cfg, site, cond, g)
         if not p.exists():
@@ -347,8 +374,36 @@ def grid_analysis(cfg: E9Config, u: Universe) -> dict[str, Any]:
             pays.append({"cell": c.key} | r | {"gps_pays": bool(r["ci_adj_hi"] < DELTA_DB)})
         out["conds"][cond] = {"passes": int(len(np.unique(g))), "frames": int(len(g)), "ref_loss_db": float(loss[ref].mean()),
                               "ref_overhead": pz.over(ref, -1), "arms": arms, "gps_pays": pays, "per_site": per_site}
+        if all(f"{GRID_ARMS[0]}@{c.key}" in loss for c in fs_cells(cfg.smoke)):
+            out["conds"][cond]["corrected"] = corrected(cfg, pz, ci)
     out["summary"] = grid_summary(out)
     return out
+
+
+def _ref_key(c: Cell) -> str:
+    return ZERO.key if c.d == 0 else Cell(c.d, 0.0, "fs").key
+
+
+def corrected(cfg: E9Config, pz: _Pooled, ci: int) -> dict[str, Any]:
+    """Amendment 2 (post hoc, after the full results): a cell with delay d > 0 is compared with exact GPS plus the same
+    forced full sweeps at frames 1..d (``fs`` cells), not with plain exact GPS, so both sides start identically."""
+    cells = [c for c in cfg.cells if c != ZERO]
+    arms: dict[str, Any] = {}
+    for ai, arm in enumerate(GRID_ARMS):
+        rows = []
+        for i, c in enumerate(cells):
+            r = pz.contrast(f"{arm}@{c.key}", f"{arm}@{_ref_key(c)}", c.d, SEED_BOOT + 300_000 + 1000 * ci + 100 * ai + i, len(cells))
+            r["d_overhead"] = r["overhead"] - r["ref_overhead"]
+            r["tolerated"] = bool(r["ci_adj_hi"] < DELTA_DB and r["d_overhead"] <= OVERHEAD_TOL)
+            rows.append({"cell": c.key, "d": c.d, "sigma": c.sigma, "mode": c.mode, "ref": _ref_key(c)} | r)
+        arms[arm] = {"cells": rows, "budget": budget(rows),
+                     "fs_effect": {c.key: pz.contrast(f"{arm}@{c.key}", f"{arm}@{ZERO.key}", c.d, SEED_BOOT + 400_000 + 1000 * ci + 100 * ai + i, 1)
+                                   for i, c in enumerate(fs_cells(cfg.smoke))}}
+    pays = []
+    for i, c in enumerate(cfg.cells):
+        r = pz.contrast(f"hybu:K3@{c.key}", f"{REF}@{_ref_key(c)}", c.d, SEED_BOOT + 320_000 + 1000 * ci + i, len(cfg.cells))
+        pays.append({"cell": c.key, "ref": _ref_key(c)} | r | {"gps_pays": bool(r["ci_adj_hi"] < DELTA_DB)})
+    return {"arms": arms, "gps_pays": pays}
 
 
 def budget(rows: list[dict[str, Any]]) -> dict[str, float]:
@@ -383,6 +438,19 @@ def grid_summary(g: dict[str, Any]) -> dict[str, Any]:
                              f"{FT}:K3 more robust" if t[f"{FT}:K3"] > t["trk:K3"] else "no ordering")
         out["rr3_tolerated_cells"] = {a: sorted(v) for a, v in t.items()}
     out["rr2_budget"] = {c: {a: v["budget"] for a, v in e["arms"].items()} for c, e in g["conds"].items()}
+    cor = {c: e["corrected"] for c, e in g["conds"].items() if "corrected" in e}
+    if cor:  # amendment 2, post hoc: the same rules on the corrected contrasts
+        o: dict[str, Any] = {"rr2_budget": {c: {a: v["budget"] for a, v in e["arms"].items()} for c, e in cor.items()}}
+        if "C1u" in cor:
+            nw = next((r for r in cor["C1u"]["arms"]["hybu:K3"]["cells"] if r["cell"] == NW_POINT.key), None)
+            pay = next((r for r in cor["C1u"]["gps_pays"] if r["cell"] == NW_POINT.key), None)
+            if nw is not None and pay is not None:
+                o["rr1_network_side"] = "supported" if nw["tolerated"] else "supported with a loss" if pay["gps_pays"] else "not supported"
+            t = {a: {r["cell"] for r in cor["C1u"]["arms"][a]["cells"] if r["tolerated"]} for a in ("trk:K3", f"{FT}:K3")}
+            o["rr3_robust"] = ("trk:K3 more robust" if t["trk:K3"] > t[f"{FT}:K3"] else
+                               f"{FT}:K3 more robust" if t[f"{FT}:K3"] > t["trk:K3"] else "no ordering")
+            o["rr3_tolerated_cells"] = {a: sorted(v) for a, v in t.items()}
+        out["corrected_post_hoc"] = o
     out["regression_all_identical"] = bool(g["regression"]) and all(r.get("all_identical") for r in g["regression"].values())
     return out
 
@@ -550,7 +618,8 @@ def to_markdown(r: dict[str, Any]) -> str:
            f"* **RR1 network-side placement** (C1u, hybu:K3 at {r['nw_point']}): **{sm.get('rr1_network_side', 'n/a')}**",
            f"* **RR2 GPS budget** (d* frames at sigma 0, sigma* m at delay 0): {json.dumps(sm.get('rr2_budget', {}))}",
            f"* **RR3 robustness** (C1u, trk:K3 vs {FT}:K3): **{sm.get('rr3_robust', 'n/a')}**",
-           f"* Regression (cell (0,0) under C1 identical to E7/E8): {sm.get('regression_all_identical')}", ""]
+           f"* Regression (cell (0,0) under C1 identical to E7/E8): {sm.get('regression_all_identical')}",
+           f"* **Corrected, POST HOC (amendment 2; delay cells against exact GPS + forced start sweeps):** {json.dumps(sm.get('corrected_post_hoc', {}))}", ""]
     for cond, e in g["conds"].items():
         out += [f"## Grid, {cond} ({e['passes']} passes, {e['frames']} scored frames; reference {REF}: "
                 f"{_fmt(e['ref_loss_db'], 4)} dB at overhead {_fmt(e['ref_overhead'])})", ""]
@@ -560,6 +629,23 @@ def to_markdown(r: dict[str, Any]) -> str:
             for x in a["cells"]:
                 out.append(f"| {x['cell']} | {_fmt(x['loss_db'], 4)} | {_fmt(x['mean_db_diff'], 4)} | [{_fmt(x['ci_adj_lo'], 4)}, "
                            f"{_fmt(x['ci_adj_hi'], 4)}] | {_fmt(x['overhead'])} | {_fmt(x['d_overhead'])} | {x['tolerated']} |")
+            out.append("")
+        if "corrected" in e:
+            cor = e["corrected"]
+            out += [f"### Corrected (amendment 2, POST HOC): delay cells against exact GPS + the same forced start sweeps ({cond})", "",
+                    "| arm | cell | ref | diff | CI adj | d overhead | tolerated |", "|---|---|---|---|---|---|---|"]
+            for arm, a in cor["arms"].items():
+                for x in a["cells"]:
+                    if x["d"] > 0:
+                        out.append(f"| {arm} | {x['cell']} | {x['ref']} | {_fmt(x['mean_db_diff'], 4)} | [{_fmt(x['ci_adj_lo'], 4)}, "
+                                   f"{_fmt(x['ci_adj_hi'], 4)}] | {_fmt(x['d_overhead'])} | {x['tolerated']} |")
+            out += ["", "Effect of the forced start sweeps alone (fs cell minus exact GPS, frames j > d; exploratory):", "",
+                    "| arm | " + " | ".join(cor["arms"][GRID_ARMS[0]]["fs_effect"]) + " |", "|---|" + "---|" * len(cor["arms"][GRID_ARMS[0]]["fs_effect"])]
+            for arm, a in cor["arms"].items():
+                out.append(f"| {arm} | " + " | ".join(_fmt(v["mean_db_diff"], 3) for v in a["fs_effect"].values()) + " |")
+            out += ["", "| GPS still pays (corrected) cell | ref | diff | CI adj | pays |", "|---|---|---|---|---|"]
+            for x in cor["gps_pays"]:
+                out.append(f"| {x['cell']} | {x['ref']} | {_fmt(x['mean_db_diff'], 4)} | [{_fmt(x['ci_adj_lo'], 4)}, {_fmt(x['ci_adj_hi'], 4)}] | {x['gps_pays']} |")
             out.append("")
         out += ["### GPS still pays (hybu:K3 at the cell minus hold +/-1 + refresh 10)", "",
                 "| cell | diff | CI adj | hybu overhead | pays |", "|---|---|---|---|---|"]
