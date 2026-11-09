@@ -38,6 +38,21 @@
   </div>
 </header>
 
+<section class="decision" id="decision" aria-label="Model decision">
+  <div class="dec-head">
+    <h2>Beam decision <span class="sub" id="decsub"></span></h2>
+    <div class="chips" id="strategies" role="group" aria-label="Strategy"></div>
+  </div>
+  <div class="dec-body">
+    <div class="dec-now" id="decnow"></div>
+    <div class="dec-time">
+      <canvas id="timeline" aria-label="Per-frame outcome of the selected strategy; click to jump"></canvas>
+      <div class="legend note" id="legend"></div>
+    </div>
+    <div class="dec-total" id="dectotal"></div>
+  </div>
+</section>
+
 <main class="grid" id="grid">
   <section class="panel wide">
     <h2>Camera <span class="sub" id="camsub"></span></h2>
@@ -73,7 +88,8 @@
 
 <footer>
   Data: DeepSense 6G (Alkhateeb et al., IEEE Communications Magazine, 2023). Satellite imagery: Esri.
-  This view shows recorded data; model predictions will be overlaid from the final cross-validation models.
+  Predictions: E5 closed-loop replay on test drives only (models never trained on them; the history is the beams the
+  strategy itself served). See docs/v2/experiments/E5_deployment_replay.md.
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>

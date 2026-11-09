@@ -130,3 +130,41 @@ Sanity checks seen in the viewer:
 Not yet checked: the phone-width layout (`resize_window` does not work in this environment), and vendoring Leaflet for fully offline use in the viva.
 
 Stage 2 (prediction layers) is next, once the final cross-validation results land.
+
+## Status (2026-11-09): stage 2, the prediction layer from E5
+
+* **Source:** `scripts/export_demo_predictions.py`, run after `export_demo_bundle.py`, takes about a minute on
+  the CPU.
+  * It replays every bundle pass that is an E4/E5 **test** drive, exactly as E5 does: the history is the
+    beams the strategy itself served, INT8 seed-0 models, lag 1 frame. It writes `pred.json` beside the
+    pass.
+  * Passes used to calibrate or fine-tune the model are marked in the manifest and show no predictions.
+  * In the default bundle, Scenario 9 pass 1 and Scenario 31 pass 2 are such passes. The other 8 passes are
+    test drives.
+  * Per-frame losses average exactly to the replay's own totals (checked on all 8 drives).
+* **Strategies** (chips in the new "Beam decision" panel):
+  * hold + local sweep at K=3 (the baseline);
+  * the model trained on 7 other sites, top 3;
+  * the model fine-tuned on 2 passes, top 3 (the recommended recipe);
+  * the fine-tuned model with adaptive K and fallback.
+* **Shown:**
+  * the model's top 3 with probabilities;
+  * the beams measured, shaded blue on the beam-power chart;
+  * the served beam (▼) against the true best;
+  * the frame's dB loss;
+  * any full-sweep fallback and its reason;
+  * a clickable timeline of the drive coloured by loss (≤ 0.5 dB, ≤ 3 dB, > 3 dB, no link; underline =
+    fallback);
+  * totals for the drive: beams measured, saving, mean loss and outage, with the baseline beside them.
+* **Checked in Chrome** at 1536 px, in the dark and light themes, on Scenario 9 pass 28.
+  * On one frame, hold + local served beam 16 against a true best of 26 (5.19 dB). The fine-tuned model swept
+    22, 23 and 26 and served 26 (0 dB).
+  * Over the drive: 0.03 dB against 5.81 dB, both measuring 6.8% of the beams.
+* **Still open from the plan:**
+  * the beam-direction cones on map, camera and range-angle views (needs the per-site beam-to-angle fit);
+  * the look-ahead track;
+  * the per-modality comparison (the v2 models use beam + GPS only);
+  * the BM-Case1 Set-B overlay;
+  * the DT31 switcher;
+  * a phone-width check;
+  * vendoring Leaflet for offline use.
