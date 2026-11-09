@@ -124,3 +124,15 @@ def test_e12_union_hybrid_survives_spatial_grouping() -> None:
            f"({r2(p['trk:K3']['mean_db_diff'])} dB)", f"within ±{hy:.2f} dB but mostly unresolved",
            f"(S5 +{lg['tempe_s5']:.2f}, S8S9 {r2(lg['tempe_mcallister_s8s9'])} dB)",
            "not worse on other sessions at 3 of 4 sites")
+
+
+def test_e13_set_b_adds_value_but_does_not_beat_the_hybrid() -> None:
+    r = results("e13")
+    sm = r["summary"]
+    assert len(sm["rr1_sb8k3_better_than_sb8hold3"]) == 7 and sm["rr1_ai_adds_value_over_set_b"]
+    assert len(sm["rr2_sb8k3_not_worse_than_hybu_k11"]) == 4 and not sm["rr2_case2_matches_hybrid_at_equal_beams"]
+    assert all(v["max_abs_setb_feature_diff"] == 0.0 for v in r["parity"].values())
+    a = [x for v in r["sites"].values() for x in v["conds"]["C1"]["A"] if x["a"] == "sb8:K3"]
+    prac = sorted(-x["mean_db_diff"] for x in a if x["verdict"] == "better (practical)")
+    stated("README.md", f"practically better by {prac[0]:.2f}-{prac[-1]:.2f} dB at {len(prac)})",
+           "at 7 of 8 sites", "matches the union hybrid at only 4 of 8 sites")

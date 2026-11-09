@@ -129,6 +129,10 @@ quantisation):**
   **E12 (2026-11-10)** held out every site within 200 m together. The union hybrid stayed better than the model alone
   and than the tracker (pooled, C1), and per-site differences stayed within ±0.16 dB, mostly unresolved. The LOSO
   base alone moves by up to ±1 dB with the training mix, so always fine-tune and run the hybrid.
+* **Alternative for budgets of about 11 beams per frame (E13).** A Set-B model (`runner_e13.py`, `deploy/setb.py`)
+  sweeps every 8th beam plus 3 predicted ones and never reads its own served beams. It has no exposure bias,
+  matches the hybrid at 11 beams at 4 of 8 sites and is the most robust option at S7. It is not packaged for the
+  service.
 * **Service position frame.** The E5 models take positions rotated to the scenario's calibrated boresight.
   Start the service with `--scenario <id>` so it applies the stored calibration to east/north input.
 * **Life-cycle sidecar and scope check (2026-11-10).**

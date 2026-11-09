@@ -30,6 +30,8 @@ exact and realistic measurement (1 dB error and NR L1-RSRP report quantisation).
    beams of a fixed K.
 5. In 3GPP units, prediction pays at scale (from 16 UEs per cell for a 100 ms uplink sweep), not per link.
 6. The union policy is robust to holding out all neighbouring sites and to adapting on a single recording session.
+7. 3GPP BM-Case2 with a fixed, always-measured Set B is free of exposure bias by construction. Its model adds value
+   over the same Set B at 7 of 8 sites, but at equal beams it matches the union hybrid at only 4 of 8.
 
 ## 1. Introduction
 
@@ -209,10 +211,29 @@ holds out S8/S9, which a naive grouping would have left in training.
 
 ### 4.7 BM-Case2 with a fixed Set B
 
-[E13, running at the time of writing: a model that predicts from an always-measured Set B of 8 or 16 beams plus GPS.
-It is free of exposure bias by construction: its closed-loop inputs equal the training inputs exactly, as verified
-in the smoke run. It is compared with the same Set B without a model and with the union hybrid at equal beams per
-frame.]
+**Design.**
+* Every frame sweeps a fixed Set B (every 8th or every 4th beam) plus K beams chosen by a model.
+* The model sees GPS and the *observed* Set-B powers of the last 8 frames, never its own served beams. It uses the
+  same architecture and recipe as the beam-history model.
+
+**No exposure bias, verified.** In the closed loop its inputs equal the training inputs exactly, and its closed-loop
+K=1 loss equals its open-loop loss at every site. At S8/S9 that is 0.26 dB, against 4.2 dB for the beam-history
+model at K=1.
+
+**Model value over Set B (pre-registered rule met).** The model adds value over the same Set B: B8 plus 3 learned
+beams is better than B8 plus the 3 beams around the last served beam at 7 of 8 sites (practically, by 0.18-0.69 dB,
+at 6).
+
+**Parity with the hybrid (rule not met).** At 11.5 beams per frame it matches the union hybrid at the same beam
+count at only 4 of 8 sites.
+
+**Context.**
+* At about 11 beams all learned policies converge (within 0.12 dB at 7 of 8 sites).
+* At the weakest site (S7) Set-B prediction has the lowest loss of all arms (unresolved).
+* A hierarchical 8+8 search under noisy measurement is worse than Set-B prediction with fewer beams at every site.
+
+**Verdict.** Case 2 is the robust choice when about 11 beams per frame are affordable. The union hybrid reaches
+most of its loss with 3.6.
 
 ## 5. Deployment
 
