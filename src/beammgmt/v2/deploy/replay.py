@@ -26,6 +26,7 @@ from beammgmt.v2.eval.metrics import sanitize_powers, valid_frames
 from beammgmt.v2.pipeline._compat import Arr
 
 from .inputs import build_model_inputs
+from .monitor import Monitor
 from .policy import Decision, PolicyConfig, decide, full_sweep, validate_inputs
 from .runtime import ScoreFn
 
@@ -84,14 +85,6 @@ class Context:
         valid_idx = idx[d.gps_valid[idx]]
         age = float(d.t_s[cur] - d.t_s[valid_idx[-1]]) if valid_idx.size else float("inf")
         return [int(b) for b in self.served[idx]], d.pos[idx], d.gps_valid[idx], age, lead
-
-
-class Monitor(Protocol):
-    """What the replay needs of a drift monitor (``DriftMonitor``, ``LossMonitor``)."""
-
-    drifting: bool
-
-    def update(self, sample: dict[str, float]) -> bool: ...
 
 
 class Strategy(Protocol):

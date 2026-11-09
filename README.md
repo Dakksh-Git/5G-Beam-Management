@@ -28,6 +28,7 @@ non-significant result is reported as "unresolved".
 | E3 (`E3_model_improvements.md`) | Do angle-aware tokens, an expected-dB loss or regularisation help? | None meets the adoption rule. The expected-dB loss helps where beams are flat and hurts at S9. |
 | E4 (`E4_site_adaptation.md`) | Does fine-tuning on a few labelled passes of the new site help? | Yes: fine-tuning on 2 passes per scenario (8-91 s of driving) is recommended. 7 of 8 sites benefit and none is hurt. One pass can hurt. |
 | E5 (`E5_deployment_replay.md`) | In a closed loop, does that recipe beat hold + local sweep at equal K? | Yes, at all 8 unseen sites (22 of 24 cells better, none worse). At S8S9 with K=3 the loss is 0.05 dB, against 5.4 dB for hold + local. K=1 fails in a closed loop for every strategy, so use K ≥ 3. |
+| E6 (`E6_drift_monitor.md`) | Can a monitor flag a broken model without costing overhead on a healthy one? | Not validated. The rule was not met, and the test was flawed: its "broken" models had been trained on the site's own drives. The monitor now ships off by default. |
 
 **Deployment** (`docs/v2/DEPLOYMENT.md`):
 * ONNX and INT8 export: `tf_beam_gps` has 164k parameters, 754 KB FP32 or 328 KB INT8, and takes about 0.3 ms

@@ -19,9 +19,9 @@ from typing import Any
 import numpy as np
 import torch
 
-from beammgmt.v2.deploy.monitor import DriftMonitor, LossMonitor, MonitorConfig
+from beammgmt.v2.deploy.monitor import DriftMonitor, LossMonitor, Monitor, MonitorConfig
 from beammgmt.v2.deploy.policy import PolicyConfig
-from beammgmt.v2.deploy.replay import Adaptive, Monitor, ReplayConfig, Strategy, replay_drive
+from beammgmt.v2.deploy.replay import Adaptive, ReplayConfig, Strategy, replay_drive
 from beammgmt.v2.deploy.runtime import OnnxScorer
 from beammgmt.v2.eval import stats as S
 

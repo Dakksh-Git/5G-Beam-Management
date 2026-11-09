@@ -157,6 +157,15 @@ The beam-only models are served with `requires_gps=False` (detected from the ONN
 
 ## 6. Limitations
 
+* **Drift monitor: off by default since 2026-11-09 (E6, `experiments/E6_drift_monitor.md`).**
+  * On healthy drives the PSI monitor below latched on the realised loss. With a fine-tuned model in E5, the
+    overhead was about 0.6 at tempe_s31.
+  * E6 did not validate a replacement. Its stand-in "broken" models had been trained on the site's own
+    drives.
+  * `create_app` therefore takes no monitor unless one is passed. `v2_serve.py --monitor loss` (the E6
+    LossMonitor) or `--monitor psi` turns one on, unvalidated.
+  * The confidence fallback (`min_conf`) and the input-validation fallbacks are unaffected.
+
 * **Fixed 2026-11-09** (found by the E5 parity check): the replay history used to drop the frame before the 1 s
   window. The oldest step's displacement was then 0, whereas training takes it from the previous frame of the
   pass. It now passes that frame as `lead`, with the training window's 1e-9 s edge tolerance. Inputs now match
