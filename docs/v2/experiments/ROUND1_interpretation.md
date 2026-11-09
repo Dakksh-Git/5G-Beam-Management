@@ -235,6 +235,76 @@ trained on about 80% of the site's passes, which is far more than A_4.
 * The recipe was fixed in advance and not tuned, so a tuned one may do better. Any tuning would need its
   own design.
 
+## E5: closed-loop deployment replay with the E4 recipe (pre-registered 2026-11-09, run the same day)
+
+Design: `E5_deployment_replay.md`. The E4 `loso` and `ft_2` models (Δ = 0.1 s) are exported to INT8 ONNX and
+replayed frame by frame over the E4 test passes of all 8 sites, 555 drives in all.
+* The model's input history is the beams it actually **served**.
+* Only swept beams are measured.
+* Errors can therefore compound.
+
+**Sanity:**
+* The saved models reproduce the E4 logits exactly (0.000000).
+* The deployment input builder plus PyTorch matches E4 to within about 1e-5 per logit.
+  * This holds after the input fix recorded in the design before any result: a missing displacement frame at
+    sites below 10 Hz and across recording gaps.
+* INT8 picks the same top-1 beam as FP32 in 97.3-98.7% of frames.
+* The full sweep scores 0 dB.
+* Closed-loop hold K=1 is at least as bad as open-loop hold at every site.
+
+**Family D (primary), `ft_2` with fixed K − hold at the same K:** "better" in 22 of 24 cells, unresolved in 2
+(tempe_s6 K=5, S34 K=5), worse in none.
+* By the pre-registered rule: **deployable over the baseline (8 of 8 sites).**
+* The flagged sites (tempe_s3_s4, az_s7) count as they are, but they have unreliable GPS calibration.
+
+| Site | hold + local n=1 (K=3) | `ft_2` K=3 | hold + local n=2 (K=5) | `ft_2` K=5 |
+|---|---|---|---|---|
+| tempe_mcallister_s8s9 | 5.44 dB | 0.05 dB | 1.83 dB | 0.01 dB |
+| tempe_s3_s4 (flagged) | 3.76 | 0.59 | 2.64 | 0.18 |
+| tempe_s31 | 1.59 | 0.27 | 0.60 | 0.10 |
+| tempe_s5 | 0.96 | 0.10 | 0.04 | 0.005 |
+| tempe_s6 | 0.61 | 0.07 | 0.02 | 0.008 |
+| S32+S33 | 0.27 | 0.04 | 0.19 | 0.02 |
+| S34 | 0.21 | 0.02 | 0.16 | 0.01 |
+| az_s7 (flagged) | 3.26 | 2.18 | 3.09 | 1.71 |
+
+These are the overheads of sweeping 3 and 5 of 64 beams, plus the first frame of each drive. The hold
+strategies track the vehicle only as fast as their local sweep reaches. The model jumps ahead to where the beam
+is going.
+
+**Family L (secondary), `ft_2` − `loso` at the same K:**
+* better in 12 of 24 cells, unresolved in 10, tie in 1;
+* **worse in 1** (az_s7, K=1: +0.17 dB).
+* Adaptation still pays off in the closed loop. It pays most at S8S9 (K=3: 1.33 → 0.05 dB) and S3/S4 (1.73 →
+  0.59 dB).
+
+**Context (no tests):**
+* **K=1 does not work in a closed loop for any strategy.**
+  * Open-loop `ft_2` K=1 is 0.08-0.49 dB at the 7 sites other than az_s7. In closed loop it becomes
+    0.86-4.12 dB, because one wrong beam corrupts the next input and the model rarely recovers.
+  * At K=3 the closed-loop loss stays near the open-loop value at most sites. Examples: S8S9 0.041 → 0.047 dB;
+    S34 0.017 → 0.023 dB.
+  * A deployed predictor therefore needs a shortlist of K ≥ 3, or the adaptive policy.
+* **Adaptive policy A** (mass 0.9, k_max 16, untuned), `ft_2`:
+  * overhead 5.7-9.6% at loss 0.015-0.47 dB, across all sites except az_s7;
+  * az_s7: 1.84 dB, with 58% outage for every non-full strategy.
+* **Drift monitor** (flags on realised loss): it is not a clean separator.
+  * It fires far more often on the unadapted model at S3/S4, S32+S33 and S34. Overhead: 0.57-0.64 for `loso`
+    against 0.10-0.18 for `ft_2`.
+  * At tempe_s31 it latches for both models (overhead 0.59), and at S5 it fires only for `ft_2` (overhead 0.22).
+  * As shipped, it would cost a lot of extra sweeps.
+* **az_s7** (5 Hz, 36% link frames, flagged) is poor for every strategy except the full sweep. The best
+  non-full result is `ft_2` K=5 at 1.71 dB with 54% outage. This site is not served well by any predictor
+  tested.
+
+**Reading:**
+* Under the pre-registered rule, the deployment recipe works end to end: train on other sites, calibrate and
+  fine-tune on 2 passes, then sweep the top 3-5 beams of an INT8 model on the CPU.
+* It beats hold + local sweep at equal K at every one of 8 unseen sites, measured in a closed loop on held-out
+  drives.
+* Use K ≥ 3. K = 1 compounds errors.
+* The shipped drift monitor needs work before it is useful, since it false-alarms at some sites.
+
 ## E3: model changes vs the E1 `tf_beam_gps` control
 
 **Adoption rule:** an arm needs ≥ 1 improving cell at ≥ 3 of 4 sites, and must never be significantly worse.
@@ -278,6 +348,9 @@ trained on about 80% of the site's passes, which is far more than A_4.
    of labelled driving) meets the pre-registered rule: 7 of 8 sites benefit and none is hurt. Gains grow with
    the horizon, up to 3.4 dB at S8S9. With 4 passes, it is level with or better than the site-trained model
    at S32+S33 and S34 (context only). One pass can hurt (tempe_s5).
-4. **Model changes:** none passes the bar. The one with real effects (A2) helps where beam neighbourhoods
+4. **Deployment (E5):** in a closed loop, with served-beam history and INT8 models on the CPU, the fine-tuned
+   model beats hold + local sweep at equal K at all 8 unseen sites (22 of 24 cells better, none worse). Use a
+   shortlist of K ≥ 3: with K = 1, errors compound for every strategy.
+5. **Model changes:** none passes the bar. The one with real effects (A2) helps where beam neighbourhoods
    are flat and hurts where they are steep. That points to a site-dependent objective, which would need
    its own pre-registered experiment.
