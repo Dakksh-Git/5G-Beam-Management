@@ -155,3 +155,44 @@ class DriftMonitor:
             "streams": {k: {"psi": s.psi, "ks_stat": s.ks_stat, "ks_p": s.ks_p, "ref_mean": s.ref_mean,
                             "cur_mean": s.cur_mean, "flagged": s.flagged} for k, s in self.state.items()},
         }
+
+
+@dataclass(frozen=True)
+class LossMonitorConfig:
+    window: int = 30  # model decisions in the moving mean
+    on_db: float = 1.0  # flag when the window mean of the observable loss exceeds this
+    off_db: float = 0.5  # clear when it falls below this (hysteresis)
+    stream: str = "loss_db"
+
+
+@dataclass
+class LossMonitor:
+    """E6 monitor M1: a windowed mean of the observable loss (dB gap between the model's top-1 and the best SWEPT
+    beam, no oracle) against fixed thresholds. No learned reference and no PSI: the loss stream is mostly exactly
+    0 dB, which makes quantile-bin statistics unstable (docs/v2/experiments/E6_drift_monitor.md)."""
+
+    cfg: LossMonitorConfig = field(default_factory=LossMonitorConfig)
+    recent: deque[float] = field(default_factory=deque)
+    drifting: bool = False
+    n_updates: int = 0
+    n_raised: int = 0
+
+    def update(self, sample: dict[str, float]) -> bool:
+        self.n_updates += 1
+        x = float(sample.get(self.cfg.stream, float("nan")))
+        if not math.isfinite(x):
+            return self.drifting
+        self.recent.append(x)
+        if len(self.recent) > self.cfg.window:
+            self.recent.popleft()
+        if len(self.recent) == self.cfg.window:
+            m = float(np.mean(self.recent))
+            if not self.drifting and m > self.cfg.on_db:
+                self.drifting, self.n_raised = True, self.n_raised + 1
+            elif self.drifting and m < self.cfg.off_db:
+                self.drifting = False
+        return self.drifting
+
+    def snapshot(self) -> dict[str, Any]:
+        return {"drifting": self.drifting, "n_updates": self.n_updates, "n_raised": self.n_raised,
+                "window_mean_db": float(np.mean(self.recent)) if self.recent else float("nan")}
