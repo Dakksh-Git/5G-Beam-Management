@@ -63,6 +63,10 @@ C0→C1 sign flip. E8 is now the recommended path.
 
 ### E8: physics-anchored hybrid (CPU, ~5 days) — pre-registered after E7
 
+**Done 2026-11-09.** The pre-registered fusion hybrid failed RR1-RR3. The context-only union hybrid was then
+confirmed on unused passes 3-4 (E8b, pooled): not worse than `ft_2`, better than the tracker. The union hybrid is
+the recommended default (`ROUND2_interpretation.md`).
+
 * **Question.** Does fusing the learned scores with the tracker's geometric prior give a closed-loop policy that is
   better than or equivalent to both components at every site, and strictly better than at least one at ≥ 6 of 8?
 * **Arms.** Tracker, `ft_2`, `loso`; H-fuse (log p_model + λ·log N(beam; tracker centre, σ²)); H-union (tracker centre

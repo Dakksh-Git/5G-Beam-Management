@@ -169,3 +169,37 @@ below **both** `ft_2:K3` and `trk:K3` at 7 of 8 sites, and within 0.005 dB of `f
 
 Because these drives have now been seen, no confirmatory claim can be made on them. A confirmatory test needs data
 none of E5-E8 used (see E8b).
+
+## E8b: union hybrid confirmed on unused passes (pre-registered 2026-11-09)
+
+Design: `E8b_union_confirm.md`.
+* Data: passes 3-4 of every scenario. No closed-loop experiment had used them.
+* Size: 26 drives, 8 sites, 1818 scored frames.
+* Arms: the E8 definitions, nothing re-tuned. The tracker gains are E7's, selected on passes 1-2.
+* Analysis: pooled over sites, the pass as the unit.
+* Code: commit 6b34e9d.
+
+**Reading rule (C1): met. The union hybrid is confirmed as a single default policy.**
+
+| Contrast (C1, pooled) | Mean | Adjusted CI | Verdict |
+|---|---|---|---|
+| `hybu:K3 − ft_2:K3` | −0.12 dB | [−0.28, +0.05] | not worse (upper bound below δ = 0.1 dB) |
+| `hybu:K3 − trk:K3` | −0.50 dB | [−0.96, −0.22] | better (Holm p = 0.0004) |
+
+Pooled C1 loss: union 0.44 dB, `ft_2` 0.57 dB, tracker 0.94 dB. Under C0 the union is also better than the tracker
+(−0.20 dB) and unresolved against `ft_2` (−0.025 dB).
+
+**Caveats:**
+* **Small, pooled sample.** 2-6 passes per site, so no per-site claim is possible.
+* **Frame-weighted pooling.** The sites with more frames carry more weight.
+* **Per-site point estimates (C1) are mixed.**
+  * The union is lowest at 6 of 8 sites.
+  * The tracker alone is lower at S6 (0.16 vs 0.24 dB).
+  * `ft_2` alone is lower at S8S9 (0.32 vs 0.53 dB), the fast-beam site where E7 also favoured the model.
+
+**Reading together with E7/E8:**
+* On the E5-E8 test drives (exploratory for the union) and on fresh passes (confirmatory, pooled), a sweep of
+  "where the geometry says, plus where the model says" beats the tracker and is not worse than the model.
+* It needs no per-site choice and no tuned parameter.
+* It is the recommended default. Use `ft_2` alone where beams change fastest (S8S9-like sites) if a per-site choice
+  is possible.
