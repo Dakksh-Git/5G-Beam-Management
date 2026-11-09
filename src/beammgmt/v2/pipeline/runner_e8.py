@@ -25,6 +25,7 @@ from beammgmt.v2.deploy.runtime import OnnxScorer
 from beammgmt.v2.deploy.tracking import Tracker
 from beammgmt.v2.eval import stats as S
 
+from ._compat import Arr
 from .analysis import ALPHA, N_BOOT, _boot_ci, _fmt
 from .runner_e2 import Universe, build_universe
 from .runner_e5 import FT, H, SiteFrames, model_path, site_frames
@@ -231,8 +232,8 @@ def analyse_pooled(cfg: E8Config, u: Universe) -> dict[str, Any]:
     """E8b (docs/v2/experiments/E8b_union_confirm.md): contrasts pooled over all sites, the pass as the unit."""
     out: dict[str, Any] = {"spec": "docs/v2/experiments/E8b_union_confirm.md", "conds": {}, "per_site": {}}
     for ci, c in enumerate(CONDITIONS):
-        loss: dict[str, list[np.ndarray]] = {a: [] for a in POOLED_ARMS}
-        groups: list[np.ndarray] = []
+        loss: dict[str, list[Arr]] = {a: [] for a in POOLED_ARMS}
+        groups: list[Arr] = []
         drives = 0
         for s in cfg.sites:
             p = e8_replay_path(cfg, s, c)
