@@ -12,10 +12,17 @@ Delta of about one frame at 10 Hz, the S34 horizon 0.1 s).
 Per drive: mean overhead (beams swept / num_beams), mean dB loss against the oracle best beam and outage
 fraction (served-beam SNR < ``link_db``) over link frames, and the number of fallbacks to a full sweep
 (``refresh`` sweeps, scheduled every ``refresh_every`` frames, are counted apart).
+
+Measurement model (E7, docs/v2/experiments/E7_baseline_suite.md): by default the strategy observes the exact power of
+every swept beam (the E5 harness, bit-identical). With ``meas_sigma_db > 0`` each beam measurement gets Gaussian
+error in dB from one seeded matrix per drive (common to every strategy), and with ``nr_quant`` the swept set is
+reported as NR L1-RSRP (strongest at 1 dB, others 2 dB differential, floored 30 dB below). The served beam is
+the best OBSERVED one; the loss is always scored on the true powers.
 """
 
 from __future__ import annotations
 
+import zlib
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -56,6 +63,39 @@ class ReplayConfig:
     lag: int = 1
     link_db: float = 3.0
     noise_floor: float = 1.0  # linear power; scenario noise floor for the outage test
+    meas_sigma_db: float = 0.0  # E7 C1: Gaussian measurement error (dB) per beam measurement; 0 = exact (E5)
+    nr_quant: bool = False  # E7 C1: report the swept set as NR L1-RSRP (1 dB absolute, 2 dB differential, 30 dB range)
+    meas_seed: int = 0
+
+    @property
+    def exact(self) -> bool:
+        return self.meas_sigma_db == 0.0 and not self.nr_quant
+
+
+def drive_seed(cfg: ReplayConfig, name: str, stream: int = 0) -> np.random.Generator:
+    """Seeded generator of one drive (common random numbers: every strategy draws the same errors)."""
+    return np.random.default_rng([cfg.meas_seed, zlib.crc32(name.encode()), stream])
+
+
+def nr_l1rsrp(db: Arr) -> Arr:
+    """NR L1-RSRP report of one measurement set (dB): the strongest at 1 dB resolution, the others as a differential to
+    it in 2 dB steps, at most 30 dB below (TS 38.133 reporting ranges; arbitrary absolute offset)."""
+    x = np.asarray(db, dtype=np.float64)
+    s = float(np.max(x))
+    diff = np.minimum(2.0 * np.round((s - x) / 2.0), 30.0)
+    return np.asarray(np.round(s) - diff)
+
+
+def observe(true_lin: Arr, err_db: Arr | None, cfg: ReplayConfig) -> Arr:
+    """Observed linear powers of a measurement set under the configured measurement model (exact: unchanged)."""
+    if cfg.exact:
+        return true_lin
+    db = 10.0 * np.log10(np.maximum(true_lin, 1e-30))
+    if err_db is not None and cfg.meas_sigma_db > 0:
+        db = db + err_db
+    if cfg.nr_quant:
+        db = nr_l1rsrp(db)
+    return np.asarray(10.0 ** (db / 10.0))
 
 
 @dataclass
@@ -64,6 +104,7 @@ class Context:
     cfg: ReplayConfig
     j: int  # frame being served
     served: Arr  # (T,) int64, valid for indices < j
+    err_db: Arr | None = None  # (T, num_beams) measurement errors of this drive (E7 C1), None when exact
 
     @property
     def cur(self) -> int:
@@ -197,6 +238,7 @@ class DriveResult:
     reasons: dict[str, int] = field(default_factory=dict)
     eval_frames: list[int] = field(default_factory=list)  # frame index of every scored (link) frame
     eval_loss: list[float] = field(default_factory=list)  # its dB loss against the oracle best beam
+    eval_served: list[int] = field(default_factory=list)  # the beam served on every scored frame
 
     @property
     def mean_overhead(self) -> float:
@@ -224,14 +266,17 @@ def replay_drive(drive: Drive, strategy: Strategy, cfg: ReplayConfig) -> DriveRe
     ok = valid_frames(drive.powers)
     best = np.max(np.where(np.isnan(p), -np.inf, p), axis=1)
     served = np.zeros(t, dtype=np.int64)
+    err = None if cfg.meas_sigma_db == 0.0 else drive_seed(cfg, drive.name).normal(0.0, cfg.meas_sigma_db,
+                                                                                     (t, cfg.num_beams))
+    extra = int(getattr(strategy, "extra_measurements", 0))  # e.g. the wide beams of a hierarchical search
     strategy.reset()
     res = DriveResult(drive.name, strategy.name, t, 0, 0, 0.0, 0, 0, 0)
     for j in range(t):
-        ctx = Context(drive, cfg, j, served)
+        ctx = Context(drive, cfg, j, served, err)
         dec = strategy.decide(ctx)
         if dec.beams.size == 0 or dec.beams.min() < 0 or dec.beams.max() >= cfg.num_beams:
             raise ValueError(f"{strategy.name}: invalid sweep set at frame {j}")
-        res.beams_swept += int(dec.beams.size)
+        res.beams_swept += int(dec.beams.size) + (extra if not dec.fallback else 0)
         if dec.fallback:
             if dec.reason == "refresh":
                 res.n_refresh += 1
@@ -242,6 +287,8 @@ def replay_drive(drive: Drive, strategy: Strategy, cfg: ReplayConfig) -> DriveRe
             served[j] = served[j - 1] if j else int(dec.beams[0])
             continue
         swept_power = p[j, dec.beams]
+        if not cfg.exact:
+            swept_power = observe(swept_power, None if err is None else err[j, dec.beams], cfg)
         served[j] = int(dec.beams[int(np.argmax(swept_power))])
         strategy.feedback(ctx, dec, swept_power)
         if drive.link[j]:
@@ -250,6 +297,7 @@ def replay_drive(drive: Drive, strategy: Strategy, cfg: ReplayConfig) -> DriveRe
             res.loss_sum_db += loss
             res.eval_frames.append(j)
             res.eval_loss.append(loss)
+            res.eval_served.append(int(served[j]))
             snr = 10.0 * np.log10(max(float(p[j, served[j]]), 1e-30) / cfg.noise_floor)
             res.n_outage += int(snr < cfg.link_db)
     return res

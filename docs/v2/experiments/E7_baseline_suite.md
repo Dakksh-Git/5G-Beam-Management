@@ -131,6 +131,13 @@ size. Bootstrap seed 20261115.
    frame after the first; the NR quantiser round-trips its grid; the C0 path of `replay_drive` is bit-identical to
    the pre-E7 code (E5 regression test).
 
+### Implementation clarification (2026-11-09, before any run)
+
+Sanity check 4 said "the tracker with α = 0 and no extrapolation equals `geo`". Under §4.2 the tracker also re-anchors
+its offset at every full sweep, so α = 0 alone does not reduce it to the pointer. The unit test therefore disables
+extrapolation, the gain **and** the re-anchoring (`Tracker(..., anchor=False)`). The E7 arm is unchanged (§4.2, with
+re-anchoring).
+
 ## 10. Smoke run
 
 On the A_2 adaptation passes only (not test drives), 2 drives per scenario, both conditions, to check wiring. It is
