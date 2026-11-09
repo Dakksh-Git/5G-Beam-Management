@@ -10,10 +10,12 @@ const S = {
   frames: [], k: 0, ra: null, rd: null, lidar: null, lidarOffsets: [], imgs: [],
   playing: false, speed: 1, lastTick: 0, acc: 0,
   beamDb: true, lidarScr: false,
-  pred: null, predRow: [], strategy: 'ft_2_K3', predNote: '',
+  pred: null, predRow: [], strategy: 'hybu_K3', predNote: '',
   view3d: { yaw: -Math.PI / 2, pitch: 0.95, zoom: 1 },
   loadSeq: 0, passSeq: null,  // loadSeq: only the latest scenario/pass load may write state (no stale overwrite)
+  live: { rows: null, health: null, running: false, stop: false },  // live mode: decisions of the running service
 };
+const SERVICE_SCENARIO = { scenario9: 'S9', scenario31: 'S31' };
 const FEW_SCORED = 20;  // a test drive with fewer scored (link) frames is flagged as near-empty
 
 // ---------- colour map (viridis) ----------
@@ -183,6 +185,7 @@ async function loadPass(j, seq = ++S.loadSeq, midDrive = false) {
   }
   S.imgs = S.frames.map((_, k) => { const im = new Image(); im.src = `${dir}img/${k}.jpg`; return im; });
   S.pred = pred; S.predRow = []; S.predNote = entry.prediction_note || 'no predictions exported for this pass';
+  S.live.stop = true; S.live.rows = null;  // live results belong to the drive they were streamed for
   if (pred) {
     const at = new Map(pred.csv_index.map((c, i) => [c, i]));
     S.predRow = S.frames.map((f) => (at.has(f.index) ? at.get(f.index) : -1));
@@ -277,15 +280,19 @@ function drawBeams() {
 const LOSS_OK = 0.5, LOSS_WARN = 3;  // dB buckets of the timeline
 function decisionAt(k) {
   if (!S.pred || S.predRow[k] < 0) return null;
+  if (S.strategy === 'live') return S.live.rows ? S.live.rows[k] : null;
   return S.pred.strategies[S.strategy].frames[S.predRow[k]];
 }
 function setupStrategies() {
   const box = $('strategies');
   if (!S.pred) { box.innerHTML = ''; return; }
   const keys = Object.keys(S.pred.strategies);
+  if (S.live.rows) keys.unshift('live');
   if (!keys.includes(S.strategy)) S.strategy = keys[0];
+  const label = (key) => (key === 'live' ? `Live service (${S.live.health?.session_policy?.level ?? '?'})`
+    : S.pred.strategies[key].label);
   box.innerHTML = keys.map((key) => `<button class="chip" data-s="${key}" aria-pressed="${key === S.strategy}">` +
-    `${S.pred.strategies[key].label}</button>`).join('');
+    `${label(key)}</button>`).join('');
   for (const b of box.querySelectorAll('button')) {
     b.onclick = () => {
       S.strategy = b.dataset.s;
@@ -309,9 +316,9 @@ function drawDecision() {
     fit($('timeline'));
     return;
   }
-  const st = S.pred.strategies[S.strategy];
-  $('decsub').textContent = `${S.pred.site} · held-out test drive · replayed offline (INT8 ONNX, seed 0 of 3; ` +
-    'about 0.3 ms per inference on a CPU)';
+  const st = S.strategy === 'live' ? liveStrategy() : S.pred.strategies[S.strategy];
+  $('decsub').textContent = S.strategy === 'live' ? liveSubtitle()
+    : `${S.pred.site} · held-out test drive · replayed offline (INT8 ONNX, seed 0 of 3; about 0.3 ms per inference on a CPU)`;
   const d = decisionAt(S.k), f = S.frames[S.k];
   const row = S.predRow[S.k];
   const snr = S.pred.snr_db && row >= 0 ? S.pred.snr_db[row] : null;
@@ -369,6 +376,96 @@ function drawDecision() {
     `mean loss <b>${sm.mean_loss_db.toFixed(2)} dB</b>, outage ${pct(sm.outage_frac)}${seeds}` +
     `<span class="note">for comparison on this drive: ${refs.filter(Boolean).join(' · ')}</span>`;
 }
+// ---------- live mode: stream the drive to the running service ----------
+const pctl = (xs, q) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : NaN; };
+function parseTime(t) {  // "HH-MM-SS-mmm" -> seconds
+  const [h, m, s, ms] = String(t).split('-').map(Number);
+  return h * 3600 + m * 60 + s + (ms || 0) / 1000;
+}
+function liveRowsDone() { return (S.live.rows || []).filter(Boolean); }
+function liveStrategy() {
+  const rows = liveRowsDone();
+  const scored = rows.filter((r) => S.predRow[r.k] >= 0 && S.pred.link[S.predRow[r.k]] && r.loss_db !== null);
+  const snr = (r) => S.pred.snr_db[S.predRow[r.k]] - (r.loss_db ?? 0);
+  return { label: 'Live service', summary: {
+    n_eval: scored.length, n_frames: rows.length,
+    mean_overhead: rows.reduce((a, r) => a + r.n_swept, 0) / Math.max(1, rows.length * 64),
+    mean_loss_db: scored.reduce((a, r) => a + r.loss_db, 0) / Math.max(1, scored.length),
+    outage_frac: scored.filter((r) => snr(r) < 3).length / Math.max(1, scored.length) } };
+}
+function liveSubtitle() {
+  const h = S.live.health, rows = liveRowsDone();
+  const rtt = rows.map((r) => r.rtt_ms), srv = rows.map((r) => r.server_ms);
+  const agree = rows.filter((r) => r.offline !== null);
+  const same = agree.filter((r) => r.offline === r.served).length;
+  return `live · ${h?.lcm?.site ?? h?.model ?? 'service'} · policy ${h?.session_policy?.level} · ` +
+    `round trip p50 ${pctl(rtt, 0.5).toFixed(2)} ms, p95 ${pctl(rtt, 0.95).toFixed(2)} ms (service ${pctl(srv, 0.5).toFixed(2)} / ` +
+    `${pctl(srv, 0.95).toFixed(2)} ms) · same served beam as the offline union-hybrid replay on ${same} of ${agree.length} frames`;
+}
+async function postJSON(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status} ${await r.text()}`);
+  return r.json();
+}
+async function runLive() {
+  if (S.live.running) { S.live.stop = true; return; }
+  const stat = $('livestat'), btn = $('livebtn');
+  if (!S.pred) { stat.textContent = 'Pick a test drive: live mode compares the service with the offline replay.'; return; }
+  const url = $('svc').value.replace(/\/$/, '');
+  let h;
+  try { h = await (await fetch(`${url}/health`)).json(); } catch (e) {
+    stat.innerHTML = `No service at <code>${url}</code>. Start one (README, Demo), e.g. <code>python scripts/v2_serve.py ` +
+      `--model outputs/v2/e5/models/${S.pred.site.replace('+', '_')}/ft_2_seed0.int8.onnx --scenario ` +
+      `${SERVICE_SCENARIO[S.entry.scenario]}</code>.`;
+    return;
+  }
+  const want = SERVICE_SCENARIO[S.entry.scenario];
+  if (h.lcm?.scenario && h.lcm.scenario !== want) {
+    stat.textContent = `The service runs scenario ${h.lcm.scenario}; this drive is ${want}. Restart it with --scenario ${want}.`;
+    return;
+  }
+  S.live = { rows: new Array(S.frames.length).fill(null), health: h, running: true, stop: false };
+  btn.textContent = 'Stop';
+  S.strategy = 'live';
+  setupStrategies();
+  const ue = `demo-${S.entry.scenario}-${S.passSeq}-${Date.now()}`;
+  const offline = S.pred.strategies.hybu_K3;
+  const t0 = performance.now(), step = (S.manifest.frame_interval_s * 1000) / S.speed;
+  pause();
+  try {
+    for (let k = 0; k < S.frames.length && !S.live.stop; k++) {
+      const f = S.frames[k];
+      const a = performance.now();
+      const d = await postJSON(`${url}/ue/${ue}/decide`, { t_s: parseTime(f.time) });
+      const rtt = performance.now() - a;
+      const finite = f.power.filter((x) => x !== null && Number.isFinite(x));
+      const floor = finite.length ? Math.min(...finite) : null;  // the metrics floor rule for unmeasured beams
+      const pw = (b) => (f.power[b] !== null && Number.isFinite(f.power[b]) ? f.power[b] : floor);
+      const swept = floor === null ? null : Object.fromEntries(d.beams.map((b) => [String(b), pw(b)]));
+      const ok = Number.isFinite(f.east) && Number.isFinite(f.north);
+      const rep = await postJSON(`${url}/ue/${ue}/report`, { position: ok ? [f.east, f.north] : null, gps_valid: ok, swept });
+      const best = finite.length ? Math.max(...finite) : null;
+      const srv = pw(rep.served);
+      const row = S.predRow[k];
+      S.live.rows[k] = { k, swept: d.beams.slice(0, 16), n_swept: d.beams.length, reason: d.fallback ? d.reason : '',
+        served: rep.served, loss_db: best && srv ? Math.round(1000 * 10 * Math.log10(best / srv)) / 1000 : null,
+        rtt_ms: rtt, server_ms: d.latency_ms, offline: offline && row >= 0 ? offline.frames[row].served : null };
+      setFrame(k);
+      const wait = t0 + (k + 1) * step - performance.now();  // real-time pacing at the playback speed
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    }
+    await fetch(`${url}/ue/${ue}`, { method: 'DELETE' }).catch(() => {});
+    stat.textContent = liveSubtitle();
+  } catch (e) {
+    stat.textContent = `Live mode stopped: ${e.message}`;
+  } finally {
+    S.live.running = false;
+    btn.textContent = 'Stream drive to service';
+    drawAll();
+  }
+}
+$('livebtn').onclick = () => { runLive().catch(report); };
+
 $('timeline').onclick = (e) => {
   if (!S.frames.length) return;
   const r = e.currentTarget.getBoundingClientRect();

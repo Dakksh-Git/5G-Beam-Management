@@ -30,7 +30,7 @@ non-significant result is reported as "unresolved".
 | E5 (`E5_deployment_replay.md`) | In a closed loop, does that recipe beat hold + local sweep at equal K? | Yes, at all 8 unseen sites (22 of 24 cells better, none worse). At S8S9 with K=3 the loss is 0.05 dB, against 5.4 dB for hold + local. The baseline never re-sweeps; against stronger trackers the margin is much smaller (see the review below). K=1 fails in a closed loop for the beam-history models, so use K ≥ 3. |
 | E6 / E6b (`E6_drift_monitor.md`, `E6b_monitor_fault.md`) | Can a monitor catch a model that no longer fits its site, without costing overhead when it does fit? | E6 was invalid: its "broken" models had been trained on the site's own drives. E6b, a simulated 30° calibration error: the loss-window monitor meets the pre-registered rule at 6 of 8 sites, but at one of them (tempe_s3_s4) the fault had lowered the loss, so it rescues 5. It costs 13-19 pp more overhead and had no overhead-matched control. It is an experimental opt-in (`--monitor loss`), off by default. |
 | E7 (`E7_baseline_suite.md`) | Does the learned predictor beat strong non-learned baselines in the closed loop, with exact and with realistic measurement (1 dB error + NR L1-RSRP quantisation)? | **Not in general.** Under realistic measurement at K=3 it is practically better than a self-calibrating GPS tracker at 4 sites (S3/S4, S8S9, S32+S33, S34: 0.45-0.65 dB), unresolved at 3, worse at az_s7; the pre-registered rule (not worse at ≥ 6) is not met. It does match or beat a hold that re-sweeps every 10 frames at 7 of 8 sites, at about 40% of its overhead. With noisy reports, `ft_2` at K=5 loses less than a noisy full sweep at 5 sites. |
-| E8 / E8b (`E8_hybrid.md`, `E8b_union_confirm.md`) | Does combining the model with the GPS tracker beat both? | The pre-registered fusion hybrid failed (it behaved like the tracker). The parameter-free **union** (tracker's nearest beam + model's top 2), first seen as context, was then confirmed on unused passes (26 drives, pooled, realistic measurement): not worse than the model (−0.12 dB, CI upper +0.05) and better than the tracker (−0.50 dB). It is the recommended default. The tracker alone reaches 64-105% of the model's gain over random at 7 sites: most of the predictor's value is geometry. |
+| E8 / E8b (`E8_hybrid.md`, `E8b_union_confirm.md`) | Does combining the model with the GPS tracker beat both? | The pre-registered fusion hybrid failed (it behaved like the tracker). The parameter-free **union** (tracker's nearest beam + model's top 2), first seen as context, was then confirmed on unused passes (26 drives, pooled, realistic measurement): not worse than the model (−0.12 dB, CI upper +0.05) and better than the tracker (−0.49 dB). It is the recommended default. The tracker alone reaches 64-105% of the model's gain over random at 7 sites: most of the predictor's value is geometry. |
 | E9 (`E9_system_replay.md`) | When does prediction pay in 3GPP units, and can the network host the model? | **At scale, not per link.** A full 64-beam sweep every 100 ms is 0.57% of airtime per UE, a K=3 set 0.035%. Measured by net spectral efficiency, the union hybrid beats a per-UE uplink full sweep from 16 UEs per cell at 100 ms (4 UEs at 20 ms); in the downlink one shared sweep is hard to beat. Network-side placement at Rel-17 positioning is "supported with a loss": position delay of 100 ms is tolerated, but independent metre-level fix noise costs 0.45 dB+, so positions must be filtered (a constant 1 m bias costs about 0.1 dB). The delay budgets are a post-hoc corrected analysis (amendment 2). |
 | E10 (`E10_exposure_bias.md`) | Is the K=1 closed-loop collapse exposure bias, and can training fix it? | **Diagnosis yes, fix no.** With genie histories the model beats a GPS-only model at all 8 sites, but deployed at K=1 it is never better than the GPS-only model (7 better, 1 unresolved). Neither noise-injected histories nor DAgger met the pre-registered mitigation rule: DAgger helps at K=1 (practically better at 5 sites) but regresses at K=3 at S8S9 (+0.64 dB). |
 | E11 (`E11_conformal_shortlist.md`) | Can a beam shortlist come with a coverage guarantee (a beam within 1 dB of the best)? | **Valid but expensive.** Adaptive conformal inference with an audit sweep every 20 frames reached its stated coverage at all 8 sites (90% and 95% targets), where fixed K=3 ranges from 24% to 97%. It costs 1.1-3.9 times the beams of a fixed K with the same coverage, so the efficiency rule failed (3 of 8 sites). Use it as a safety layer that escalates at weak sites, not as a default. |
@@ -333,7 +333,20 @@ Scenario 31 has 7,012 samples in 52 passes, with users 11 to 85 m away (Scenario
 
 ### Demo
 
-A multimodal viewer (camera, satellite map, 64-beam power, 2D/3D LiDAR, range-angle and range-Doppler) is built: `demo/`, plan in `docs/DEMO_DASHBOARD_PLAN.md`. Prediction overlays are next.
+A multimodal viewer (camera, satellite map, 64-beam power, 2D/3D LiDAR, range-angle and range-Doppler) with the
+closed-loop decisions of every strategy on the held-out test drives: `demo/`, plan in `docs/DEMO_DASHBOARD_PLAN.md`.
+The default strategy is the union hybrid (`hybu_K3`).
+
+* **Static mode (default):** `python scripts/export_demo_bundle.py`, `python scripts/export_demo_predictions.py`,
+  then `python -m http.server 8791 -d demo` and open `http://127.0.0.1:8791`.
+* **Live mode:** start the service for the drive's scenario, for example
+  `python scripts/v2_lcm_sidecars.py` once, then
+  `python scripts/v2_serve.py --model outputs/v2/e5/models/tempe_mcallister_s8s9/ft_2_seed0.int8.onnx --scenario S9`.
+  Pick a test drive and press **Stream drive to service**. The page sends each frame to the per-UE API
+  (`/ue/{id}/decide`, then `/ue/{id}/report` with the powers of the beams the service chose). It shows the
+  service's decisions and the measured round-trip and in-service latency, and counts the frames where the
+  service served the same beam as the offline replay. The bundle's positions are rounded to 1 cm, so a few frames
+  can differ.
 
 ## Status (2026-11-04)
 
