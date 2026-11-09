@@ -141,11 +141,12 @@ hysteresis and one-sided-loss behaviour are covered by `tests/v2/test_deploy_mon
 ## 5. Service (`service.py`, `scripts/v2_serve.py`)
 
 ```
-python scripts/v2_serve.py --model outputs/v2/deploy/tf_beam_gps.int8.onnx --port 8000
+python scripts/v2_serve.py --model outputs/v2/e5/models/S34/ft_2_seed0.int8.onnx --scenario S34 --port 8000
 ```
 
 * `POST /predict` body `{"beams": [...], "positions": [[e, n], ...], "gps_valid": [...], "gps_age_s": 0.05}`
-  (history oldest first, at most 9 entries, served beams, metres east/north of the BS) returns
+  (history oldest first, at most 9 entries, served beams, metres east/north of the BS; for a GPS model the
+  service rotates them to the scenario's calibrated boresight, so start it with `--scenario <id>`) returns
   `{"beams": [ranked beams to sweep], "k", "confidence", "fallback", "reason", "latency_ms"}`. Any malformed body
   gives HTTP 200 with the full sweep, `fallback: true` and a reason.
 * `POST /feedback` `{"top1": 3, "swept": {"3": 1.2e-6, "4": 3.0e-6}}` (linear power of the swept beams) updates the
@@ -164,7 +165,7 @@ models are mounted read-only.
 docker build -t beammgmt:v2 .
 docker run --rm beammgmt:v2                                   # no-data test suite
 docker run --rm -p 8000:8000 -v "<repo>/outputs/v2/e5/models:/models:ro" beammgmt:v2 \
-    python scripts/v2_serve.py --model /models/S34/ft_2_seed0.int8.onnx --host 0.0.0.0 --port 8000
+    python scripts/v2_serve.py --model /models/S34/ft_2_seed0.int8.onnx --scenario S34 --host 0.0.0.0 --port 8000
 ```
 
 Checked 2026-11-09 with Docker Desktop 4.98 (engine 29.9.2, WSL 2):

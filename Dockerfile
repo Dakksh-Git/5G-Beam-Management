@@ -3,9 +3,10 @@
 #   docker build -t beammgmt:v2 .
 #   docker run --rm beammgmt:v2                                   # no-data test suite
 #   docker run --rm -p 8000:8000 -v "<repo>/outputs/v2/e5/models:/models:ro" beammgmt:v2 \
-#       python scripts/v2_serve.py --model /models/S34/ft_2_seed0.int8.onnx --host 0.0.0.0 --port 8000
+#       python scripts/v2_serve.py --model /models/S34/ft_2_seed0.int8.onnx --scenario S34 --host 0.0.0.0 --port 8000
 #
-# Data and outputs are not in the image (.dockerignore); models are mounted read-only at run time.
+# Data, outputs and the demo data (DeepSense-derived, CC BY-NC-ND) are not in the image (.dockerignore); only the
+# per-scenario boresight calibrations (outputs/v2/e2b/e2_results.json) are, for --scenario. Models are mounted read-only.
 FROM python:3.12-slim
 ENV PIP_NO_CACHE_DIR=1 CUDA_VISIBLE_DEVICES=-1 PYTHONPATH=/app/scripts
 WORKDIR /app

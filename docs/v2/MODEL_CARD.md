@@ -40,8 +40,11 @@
 
 **Known site (E1, Δ = 0.1-2 s):**
 * It beats sample-and-hold at every site and horizon.
-* It beats a tuned gradient-boosting baseline clearly only at S9. Elsewhere the difference is unresolved.
-* At Δ = 0.1 s, a 4-beam shortlist (94% fewer beams measured) loses 0.006-0.014 dB.
+* It beats a gradient-boosting baseline clearly only at S9. Elsewhere the difference is unresolved. The GBM used
+  fixed hyperparameters and fewer history features than the transformer; it was not tuned.
+* At Δ = 0.1 s, a 4-beam shortlist loses 0.006-0.014 dB **open loop**: the input history is the true best beam,
+  which needs a full sweep, so the 94% saving is an upper bound. The achievable figures are the closed-loop ones
+  (E5).
 
 **Unseen site, no adaptation (E2b, 7 training sites):**
 * Better than hold in 85 of 96 site × horizon × K cells, and worse in none.
@@ -58,6 +61,9 @@
 * The fine-tuned model sweeping its top 3 or 5 beams beats hold + local sweep at the same K at all 8 unseen sites:
   22 of 24 cells are better and none is worse.
 * Examples at K=3: 0.05 dB against 5.44 dB at S8S9, and 0.02 against 0.21 dB at S34.
+* The baseline never re-sweeps. A hold ±2 with a full sweep every 10 frames (about 17-18% overhead) reaches
+  0.017 dB at S34 and 0.51 dB at S8S9 (reviewers' replay, reproduced, not pre-registered). The model still wins
+  at most sites at a third of the overhead, but by much less.
 * The untuned adaptive policy sweeps 5.7-9.6% of the beams for 0.015-0.47 dB, at every site except az_s7.
 
 ## Known limitations and failure modes
@@ -71,20 +77,30 @@
   unresolved, not absent.
 * **Recipes are not tuned.** The fine-tuning recipe (lr 1e-4, 200 steps) and the deployment operating point
   (mass 0.9, k_max 16, min_conf 0.15) were fixed in advance and never tuned.
-* **Do not deploy with K = 1.** The model is trained on true best-beam histories but deployed on served-beam
-  histories. With a single beam, one miss corrupts the next input. In E5, the closed-loop K=1 loss is
+* **Do not deploy the beam-history models with K = 1.** The model is trained on true best-beam histories but
+  deployed on served-beam histories. With a single beam, one miss corrupts the next input. In E5, the closed-loop K=1 loss is
   0.86-4.1 dB, against 0.08-0.49 dB open loop. At K ≥ 3 the closed-loop loss stays close to the open-loop
   value.
-* **az_s7 is not served well** by any predictor (5 Hz, 36% link frames). The best non-full strategy loses
-  1.7 dB with 54% outage.
-* **Drift monitor: off by default; `--monitor loss` is the validated opt-in.**
-  * In E6b (a simulated 30° array rotation), the loss-window monitor cut the extra loss at 6 of 8 sites,
-    exactly the threshold.
+  * A memoryless GPS geometric pointer (the first-pass calibration alone) does better at K=1 at 5 of 8 sites,
+    e.g. S34 0.34 against 0.86 dB (reviewers' analysis, reproduced, not pre-registered).
+* **az_s7 is not served well** by the learned models (5 Hz, 36% link frames): `ft_2` K=5 loses 1.7 dB with 54%
+  outage. The GPS geometric pointer does better there at every K (K=5: 1.16 dB).
+* **Drift monitor: off by default; `--monitor loss` is an experimental opt-in.**
+  * In E6b (a simulated 30° calibration error on the GPS input), the loss-window monitor met the pre-registered
+    rule at 6 of 8 sites, exactly the threshold. At one of them (tempe_s3_s4) the fault had lowered the loss
+    (0.47 → 0.34 dB), so it rescued 5. There was no overhead-matched control, and a GPS-free tracker that
+    re-sweeps is immune to this fault.
   * The rescue is partial, and it raises the overhead by 13-19 pp while active.
   * The old PSI monitor false-alarms, at about 0.6 overhead on healthy drives at tempe_s31.
   * After a fault, recalibrate on one labelled pass. The monitor only bridges the gap.
 * **Not modelled in the data:** no measurement noise, beam-switch cost or latency. Swept powers are taken as
-  exact.
+  exact. The overhead counts beams only, not GPS uplink, beam reports or the SSB burst that a cell sends anyway.
+* **Physical scale.** At S31-S34 the link SNR is low (median 4.7-5.7 dB, noise included) and 16-31 beams lie
+  within 3 dB of the best. Many verdicts are hundredths of a dB, below the 1 dB step of NR L1-RSRP reports.
+* **Statistical scope.** Each scenario is one recording session, so intervals describe drives within that
+  session. Some held-out sites have training sites 38-66 m away (S34 vs S32+S33, tempe_s31 vs S5).
+* **Service position frame.** The E5 models take positions rotated to the scenario's calibrated boresight.
+  Start the service with `--scenario <id>` so it applies the stored calibration to east/north input.
 * **Data scope:** one testbed family (DeepSense 6G, Arizona), daytime and nighttime drives, vehicles only. No
   cross-dataset validation has been done (charter phase 6, optional).
 

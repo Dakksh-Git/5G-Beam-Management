@@ -10,6 +10,13 @@ document only applies those designs' reading rules: "win", "ties" and "unresolve
 resumed, and finished units were skipped. S9 and S31 were finished before the change, and the existing
 scenarios load bit-identically after it, so no unit's inputs differ.
 
+
+> **Post-review corrections (2026-11-09).** An external review (`docs/v2/REVIEW_20261109.md`) found that several
+> statements below were broader than the evidence. The pre-registered verdicts stand as computed; the corrections
+> narrow their scope: E1-E4 overhead is open loop (genie history); E5's baseline never re-sweeps; a GPS geometric
+> pointer beats the learned models at K=1 at 5 of 8 sites and at az_s7 at every K; E6b rescued 5 of 8; the GBM was
+> not tuned; many effects are below the 1 dB L1-RSRP step. Corrected sentences are marked "post-review".
+
 ## E1: known sites (protocol A)
 
 **Family P, `tf_beam_gps` vs gradient boosting (12 tests per site, Holm):**
@@ -40,7 +47,8 @@ only at 0.1 s. At 1 s it loses 0.8-7.8 dB, against 0.10-0.83 dB for `tf_beam_gps
 * **Consequence:** the "best model" depends on the site, and the beam + GPS model is not a dominant default.
   This affects E3, whose control is `tf_beam_gps`; see below.
 
-**Overhead:** a 4-beam shortlist from `tf_beam_gps` (94% fewer beams measured) costs 0.006-0.014 dB at 0.1 s
+**Overhead:** a 4-beam shortlist from `tf_beam_gps` (94% fewer beams measured, open loop: the input is the true
+past best beam, so this is an upper bound) costs 0.006-0.014 dB at 0.1 s
 on all sites. The approximate hierarchical 8+8 reference (75% reduction) costs 0.005-0.011 dB at every horizon.
 At long horizons the shortlist costs more: for example 0.47 dB at S9 for 2 s, K=4.
 
@@ -279,7 +287,8 @@ is going.
   0.59 dB).
 
 **Context (no tests):**
-* **K=1 does not work in a closed loop for any strategy.**
+* **K=1 does not work in a closed loop for the beam-history strategies.** (Post-review: a memoryless GPS
+  geometric pointer does better at K=1 at 5 of 8 sites; see `docs/v2/REVIEW_20261109.md`.)
   * Open-loop `ft_2` K=1 is 0.08-0.49 dB at the 7 sites other than az_s7. In closed loop it becomes
     0.86-4.12 dB, because one wrong beam corrupts the next input and the model rarely recovers.
   * At K=3 the closed-loop loss stays near the open-loop value at most sites. Examples: S8S9 0.041 → 0.047 dB;
@@ -426,9 +435,10 @@ threshold.
 
 ## What this round says, overall
 
-1. **Known sites:** learned predictors cut the beam-sweep overhead by 94% at ≤ 0.015 dB loss for 0.1 s. They
-   beat hold clearly from 0.5 s on. They beat a well-tuned GBM clearly only where beams are
-   volatile (S9).
+1. **Known sites:** open loop (true past best beam as input), learned predictors cut the beam-sweep overhead by
+   94% at ≤ 0.015 dB loss for 0.1 s. That is an upper bound; E5 measures the closed loop. They beat hold
+   clearly from 0.5 s on. They beat an untuned, fixed-hyperparameter GBM clearly only where beams are volatile
+   (S9) (post-review).
 2. **Unseen sites:** transfer from 3 sites is poor (E2): the models beat hold only at long horizons and not
    at every site. With 7 training sites (E2b), there is no "worse" cell at any of 8 held-out sites, and 85 of
    96 cells transfer. A site-trained model is still better wherever a reference exists. The K=1 gap is up to
@@ -440,11 +450,13 @@ threshold.
    at S32+S33 and S34 (context only). One pass can hurt (tempe_s5).
 4. **Deployment (E5):** in a closed loop, with served-beam history and INT8 models on the CPU, the fine-tuned
    model beats hold + local sweep at equal K at all 8 unseen sites (22 of 24 cells better, none worse). Use a
-   shortlist of K ≥ 3: with K = 1, errors compound for every strategy.
+   shortlist of K ≥ 3: with K = 1, errors compound for the beam-history strategies. The hold baseline never
+   re-sweeps; against re-sweeping trackers the margin is much smaller (post-review).
 5. **Drift monitor (E6, E6b):** the E6 test was invalid: its stand-in for a broken model had been trained on
    the site's own drives. A re-test against a simulated 30° array rotation (E6b) validated the new loss-window
-   monitor (M1) at 6 of 8 sites, exactly the threshold. It cuts the extra loss partly, at the cost of 13-19
-   pp more overhead. It is now the recommended opt-in (`--monitor loss`), off by default.
+   monitor (M1) at 6 of 8 sites, exactly the threshold. At one of them the fault had lowered the loss, so it
+   rescued 5 (post-review). It cuts the extra loss partly, at the cost of 13-19 pp more overhead, with no
+   overhead-matched control. It is an experimental opt-in (`--monitor loss`), off by default.
 6. **Model changes:** none passes the bar. The one with real effects (A2) helps where beam neighbourhoods
    are flat and hurts where they are steep. That points to a site-dependent objective, which would need
    its own pre-registered experiment.

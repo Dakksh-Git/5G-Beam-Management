@@ -180,3 +180,21 @@ Stage 2 (prediction layers) is next, once the final cross-validation results lan
   * the per-modality comparison (the v2 models use beam + GPS only);
   * the BM-Case1 Set-B overlay and the DT31 switcher, both v1 material;
   * a phone-width check (`resize_window` does not work in this environment).
+
+## Post-review fixes (2026-11-09, docs/v2/REVIEW_20261109.md)
+
+* Load race fixed (a sequence token: only the latest pass/scenario load writes state); selects are blurred after a
+  change so the arrow keys step frames. Labels come from the loaded pass, not the dropdown.
+* Opens on the first test drive, mid-drive, on a scored frame. Pass options say "test drive" or "calibration /
+  fine-tune".
+* No-link frames: "not scored", with the SNR; cones hidden. Totals show "n of N frames scored" and flag drives with
+  fewer than 20 (S31 pass 23 has 4).
+* `export_demo_predictions.py` adds hold + local K=5, fine-tuned K=1 (the closed-loop failure), per-frame SNR above
+  the noise floor, per-drive summaries for seeds 0/1/2, and the site's hierarchical 8+8 reference (E2b, open loop,
+  emulated wide beams).
+* Map: beam sectors of +/- the drive's median calibration error (4.5-17 deg at S9), labelled approximate; scale bar;
+  falls back to the canvas map when tiles fail.
+* Title "Beam + GPS predictor"; camera, LiDAR and radar panels say "context only, not a model input".
+* Projector: the one-view layout needs >= 860 px height; shorter screens scroll with full-size charts.
+* Colour-blind-safe outcome colours, link/outage definitions, "replayed offline (seed 0 of 3)", frame-skipping
+  playback, theme refreshes the map colours, unmeasured bars labelled as reference.

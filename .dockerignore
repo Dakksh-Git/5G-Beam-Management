@@ -1,5 +1,9 @@
 data/
 outputs/
+!outputs/v2/e2b/e2_results.json
+demo/data/
+notebooks/
+SESSION_HANDOFF_*
 .git/
 .venv/
 __pycache__/
