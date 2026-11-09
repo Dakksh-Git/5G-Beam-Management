@@ -43,6 +43,10 @@ CPU replays at about 80% load.
 
 ### E7: baseline suite and measurement robustness (CPU, ~4-5 days) — pre-registration `E7_baseline_suite.md`
 
+**Done 2026-11-09** (`ROUND2_interpretation.md`). RR1 not met (`ft_2` practically better than the tracker at 4 of 8
+sites under C1, worse at az_s7), RR2 met (matches a re-sweeping hold at 7 of 8 at about 40% of its overhead), one
+C0→C1 sign flip. E8 is now the recommended path.
+
 * **Question.** On the E5 test drives (same drives, lag 1, same noise floors), is the fine-tuned predictor `ft_2`
   (E5 INT8 models, unchanged) better than strong non-learned closed-loop baselines at equal or lower overhead?
 * **Arms.** `ft_2` K=3/K=5/adaptive A, `loso` K=3 (context); GPS pointer (memoryless); self-calibrating tracker;

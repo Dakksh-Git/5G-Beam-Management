@@ -29,6 +29,7 @@ non-significant result is reported as "unresolved".
 | E4 (`E4_site_adaptation.md`) | Does fine-tuning on a few labelled passes of the new site help? | Yes: fine-tuning on 2 passes per scenario (8-91 s of driving) is recommended. 7 of 8 sites benefit and none is hurt. One pass can hurt. |
 | E5 (`E5_deployment_replay.md`) | In a closed loop, does that recipe beat hold + local sweep at equal K? | Yes, at all 8 unseen sites (22 of 24 cells better, none worse). At S8S9 with K=3 the loss is 0.05 dB, against 5.4 dB for hold + local. The baseline never re-sweeps; against stronger trackers the margin is much smaller (see the review below). K=1 fails in a closed loop for the beam-history models, so use K ≥ 3. |
 | E6 / E6b (`E6_drift_monitor.md`, `E6b_monitor_fault.md`) | Can a monitor catch a model that no longer fits its site, without costing overhead when it does fit? | E6 was invalid: its "broken" models had been trained on the site's own drives. E6b, a simulated 30° calibration error: the loss-window monitor meets the pre-registered rule at 6 of 8 sites, but at one of them (tempe_s3_s4) the fault had lowered the loss, so it rescues 5. It costs 13-19 pp more overhead and had no overhead-matched control. It is an experimental opt-in (`--monitor loss`), off by default. |
+| E7 (`E7_baseline_suite.md`) | Does the learned predictor beat strong non-learned baselines in the closed loop, with exact and with realistic measurement (1 dB error + NR L1-RSRP quantisation)? | **Not in general.** Under realistic measurement at K=3 it is practically better than a self-calibrating GPS tracker at 4 sites (S3/S4, S8S9, S32+S33, S34: 0.45-0.65 dB), unresolved at 3, worse at az_s7; the pre-registered rule (not worse at ≥ 6) is not met. It does match or beat a hold that re-sweeps every 10 frames at 7 of 8 sites, at about 40% of its overhead. With noisy reports, `ft_2` at K=5 loses less than a noisy full sweep at 5 sites. |
 
 **External review (2026-11-09, `docs/v2/REVIEW_20261109.md`).** Two reviewers audited the backend and the demo.
 The pre-registered verdicts above stand as computed, but their scope is narrower than first written:
@@ -44,8 +45,9 @@ The pre-registered verdicts above stand as computed, but their scope is narrower
   3 dB of the best. Many "better" verdicts are hundredths of a dB, below the 1 dB step of NR L1-RSRP reports.
 * **Scope.** Each scenario is one recording session, and some held-out sites have training sites 38-66 m away.
 
-These numbers come from the reviewers' replays (reproduced), not from a pre-registered test. E7 will test the
-baselines properly.
+These numbers came from the reviewers' replays. E7 then tested the baselines under a pre-registered design (row E7
+above, `docs/v2/experiments/ROUND2_interpretation.md`); the model is recommended per site, not as a general win
+over non-learned tracking.
 
 **Deployment** (`docs/v2/DEPLOYMENT.md`):
 * ONNX and INT8 export: `tf_beam_gps` has 164k parameters, 754 KB FP32 or 328 KB INT8, and takes about 0.3 ms
