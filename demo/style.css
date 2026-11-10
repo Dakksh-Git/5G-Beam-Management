@@ -119,6 +119,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 .scrubrow { margin-bottom: 8px; }
 #timeline { width: 100%; height: 22px; display: block; cursor: pointer; border-radius: 4px; touch-action: none; }
 .scrubmeta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin-top: 3px; }
+.scrubleft { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.chip.small { font-size: 11.5px; padding: 1px 9px; }
 #readout { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .legend { display: flex; flex-wrap: wrap; gap: 3px 12px; color: var(--muted); font-size: 12px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
@@ -168,6 +170,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 .warnline::before { content: "⚠ "; color: var(--warning); }
 .livecheck { font-size: 12px; margin: -2px 0 6px; }
 .livecheck::before { content: "● "; color: var(--good); }
+.term { text-decoration: underline dotted; text-decoration-color: var(--muted); text-underline-offset: 3px; cursor: help; }
+.term:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+.latrow { height: 34px; margin: 0 0 4px; flex: none; }
+.latrow[hidden] { display: none; }
+.latrow canvas { width: 100%; height: 100%; display: block; }
 .flash { animation: flash 1.6s ease-out 1; }
 @keyframes flash { 0% { box-shadow: 0 0 0 3px var(--guide-edge); } 100% { box-shadow: 0 0 0 3px transparent; } }
 

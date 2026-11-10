@@ -36,6 +36,9 @@ service is ready.
 | This frame | Which beams were measured and why: orange = the GPS tracker's beam, blue = the model's, grey = not measured. Served and true-best markers, the loss, and who won. |
 | This drive | Beams measured, mean loss and outage against the no-learning policy with the same budget; a cost-versus-loss chart of every strategy, with the ones at about 7% of the beams listed in a zoom box. |
 | Other sensors (button or S) | LiDAR, range-angle and range-Doppler maps, and the live-service settings. It replaces the main panels (the timeline stays, so the drive still plays); **Main view**, S or Esc goes back. Context only: not model inputs. |
+| Compare strategies (button under the timeline, or C) | The timeline becomes one strip per strategy, frame by frame, with each one's mean loss on the right. Click a name to select it; hover a cell for that frame's loss. Step 6 of the guided demo turns it on. |
+| Latency chart (live only) | Under the live result line: the round trip of every streamed frame (line) and the time inside the service (grey band), with the medians as labels. Spikes above the scale are marked ▲; hover for the value. |
+| Dotted underline | Hover (or Tab to) any dotted term, a strategy chip or a strip name for a one-line explanation: loss, outage, full sweep, scored frame, GPS tracker, the model, exposure bias, round trip and so on. |
 | ⤢ on any panel | That panel fills the screen (the browser goes full screen too), with the playback controls and timeline docked underneath; the beam chart, the drive panel and the map also get the strategy chips and Stream live. Space and ←/→ work too; Esc or the button restores it. Changing guided step restores the normal view. |
 
 ## What to show: the guided demo (about 5 minutes)
@@ -50,9 +53,9 @@ Esc leaves. Each step sets the site, drive, strategy and frame itself and shows 
 | 3 | A frame where a model beam won. | The two cover each other's mistakes. |
 | 4 | The drive plays at half speed. | 6.9% of the beams, 0.04 dB mean loss, no outage. |
 | 5 | Model top 1. | Exposure bias: the timeline turns red; 3.73 dB loss, 18.6% outage. Hence at least 3 beams. |
-| 6 | Hold ±1, the no-learning policy with the same budget. | 7.40 dB loss, 46.5% outage against 0.04 dB: the beam cannot follow the car. |
+| 6 | Hold ±1, the no-learning policy with the same budget; the comparison strips turn on. | 7.40 dB loss, 46.5% outage against 0.04 dB: the beam cannot follow the car. |
 | 7 | The cost-versus-loss chart. | Bottom-left is best. Honest caveat on screen: on this drive the model alone is slightly better (0.02 vs 0.04 dB); pooled over 26 drives (E8b) the hybrid is not worse than the model (−0.12 dB) and 0.49 dB better than the tracker. |
-| 8 | The drive streamed live to the service. | The deployed INT8 ONNX service with a session per car; same beams as the replay (43 of 43), about 12 ms round trip, about 2.5 ms in the service. |
+| 8 | The drive streamed live to the service; the latency chart fills in frame by frame. | The deployed INT8 ONNX service with a session per car; same beams as the replay (43 of 43), about 12 ms round trip, about 2.5 ms in the service. |
 | 9 | Scenario 31, pass 42, streamed live. | A second site with its own calibration. If asked: here the no-learning policy is already good (0.67 dB), so the gain is small; Scenario 9 is where it breaks down. |
 
 Without the guided demo, the same keys work by hand: Space plays, ←/→ step frames, 1–7 pick a strategy, L streams the
