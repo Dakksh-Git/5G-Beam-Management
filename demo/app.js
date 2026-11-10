@@ -18,6 +18,7 @@ const S = {
   live: { rows: null, health: null, running: false, stop: false },  // live mode: decisions of the running service
   svc: { ok: false, url: '' },  // the service health for the current site
   guide: { on: false, i: 0 },
+  compare: false,  // the timeline shows one strip per strategy
 };
 const SERVICE_SCENARIO = { scenario9: 'S9', scenario31: 'S31' };
 // one service per site (scripts/demo.ps1 starts both); the URL follows the site unless the user typed another
@@ -150,6 +151,50 @@ function showTip(html, x, y) {
   t.style.left = `${Math.max(8, left)}px`; t.style.top = `${Math.max(8, top)}px`;
 }
 function hideTip() { $('tip').hidden = true; }
+
+// ---------- glossary: hover or focus a dotted term for a plain-language explanation ----------
+const GLOSS = {
+  sweep: ['Full sweep', 'Measure all 64 beams and serve the strongest. It always finds the best beam but costs 64 measurements per decision. Used when there is no beam history yet or the inputs fail a check.'],
+  measured: ['Beams measured', 'The share of the 64 beams measured per decision, averaged over the drive. Three beams are 4.7%; full sweeps (the first frame, failed checks) raise the average.'],
+  loss: ['Loss (dB)', 'How far the served beam’s received power is below the true best beam’s on that frame: 10·log10(best / served). 0 dB means the best beam was served. Averaged over scored frames only.'],
+  outage: ['Outage', 'The share of scored frames where the served beam is less than 3 dB above the noise, so the link would effectively drop although a usable beam existed.'],
+  scored: ['Scored frame', 'A frame where the best of all 64 beams is at least 3 dB above the noise. On the other frames no beam gives a usable link, so they count in neither loss nor outage.'],
+  tracker: ['GPS tracker (no learning)', 'Extrapolates the car’s last two GPS fixes to now, turns its bearing from the base station into a beam with a fit calibrated on the site’s first drive, and corrects its offset from each sweep.'],
+  model: ['The model', 'A small transformer (164k parameters, INT8 ONNX). Input: up to the last 8 frames (1 s) of served beams and GPS. Output: a score for each of the 64 beams on the next frame.'],
+  hybrid: ['Hybrid (recommended)', 'Measure the GPS tracker’s beam plus the model’s two best other beams, 3 of 64, and serve the strongest. Each covers the other’s mistakes.'],
+  hold: ['Hold ±1 / ±2 (no learning)', 'Re-measure the last served beam and its 1 (or 2) neighbours on each side: 3 (or 5) beams. Hold ±1 is the baseline with the hybrid’s budget.'],
+  top3: ['Model top 3', 'The model alone: measure its 3 highest-scored beams. Fine-tuned on this site’s first 2 labelled drives.'],
+  loso: ['Top 3, other sites', 'The same model trained only on the 7 other sites and not fine-tuned here: how it does at a site it has never seen.'],
+  adaptive: ['Adaptive K', 'Measure as few of the model’s top beams as cover a set share of its confidence; a full sweep when its top beam is not confident enough.'],
+  top1: ['Model top 1', 'Trust the model’s single best beam. It fails in closed loop: one wrong beam becomes the next input (exposure bias).'],
+  exposure: ['Exposure bias', 'The model was trained on histories of the true best beams, but deployed it sees the beams it actually served. With one beam, a single miss corrupts the next input and the errors cascade.'],
+  hier: ['Hierarchical 8+8 (reference)', 'No learning: 8 wide beams, then the 8 narrow beams inside the best one, 16 beams (25%). The wide beams are emulated from the narrow ones, so this is optimistic.'],
+  reference: ['Reference points', 'Not part of this replay: a full sweep (all 64 beams, no loss by definition) and hierarchical 8+8 search (16 beams; site average, open loop, emulated wide beams, so optimistic).'],
+  live: ['Live service', 'The deployed FastAPI service running the INT8 ONNX model, one session per car. The page sends each frame’s time, position and measurements, as a base station would, and gets back the beams to measure.'],
+  rtt: ['Round trip / in the service', 'Round trip: from the browser sending a frame’s decide request to receiving the beams, HTTP included. In the service: the time the service reports for the decision itself.'],
+  seeds: ['3 seeds', 'The model trained three times from different random starts. The spread of their mean loss shows how much training luck matters; the frames shown are seed 0.'],
+  sector: ['Beam sector', 'The direction the served beam points, from the site’s beam-to-bearing calibration. Its width is the drive’s typical calibration error, so it is a rough direction only.'],
+  ra: ['Range–angle map', 'Radar echoes by distance and direction, with the static clutter removed, so moving targets such as the car stand out. Context only: not a model input.'],
+  rd: ['Range–Doppler map', 'Radar echoes by distance and radial speed. The vertical line at zero speed is everything static. Context only: not a model input.'],
+  lidar: ['LiDAR', 'Laser ranging around the base station: Scenario 9 has a 2D scanner (one plane), Scenario 31 a 3D one. Context only: not a model input.'],
+  compare: ['Compare strategies', 'One strip per strategy, frame by frame, coloured by loss; the number on the right is its mean loss over the drive. Click a name to select that strategy.'],
+};
+const STRAT_TERM = { hybu_K3: 'hybrid', hold_local_n1: 'hold', hold_local_n2: 'hold', ft_2_K3: 'top3', loso_K3: 'loso',
+  ft_2_adaptive: 'adaptive', ft_2_K1: 'top1', live: 'live' };
+const term = (key, text) => `<span class="term" data-term="${key}" tabindex="0">${text}</span>`;
+function bindGlossary() {
+  const show = (el) => {
+    const g = GLOSS[el.dataset.term]; if (!g) return;
+    const r = el.getBoundingClientRect();
+    S.tipTerm = el;
+    showTip(`<b>${g[0]}</b>${el.dataset.note ? ` <span class="note">${el.dataset.note}</span>` : ''}<br>${g[1]}`, r.left - 14, r.bottom - 8);
+  };
+  const at = (e) => (e.target instanceof Element ? e.target.closest('[data-term]') : null);
+  document.addEventListener('pointerover', (e) => { const el = at(e); if (el) show(el); });
+  document.addEventListener('pointerout', (e) => { const el = at(e); if (el && !el.contains(e.relatedTarget)) hideTip(); });
+  document.addEventListener('focusin', (e) => { const el = at(e); if (el) show(el); });
+  document.addEventListener('focusout', (e) => { if (at(e)) hideTip(); });
+}
 
 // ---------- data loading ----------
 async function getJSON(url) {
@@ -286,16 +331,18 @@ function drawAll() {
   if (!S.frames.length) return;
   drawTimeline(); drawFrame(); drawDrive(); mapFrame();
   if (!$('more').hidden) drawSensors();
+  if (S.tipTerm && !S.tipTerm.isConnected) { S.tipTerm = null; hideTip(); }  // its term was redrawn away
 }
 function drawSensors() { drawLidar(); drawRA(); drawRD(); }
 
 // ---------- decisions ----------
 const LOSS_OK = 0.5, LOSS_WARN = 3;  // dB buckets of the timeline
-function decisionAt(k) {
+function decisionFor(key, k) {
   if (!S.pred || S.predRow[k] < 0) return null;
-  if (S.strategy === 'live') return S.live.rows ? S.live.rows[k] : null;
-  return S.pred.strategies[S.strategy].frames[S.predRow[k]];
+  if (key === 'live') return S.live.rows ? S.live.rows[k] : null;
+  return S.pred.strategies[key]?.frames[S.predRow[k]] ?? null;
 }
+const decisionAt = (k) => decisionFor(S.strategy, k);
 const isLink = (k) => S.pred && S.predRow[k] >= 0 && S.pred.link[S.predRow[k]];
 function bucket(d, k) {
   if (!d || !isLink(k) || d.loss_db === null || d.loss_db === undefined) return '--na';
@@ -304,7 +351,7 @@ function bucket(d, k) {
 function lossBadge(loss) {
   if (loss === null || loss === undefined) return '<span class="note">no measurable beam</span>';
   const [sym, word] = loss <= LOSS_OK ? ['✓', 'good'] : loss <= LOSS_WARN ? ['!', 'warning'] : ['✗', 'critical'];
-  return `<b>${loss.toFixed(2)} dB</b> loss <span style="color:var(--${word});font-weight:700" aria-label="${word}">${sym}</span>`;
+  return `<b>${loss.toFixed(2)} dB</b> ${term('loss', 'loss')} <span style="color:var(--${word});font-weight:700" aria-label="${word}">${sym}</span>`;
 }
 
 function setupStrategies() {
@@ -321,10 +368,10 @@ function setupStrategies() {
     g.items.push(s);
   }
   if (S.live.rows) groups.push({ name: 'Live', items: [{ key: 'live', short: 'Live service' }] });
-  box.innerHTML = groups.map((g) => `<span class="grp"><span class="glabel">${g.name}</span>` + g.items.map((s) => {
+  const GROUP_TERM = { Recommended: 'hybrid', 'No learning': 'hold', 'Model alone': 'model', Live: 'live' };
+  box.innerHTML = groups.map((g) => `<span class="grp"><span class="glabel term" data-term="${GROUP_TERM[g.name]}">${g.name}</span>` + g.items.map((s) => {
     const n = keys.indexOf(s.key) + 1;
-    const full = s.key === 'live' ? 'Decisions of the running service' : S.pred.strategies[s.key].label;
-    return `<button class="chip" data-s="${s.key}" aria-pressed="${s.key === S.strategy}" title="${full} (key ${n})">` +
+    return `<button class="chip" data-s="${s.key}" aria-pressed="${s.key === S.strategy}" data-term="${STRAT_TERM[s.key]}" data-note="key ${n}">` +
       `${s.short}<span class="k">${n}</span></button>`;
   }).join('') + '</span>').join('');
   for (const b of box.querySelectorAll('button')) b.onclick = () => setStrategy(b.dataset.s);
@@ -338,35 +385,100 @@ function setStrategy(key) {
 function summaryOf(key) { return key === 'live' ? liveStrategy().summary : S.pred.strategies[key]?.summary; }
 
 // ---------- timeline (the scrubber) ----------
+// Compare mode: one strip per strategy (names on the left, mean loss on the right), the same scrubbing.
+const TL_ROW = 11, TL_GAP = 2;
+function timelineRows() {
+  if (!S.compare || !S.pred) return null;
+  const rows = STRATS.filter((s) => S.pred.strategies[s.key]).map((s) => ({ key: s.key, name: s.name }));
+  if (S.live.rows) rows.push({ key: 'live', name: 'Live service' });
+  return rows;
+}
+const famColour = (key) => css(famOf(key) === 'hyb' ? '--hyb' : famOf(key) === 'mdl' ? '--mdl' : '--rule');
 function drawTimeline() {
-  const { ctx, w, h } = fit($('timeline'));
-  const n = S.frames.length, cw = w / n, gap = cw > 4 ? 1 : 0;
-  ctx.fillStyle = css('--chip'); ctx.fillRect(0, 0, w, h);
-  for (let k = 0; k < n; k++) {
-    const d = decisionAt(k);
-    ctx.fillStyle = css(S.pred ? bucket(d, k) : '--na');
-    ctx.fillRect(k * cw, 3, Math.max(1, cw - gap), h - 9);
-    if (d && d.n_swept >= 64) { ctx.fillStyle = css('--text'); ctx.fillRect(k * cw, h - 4, Math.max(1, cw - gap), 3); }
+  const c = $('timeline');
+  const rows = timelineRows();
+  const wantH = `${rows ? rows.length * (TL_ROW + TL_GAP) + 4 : 22}px`;
+  if (c.style.height !== wantH) c.style.height = wantH;
+  const { ctx, w, h } = fit(c);
+  const n = S.frames.length;
+  ctx.font = `600 11.5px ${FONT}`;
+  const x0 = rows ? Math.ceil(Math.max(...rows.map((r) => ctx.measureText(r.name).width))) + 22 : 0;
+  const x1 = rows ? w - 62 : w;
+  const cw = (x1 - x0) / n, gap = cw > 4 ? 1 : 0;
+  S.tl = { x0, x1, n, rows, top: 2, rh: TL_ROW + TL_GAP };
+  if (!rows) {
+    ctx.fillStyle = css('--chip'); ctx.fillRect(0, 0, w, h);
+    for (let k = 0; k < n; k++) {
+      const d = decisionAt(k);
+      ctx.fillStyle = css(S.pred ? bucket(d, k) : '--na');
+      ctx.fillRect(k * cw, 3, Math.max(1, cw - gap), h - 9);
+      if (d && d.n_swept >= 64) { ctx.fillStyle = css('--text'); ctx.fillRect(k * cw, h - 4, Math.max(1, cw - gap), 3); }
+    }
+  } else {
+    ctx.textBaseline = 'middle';
+    rows.forEach((r, i) => {
+      const y = 2 + i * (TL_ROW + TL_GAP), sel = r.key === S.strategy;
+      ctx.fillStyle = famColour(r.key);
+      if (famOf(r.key) === 'hyb') { ctx.beginPath(); ctx.moveTo(7, y + 1); ctx.lineTo(11.5, y + TL_ROW / 2); ctx.lineTo(7, y + TL_ROW - 1); ctx.lineTo(2.5, y + TL_ROW / 2); ctx.fill(); }
+      else { ctx.beginPath(); ctx.arc(7, y + TL_ROW / 2, 3.5, 0, 2 * Math.PI); ctx.fill(); }
+      ctx.font = `${sel ? 600 : 400} 11.5px ${FONT}`; ctx.fillStyle = css(sel ? '--text' : '--muted'); ctx.textAlign = 'left';
+      ctx.fillText(r.name, 16, y + TL_ROW / 2 + 0.5);
+      ctx.fillStyle = css('--chip'); ctx.fillRect(x0, y, x1 - x0, TL_ROW);
+      for (let k = 0; k < n; k++) {
+        ctx.fillStyle = css(bucket(decisionFor(r.key, k), k));
+        ctx.fillRect(x0 + k * cw, y, Math.max(1, cw - gap), TL_ROW);
+      }
+      if (sel) { ctx.strokeStyle = css('--text'); ctx.lineWidth = 1.5; ctx.strokeRect(x0 - 1.5, y - 1, x1 - x0 + 2, TL_ROW + 2); }
+      const sm = summaryOf(r.key);
+      ctx.textAlign = 'right'; ctx.fillStyle = css(sel ? '--text' : '--muted');
+      if (sm && sm.n_eval) ctx.fillText(`${sm.mean_loss_db.toFixed(2)} dB`, w - 2, y + TL_ROW / 2 + 0.5);
+    });
   }
   ctx.strokeStyle = css('--text'); ctx.lineWidth = 2;
-  ctx.strokeRect(S.k * cw + 1, 1, Math.max(3, cw - 2), h - 2);
-  $('legend').innerHTML = `<span><i style="background:${css('--good')}"></i>loss ≤ ${LOSS_OK} dB</span>` +
+  ctx.strokeRect(x0 + S.k * cw + 1, 1, Math.max(3, cw - 2), h - 2);
+  $('legend').innerHTML = `<span><i style="background:${css('--good')}"></i>${term('loss', 'loss')} ≤ ${LOSS_OK} dB</span>` +
     `<span><i style="background:${css('--warning')}"></i>≤ ${LOSS_WARN} dB</span>` +
     `<span><i style="background:${css('--critical')}"></i>> ${LOSS_WARN} dB</span>` +
-    `<span><i style="background:${css('--na')}"></i>no usable link (not scored)</span>` +
-    '<span title="All 64 beams measured: no history yet, or the inputs failed validation">underline = full sweep</span>';
+    `<span><i style="background:${css('--na')}"></i>${term('scored', 'no usable link (not scored)')}</span>` +
+    (rows ? '<span>right: mean loss · click a name to select</span>' : `<span>underline = ${term('sweep', 'full sweep')}</span>`);
+}
+function setCompare(on) {
+  S.compare = on;
+  $('comparebtn').setAttribute('aria-pressed', String(on));
+  relayout();
+}
+function frameTip(key, k) {
+  const d = decisionFor(key, k);
+  if (!isLink(k)) return 'no usable link: not scored';
+  if (!d) return key === 'live' ? 'not streamed yet' : 'not in the replay';
+  return `${d.loss_db === null || d.loss_db === undefined ? 'no measurable beam' : `${d.loss_db.toFixed(2)} dB loss`} · ` +
+    (d.n_swept >= 64 ? 'full sweep' : `${d.n_swept} beams measured`);
 }
 function bindTimeline() {
   const c = $('timeline');
   let down = false;
-  const go = (e) => {
-    if (!S.frames.length) return;
-    const r = c.getBoundingClientRect();
-    setFrame(Math.floor(((e.clientX - r.left) / r.width) * S.frames.length));
-  };
-  c.addEventListener('pointerdown', (e) => { down = true; c.setPointerCapture(e.pointerId); pause(); go(e); });
-  c.addEventListener('pointermove', (e) => { if (down) go(e); });
+  const pos = (e) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const frameAt = (x) => Math.max(0, Math.min(S.tl.n - 1, Math.floor(((x - S.tl.x0) / (S.tl.x1 - S.tl.x0)) * S.tl.n)));
+  const rowAt = (y) => (S.tl?.rows ? S.tl.rows[Math.floor((y - S.tl.top) / S.tl.rh)] ?? null : null);
+  c.addEventListener('pointerdown', (e) => {
+    if (!S.frames.length || !S.tl) return;
+    const [x, y] = pos(e);
+    if (S.tl.rows && x < S.tl.x0) { const r = rowAt(y); if (r) setStrategy(r.key); return; }
+    down = true; c.setPointerCapture(e.pointerId); pause(); setFrame(frameAt(x));
+  });
+  c.addEventListener('pointermove', (e) => {
+    if (!S.frames.length || !S.tl) return;
+    const [x, y] = pos(e);
+    if (down) { setFrame(frameAt(x)); return; }
+    const r = S.tl.rows ? rowAt(y) : { key: S.strategy, name: BY_KEY[S.strategy]?.name ?? 'Live service' };
+    c.style.cursor = S.tl.rows && x < S.tl.x0 && r ? 'pointer' : '';
+    if (!r || x > S.tl.x1) { hideTip(); return; }
+    if (x < S.tl.x0) { const g = GLOSS[STRAT_TERM[r.key]]; showTip(`<b>${r.name}</b>${g ? `<br>${g[1]}` : ''}<br><span class="note">click to select</span>`, e.clientX, e.clientY); return; }
+    const k = frameAt(x);
+    showTip(`<b>${r.name}</b> · frame ${k + 1}<br>${frameTip(r.key, k)}`, e.clientX, e.clientY);
+  });
   c.addEventListener('pointerup', () => { down = false; });
+  c.addEventListener('pointerleave', hideTip);
 }
 
 // ---------- this frame: caption + 64-beam chart ----------
@@ -396,14 +508,14 @@ function drawFrame() {
     let line1;
     if (d.n_swept >= 64) {
       const why = d.reason ? d.reason.replace(/_/g, ' ') : 'no beam history yet';
-      line1 = `${who('rule', `<b>Full sweep:</b> all 64 beams measured (${why})`)}`;
+      line1 = `${who('rule', `<b>${term('sweep', 'Full sweep')}:</b> all 64 beams measured (${why})`)}`;
     } else if (fam === 'rule') {
-      line1 = who('rule', `Fixed rule → beams ${beamList(d.swept)} <span class="note" style="display:inline">(the last served beam and its neighbours)</span>`);
+      line1 = who('rule', `${term('hold', 'Fixed rule')} → beams ${beamList(d.swept)} <span class="note" style="display:inline">(the last served beam and its neighbours)</span>`);
     } else {
       const trk = d.tracker ?? null;
       const mdl = d.swept.filter((b) => b !== trk);
-      line1 = (trk !== null ? who('trk', `GPS tracker → beam <b>${trk + 1}</b>`) : '') +
-        who('mdl', `Model → ${mdl.length > 1 ? 'beams' : 'beam'} <b>${beamList(mdl)}</b>`) +
+      line1 = (trk !== null ? who('trk', `${term('tracker', 'GPS tracker')} → beam <b>${trk + 1}</b>`) : '') +
+        who('mdl', `${term('model', 'Model')} → ${mdl.length > 1 ? 'beams' : 'beam'} <b>${beamList(mdl)}</b>`) +
         (fam === 'hyb' && trk === null ? '<span class="note" style="display:inline">no usable GPS: the model chose all 3</span>' : '');
     }
     let line2, line3 = '';
@@ -481,8 +593,8 @@ function drawBeams(d) {
   // legend: only the roles on screen
   const present = new Set(r.values());
   const items = [];
-  if (present.has('trk')) items.push(`<span><i style="background:${col.trk}"></i>measured: GPS tracker</span>`);
-  if (present.has('mdl')) items.push(`<span><i style="background:${col.mdl}"></i>measured: model</span>`);
+  if (present.has('trk')) items.push(`<span><i style="background:${col.trk}"></i>measured: ${term('tracker', 'GPS tracker')}</span>`);
+  if (present.has('mdl')) items.push(`<span><i style="background:${col.mdl}"></i>measured: ${term('model', 'model')}</span>`);
   if (present.has('rule')) items.push(`<span><i style="background:${col.rule}"></i>measured${d && d.n_swept >= 64 ? ' (full sweep)' : ': fixed rule'}</span>`);
   if (!d || d.n_swept < 64) items.push(`<span><i style="background:${col.none}"></i>not measured (shown for reference)</span>`);
   $('beamlegend').innerHTML = items.join('');
@@ -514,12 +626,12 @@ function drawDrive() {
   const cmp = S.pred.strategies[cmpKey]?.summary;
   const cmpName = cmpKey === BASELINE ? 'no learning' : 'hybrid';
   const seeds = S.pred.strategies[key]?.summary_seeds;
-  $('drivesub').textContent = `${sm.n_eval} of ${sm.n_frames} frames scored` +
-    (seeds ? ` · 3 seeds: ${seeds.map((x) => x.mean_loss_db.toFixed(2)).join(' / ')} dB` : '');
+  $('drivesub').innerHTML = `${sm.n_eval} of ${sm.n_frames} frames ${term('scored', 'scored')}` +
+    (seeds ? ` · ${term('seeds', '3 seeds')}: ${seeds.map((x) => x.mean_loss_db.toFixed(2)).join(' / ')} dB` : '');
   const tile = (label, value, delta) => `<div class="tile"><div class="label">${label}</div><div class="value">${value}</div><div class="delta">${delta}</div></div>`;
-  const html = tile('Beams measured', pct(sm.mean_overhead), `saves ${pct(1 - sm.mean_overhead)} of a full sweep`) +
-    tile('Mean loss', `${sm.mean_loss_db.toFixed(2)} dB`, cmp ? `${cmpName}: ${cmp.mean_loss_db.toFixed(2)} dB` : '') +
-    tile('Outage', pct(sm.outage_frac), cmp ? `${cmpName}: ${pct(cmp.outage_frac)}` : 'served beam < 3 dB above noise');
+  const html = tile(term('measured', 'Beams measured'), pct(sm.mean_overhead), `saves ${pct(1 - sm.mean_overhead)} of a full sweep`) +
+    tile(term('loss', 'Mean loss'), `${sm.mean_loss_db.toFixed(2)} dB`, cmp ? `${cmpName}: ${cmp.mean_loss_db.toFixed(2)} dB` : '') +
+    tile(term('outage', 'Outage'), pct(sm.outage_frac), cmp ? `${cmpName}: ${pct(cmp.outage_frac)}` : 'served beam < 3 dB above noise');
   $('tiles').innerHTML = html;
   const extra = [];
   if (sm.n_eval < FEW_SCORED) extra.push(`<div class="warnline">Near-empty drive: only ${sm.n_eval} scored frames, so its totals say little.</div>`);
@@ -527,8 +639,69 @@ function drawDrive() {
   const old = $('drivepanel').querySelectorAll('.warnline, .livecheck');
   old.forEach((x) => x.remove());
   $('tiles').insertAdjacentHTML('afterend', extra.join(''));
+  drawLatency();
   drawScatter();
 }
+
+// ---------- live latency: one point per streamed frame ----------
+function drawLatency() {
+  const rows = S.live.rows ? liveRowsDone() : [];
+  $('latrow').hidden = !rows.length;
+  if (!rows.length) { S.latGeom = null; return; }
+  const { ctx, w, h } = fit($('latency'));
+  const n = S.frames.length, st = liveStats();
+  // scale to the typical range (1.5 x the 95th percentile); rarer spikes are drawn as ▲ at the top, the tooltip
+  // gives their value
+  const vmax = Math.max(Math.min(Math.max(...rows.map((r) => r.rtt_ms)), 1.5 * st.rtt95), 1);
+  const step = vmax <= 10 ? 2 : vmax <= 25 ? 5 : vmax <= 60 ? 10 : vmax <= 250 ? 50 : 100;
+  const ymax = Math.ceil(vmax / step) * step;
+  const clipped = rows.filter((r) => r.rtt_ms > ymax);
+  ctx.font = `11px ${FONT}`;
+  const lab1 = `round trip ${st.rtt.toFixed(1)} ms`, lab2 = `in the service ${st.srv.toFixed(1)} ms`;
+  const rw = Math.max(ctx.measureText(lab1).width, ctx.measureText(lab2).width) + 30;
+  const lw = ctx.measureText(`${ymax} ms`).width + 8;
+  const p = { x: lw, y: 6, w: Math.max(20, w - lw - rw), h: h - 9 };
+  const X = (k) => p.x + ((k + 0.5) / n) * p.w, Y = (v) => p.y + p.h - (Math.min(v, ymax) / ymax) * p.h;
+  ctx.strokeStyle = css('--grid'); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(p.x, p.y + 0.5); ctx.lineTo(p.x + p.w, p.y + 0.5); ctx.stroke();
+  ctx.strokeStyle = css('--axis'); ctx.beginPath(); ctx.moveTo(p.x, p.y + p.h + 0.5); ctx.lineTo(p.x + p.w, p.y + p.h + 0.5); ctx.stroke();
+  ctx.fillStyle = css('--muted'); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  ctx.fillText(`${ymax} ms`, p.x - 4, p.y + 3); ctx.fillText('0', p.x - 4, p.y + p.h - 2);
+  const srv = rows.filter((r) => Number.isFinite(r.server_ms));
+  if (srv.length) {  // in the service: a light area
+    ctx.beginPath(); ctx.moveTo(X(srv[0].k), p.y + p.h);
+    for (const r of srv) ctx.lineTo(X(r.k), Y(r.server_ms));
+    ctx.lineTo(X(srv[srv.length - 1].k), p.y + p.h); ctx.closePath();
+    ctx.fillStyle = css('--unmeas'); ctx.fill();
+  }
+  ctx.strokeStyle = css('--text'); ctx.lineWidth = 1.5; ctx.lineJoin = 'round';  // round trip: the line
+  ctx.beginPath(); rows.forEach((r, i) => (i ? ctx.lineTo(X(r.k), Y(r.rtt_ms)) : ctx.moveTo(X(r.k), Y(r.rtt_ms)))); ctx.stroke();
+  ctx.fillStyle = css('--text');
+  for (const r of clipped) { const x = X(r.k); ctx.beginPath(); ctx.moveTo(x - 3.5, p.y + 1); ctx.lineTo(x + 3.5, p.y + 1); ctx.lineTo(x, p.y - 5); ctx.fill(); }
+  if (S.live.rows[S.k]) { ctx.fillStyle = css('--text'); ctx.beginPath(); ctx.arc(X(S.k), Y(S.live.rows[S.k].rtt_ms), 3, 0, 2 * Math.PI); ctx.fill(); }
+  const lx = p.x + p.w + 10;
+  ctx.textAlign = 'left';
+  ctx.strokeStyle = css('--text'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(lx, p.y + p.h * 0.28); ctx.lineTo(lx + 12, p.y + p.h * 0.28); ctx.stroke();
+  ctx.fillStyle = css('--unmeas'); ctx.fillRect(lx, p.y + p.h * 0.78 - 4, 12, 8);
+  ctx.fillStyle = css('--text'); ctx.fillText(lab1, lx + 17, p.y + p.h * 0.28);
+  ctx.fillStyle = css('--muted'); ctx.fillText(lab2, lx + 17, p.y + p.h * 0.78);
+  S.latGeom = { p, n };
+}
+function bindLatency() {
+  const c = $('latency');
+  c.addEventListener('pointermove', (e) => {
+    const g = S.latGeom; if (!g || !S.live.rows) return;
+    const x = e.clientX - c.getBoundingClientRect().left;
+    const k = Math.floor(((x - g.p.x) / g.p.w) * g.n);
+    const r = k >= 0 && k < g.n ? S.live.rows[k] : null;
+    if (!r) { hideTip(); return; }
+    showTip(`<b>Frame ${k + 1}</b><br>round trip ${r.rtt_ms.toFixed(1)} ms` +
+      (Number.isFinite(r.server_ms) ? ` · in the service ${r.server_ms.toFixed(2)} ms` : '') +
+      '<br><span class="note">the labels give the medians over the drive; ▲ = above the scale</span>', e.clientX, e.clientY);
+  });
+  c.addEventListener('pointerleave', hideTip);
+}
+
 
 const SC_M = { l: 42, r: 14, t: 12, b: 38 };
 const XMIN = 2, XMAX = 100;
@@ -631,10 +804,10 @@ function drawScatter() {
     });
   }
   S.scatterPts = pts;
-  $('scatterlegend').innerHTML = `<span><i class="diamond" style="background:${css('--hyb')}"></i>hybrid</span>` +
-    `<span><i class="dot" style="background:${css('--mdl')}"></i>model alone</span>` +
-    `<span><i class="dot" style="background:${css('--rule')}"></i>no learning</span>` +
-    `<span><i class="ring" style="border-color:${css('--muted')}"></i>reference</span>` +
+  $('scatterlegend').innerHTML = `<span><i class="diamond" style="background:${css('--hyb')}"></i>${term('hybrid', 'hybrid')}</span>` +
+    `<span><i class="dot" style="background:${css('--mdl')}"></i>${term('model', 'model alone')}</span>` +
+    `<span><i class="dot" style="background:${css('--rule')}"></i>${term('hold', 'no learning')}</span>` +
+    `<span><i class="ring" style="border-color:${css('--muted')}"></i>${term('reference', 'reference')}</span>` +
     '<span>bottom-left is best · click a point to select it</span>';
 }
 function bindScatter() {
@@ -655,7 +828,8 @@ function bindScatter() {
     c.style.cursor = q && q.fam !== 'ref' ? 'pointer' : 'default';
     if (!q) { hideTip(); return; }
     showTip(`<b>${q.name}</b><br>${q.x.toFixed(1)}% of the beams · ${q.y.toFixed(2)} dB mean loss` +
-      (q.out !== undefined ? ` · outage ${pct(q.out)}` : '') + (q.note ? `<br><span class="note">${q.note}</span>` : ''), e.clientX, e.clientY);
+      (q.out !== undefined ? ` · outage ${pct(q.out)}` : '') + (q.note ? `<br><span class="note">${q.note}</span>` : '') +
+      (GLOSS[STRAT_TERM[q.key]] ? `<br><span class="note">${GLOSS[STRAT_TERM[q.key]][1]}</span>` : ''), e.clientX, e.clientY);
   });
   c.addEventListener('pointerleave', hideTip);
   c.addEventListener('click', (e) => { const q = near(e); if (q && q.fam !== 'ref') setStrategy(q.key); });
@@ -688,8 +862,8 @@ function liveStats() {
 }
 function liveShort() {
   const s = liveStats();
-  return `Live service${S.live.running ? ' (streaming…)' : ''}: same beam as the offline replay on <b>${s.same} of ${s.cmp}</b> frames · ` +
-    `round trip ${s.rtt.toFixed(1)} ms (${s.srv.toFixed(1)} ms in the service)`;
+  return `${term('live', 'Live service')}${S.live.running ? ' (streaming…)' : ''}: same beam as the offline replay on <b>${s.same} of ${s.cmp}</b> frames · ` +
+    `${term('rtt', 'round trip')} ${s.rtt.toFixed(1)} ms (${s.srv.toFixed(1)} ms in the service)`;
 }
 function liveLong() {
   const h = S.live.health, s = liveStats();
@@ -1005,8 +1179,8 @@ function mapLegend(hasRay) {
 function mapFrame() {
   const f = S.frames[S.k];
   const chk = S.pred && S.pred.beam_to_bearing;
-  $('mapsub').textContent = `car ${Math.hypot(f.east, f.north).toFixed(1)} m from the base station` +
-    (chk ? ` · beam sectors ±${coneHalfDeg().toFixed(1)}°` : '');
+  $('mapsub').innerHTML = `car ${Math.hypot(f.east, f.north).toFixed(1)} m from the base station` +
+    (chk ? ` · ${term('sector', 'beam sectors')} ±${coneHalfDeg().toFixed(1)}°` : '');
   const { served, ray } = mapShapes();
   mapLegend(!!ray);
   if (M.map) {
@@ -1049,6 +1223,7 @@ function mapFrame() {
 // ---------- guided demonstration (docs/v2/DEMO_RUNBOOK.md) ----------
 async function goto(scenario, seq, strategy = 'hybu_K3') {
   S.live.stop = true;
+  if (S.live.rows) { S.live = { rows: null, health: null, running: false, stop: false }; setupStrategies(); }  // each step starts from the replay
   pause();
   const i = S.index.scenarios.findIndex((s) => s.scenario === scenario);
   if (S.entry?.scenario !== scenario) await loadScenario(i, seq);
@@ -1064,6 +1239,8 @@ function findFrame(test) {
 }
 const flash = (id) => { const el = $(id); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); };
 const sumOf = (key) => S.pred.strategies[key].summary;
+// a step's setup awaits loading; if the presenter moved on meanwhile, it must not start streaming on another step
+const stillOn = (i) => S.guide.on && S.guide.i === i;
 const STEPS = [
   { title: 'A car passes a 60 GHz base station.', run: async () => { await goto('scenario9', 55); setSpeed(1); setFrame(0); },
     body: () => 'The station has 64 narrow beams and must point the right one at the car every 0.1 s. Measuring all 64 ' +
@@ -1072,7 +1249,7 @@ const STEPS = [
     await goto('scenario9', 55);
     const k = findFrame((d) => d.tracker != null && d.top && d.top[0][0] !== d.tracker && d.served === d.tracker && d.loss_db === 0);
     setFrame(k ?? 1); flash('framecap');
-  }, body: () => 'It measures the GPS tracker’s beam (orange) and the model’s two best other beams (blue), and serves the ' +
+  }, body: () => `It measures the ${term('tracker', 'GPS tracker’s')} beam (orange) and the ${term('model', 'model’s')} two best other beams (blue), and serves the ` +
       'strongest. On this frame the tracker’s beam won: the model had ranked it lower.' },
   { title: 'The model covers the tracker too.', run: async () => {
     await goto('scenario9', 55);
@@ -1081,13 +1258,13 @@ const STEPS = [
   }, body: () => 'Here GPS geometry pointed slightly off and one of the model’s beams was the best. Each covers the other’s mistakes.' },
   { title: 'The whole drive.', run: async () => { await goto('scenario9', 55); setSpeed(0.5); setFrame(0); play(); flash('tiles'); },
     body: () => { const s = sumOf('hybu_K3'); return `Played at half speed. Over the drive the hybrid measures ${pct(s.mean_overhead)} of the beams ` +
-      `(saving ${pct(1 - s.mean_overhead)}) for a mean loss of ${s.mean_loss_db.toFixed(2)} dB and ${pct(s.outage_frac)} outage.`; } },
+      `(saving ${pct(1 - s.mean_overhead)}) for a mean ${term('loss', 'loss')} of ${s.mean_loss_db.toFixed(2)} dB and ${pct(s.outage_frac)} ${term('outage', 'outage')}.`; } },
   { title: 'Trusting the model with one beam.', run: async () => { await goto('scenario9', 55, 'ft_2_K1'); setFrame(Math.floor(S.frames.length / 2)); flash('timeline'); },
     body: () => { const s = sumOf('ft_2_K1'); return `Loss ${s.mean_loss_db.toFixed(2)} dB, outage ${pct(s.outage_frac)}. One wrong beam becomes ` +
-      'the next input, and the errors cascade (exposure bias): see the timeline turn red. So the deployed policy always measures at least 3.'; } },
-  { title: 'The same 3 beams without learning.', run: async () => { await goto('scenario9', 55, BASELINE); setFrame(Math.floor(S.frames.length / 2)); flash('tiles'); },
+      `the next input, and the errors cascade (${term('exposure', 'exposure bias')}): see the timeline turn red. So the deployed policy always measures at least 3.`; } },
+  { title: 'The same 3 beams without learning.', run: async () => { await goto('scenario9', 55, BASELINE); setCompare(true); setFrame(Math.floor(S.frames.length / 2)); flash('timeline'); },
     body: () => { const s = sumOf(BASELINE), hy = sumOf('hybu_K3'); return `Hold the last beam and measure its two neighbours: ${s.mean_loss_db.toFixed(2)} dB loss and ` +
-      `${pct(s.outage_frac)} outage, against ${hy.mean_loss_db.toFixed(2)} dB for the hybrid at the same cost. The car moves faster than the beam follows.`; } },
+      `${pct(s.outage_frac)} outage, against ${hy.mean_loss_db.toFixed(2)} dB for the hybrid at the same cost. The car moves faster than the beam follows. The strips compare every strategy frame by frame.`; } },
   { title: 'Cost versus loss.', run: async () => { await goto('scenario9', 55); flash('scatter'); },
     body: () => { const hy = sumOf('hybu_K3'), m3 = sumOf('ft_2_K3');
       const d = m3.mean_loss_db < hy.mean_loss_db
@@ -1095,16 +1272,17 @@ const STEPS = [
         : '';
       const pooled = 'Pooled over 26 test drives (E8b), the hybrid is not worse than the model alone (−0.12 dB) and 0.49 dB better than the GPS tracker alone, so it is the default.';
       return `Every strategy on this drive: bottom-left is best. A full sweep has no loss but measures 100% of the beams. ${d}${pooled}`; } },
-  { title: 'The deployed service, live.', run: async () => { await goto('scenario9', 55); await checkService(); if (S.svc.ok) { setSpeed(1); runLive().catch(report); } },
-    body: () => (S.svc.ok ? 'The same drive streamed frame by frame over HTTP to the INT8 ONNX service, which keeps a session per car. ' +
-      'It must choose the same beams as the offline replay; the match count and latency appear under the tiles.'
+  { title: 'The deployed service, live.', run: async () => { await goto('scenario9', 55); await checkService(); if (S.svc.ok && stillOn(7)) { setSpeed(1); runLive().catch(report); } },
+    body: () => (S.svc.ok ? `The same drive streamed frame by frame over HTTP to the ${term('live', 'INT8 ONNX service')}, which keeps a session per car. ` +
+      'It must choose the same beams as the offline replay; the match count and the latency of every frame appear under the tiles.'
       : 'No service is running. Start both with <code>.\\scripts\\demo.ps1</code>, then press Back and Next.') },
-  { title: 'A second site.', run: async () => { await goto('scenario31', 42); await checkService(); if (S.svc.ok) { setSpeed(1); runLive().catch(report); } },
+  { title: 'A second site.', run: async () => { await goto('scenario31', 42); await checkService(); if (S.svc.ok && stillOn(8)) { setSpeed(1); runLive().catch(report); } },
     body: () => 'A different base station, with its own calibrated tracker and adapted model. Grey frames have no usable link and are not ' +
       `scored.${S.svc.ok ? ' Streamed live to that site’s service.' : ''}` },
 ];
 async function guideShow(i) {
   closeViews();  // each step sets up the main view itself
+  if (S.compare) setCompare(false);
   S.guide.i = Math.max(0, Math.min(STEPS.length - 1, i));
   const st = STEPS[S.guide.i];
   $('guidestep').textContent = `Step ${S.guide.i + 1} of ${STEPS.length}`;
@@ -1224,7 +1402,9 @@ $('guideback').onclick = guideBack;
 $('guideexit').onclick = guideExit;
 $('sensorsbtn').onclick = () => setSensors($('more').hidden);
 $('sensorsback').onclick = () => setSensors(false);
+$('comparebtn').onclick = (e) => { e.currentTarget.blur(); setCompare(!S.compare); };
 document.addEventListener('keydown', (e) => {
+  hideTip();
   if (['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName) || !S.frames.length || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key;
   if (k === ' ') { e.preventDefault(); S.playing ? pause() : play(); }
@@ -1234,6 +1414,7 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'PageUp') { e.preventDefault(); if (S.guide.on) guideBack(); }
   else if (k === 'Escape') { if (S.maxPanel) setMax(null); else if (!$('more').hidden) setSensors(false); else if (S.guide.on) guideExit(); }
   else if (k === 's' || k === 'S') setSensors($('more').hidden);
+  else if (k === 'c' || k === 'C') setCompare(!S.compare);
   else if (k === 'g' || k === 'G') (S.guide.on ? guideExit() : guideStart());
   else if (k === 'l' || k === 'L') runLive().catch(report);
   else if (/^[1-8]$/.test(k)) {
@@ -1245,7 +1426,7 @@ new ResizeObserver(() => { drawAll(); M.map?.invalidateSize(); }).observe($('sta
 window.addEventListener('resize', relayout);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && S.maxPanel && S.maxFs) setMax(null); });
 addMaxButtons();
-bindTimeline(); bindBeamHover(); bindScatter(); bindOrbit();
+bindTimeline(); bindBeamHover(); bindScatter(); bindOrbit(); bindLatency(); bindGlossary();
 
 function report(e) { console.error(e); showMessage(`Something went wrong: ${e.message}`); }
 boot().catch(report);
