@@ -55,12 +55,14 @@ class Hybrid(_Base):
         self.scorer, self.trk, self.k, self.mode, self.sigma = scorer, tracker, k, mode, sigma
         self.policy = PolicyConfig(k_min=k, k_max=k, min_conf=0.0)
         self.name = label or f"{'hyb' if mode == 'fuse' else 'hybu'}:K{k}"
+        self.last_tracker: int | None = None  # the tracker's own beam in the last union decision (for display)
 
     def reset(self) -> None:
         self.trk.reset()
 
     def decide(self, ctx: Context) -> Decision:
         self.trk._centre = float("nan")
+        self.last_tracker = None
         pre = self._preamble(ctx)
         if pre is not None:
             return pre
@@ -72,6 +74,8 @@ class Hybrid(_Base):
         scores = np.asarray(self.scorer(b, g), dtype=np.float64)
         c = self.trk.centre_for(ctx)
         rank = fused_ranking(scores, c, self.sigma) if self.mode == "fuse" else union_ranking(scores, c, self.k)
+        if self.mode == "union" and c is not None and math.isfinite(c):
+            self.last_tracker = int(nearest_beams(c, 1, scores.size)[0])
         conf = float(np.max(softmax(scores)))
         return Decision(rank[: self.k].copy(), self.k, conf, False, "")
 

@@ -77,6 +77,9 @@ class Recorder:
         dec: Decision = self.inner.decide(ctx)
         row: dict[str, Any] = {"swept": [int(b) for b in dec.beams], "n_swept": int(dec.beams.size),
                                "reason": dec.reason if dec.fallback else ""}
+        trk = getattr(self.inner, "last_tracker", None)
+        if trk is not None:  # union hybrid: the beam the GPS tracker contributed (the model fills the rest)
+            row["tracker"] = int(trk)
         if self.last_scores is not None:
             p = softmax(np.asarray(self.last_scores, np.float64))
             top = np.argsort(-p)[:3]
@@ -185,6 +188,7 @@ def main() -> None:
                         replay_drive(drive, Adaptive(seed_scorers[(arm, sd)], pol, key), rcfg).as_dict() for sd in SEEDS]
             (Path(a.bundle) / scen / entry["dir"] / "pred.json").write_text(json.dumps(out))
             entry["prediction"] = "pred.json"
+            entry["n_scored"] = int(sum(out["link"]))  # frames with a usable link: the drive menu shows it
             s = out["strategies"]
             print(f"{scen} pass {entry['seq']}: beam->bearing check {np.median(err):.1f} deg; " + ", ".join(f"{k} {v['summary']['mean_loss_db']:.3f} dB" for k, v in s.items()))
         mpath.write_text(json.dumps(man, indent=1))

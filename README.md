@@ -337,7 +337,9 @@ Scenario 31 has 7,012 samples in 52 passes, with users 11 to 85 m away (Scenario
 
 A multimodal viewer (camera, satellite map, 64-beam power, 2D/3D LiDAR, range-angle and range-Doppler) with the
 closed-loop decisions of every strategy on the held-out test drives: `demo/`, plan in `docs/DEMO_DASHBOARD_PLAN.md`.
-The default strategy is the union hybrid (`hybu_K3`).
+The default strategy is the union hybrid (`hybu_K3`). Per frame the page shows which beams the GPS tracker and the
+model chose and which won; per drive, a cost-versus-loss chart of every strategy. **Guided demo** (G, then Page Down)
+walks through the 9-step viva script in `docs/v2/DEMO_RUNBOOK.md`.
 
 * **Viva / one command:** `.\scripts\demo.ps1` starts the viewer and both services (S9 on 8000, S31 on 8001);
   `-Stop` stops them. Step-by-step script and fallbacks: `docs/v2/DEMO_RUNBOOK.md`.
@@ -346,7 +348,7 @@ The default strategy is the union hybrid (`hybu_K3`).
 * **Live mode:** start the service for the drive's scenario, for example
   `python scripts/v2_lcm_sidecars.py` once, then
   `python scripts/v2_serve.py --model outputs/v2/e5/models/tempe_mcallister_s8s9/ft_2_seed0.int8.onnx --scenario S9`.
-  Pick a test drive and press **Stream drive to service**. The page sends each frame to the per-UE API
+  Pick a test drive and press **Stream live**. The page sends each frame to the per-UE API
   (`/ue/{id}/decide`, then `/ue/{id}/report` with the powers of the beams the service chose). It shows the
   service's decisions and the measured round-trip and in-service latency, and counts the frames where the
   service served the same beam as the offline replay. The bundle's positions are rounded to 1 cm, so a few frames
