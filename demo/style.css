@@ -202,6 +202,11 @@ body.sensors-on .stage { display: none; }
 .panel.max .framecap { font-size: 15px; }
 .panel.max .tile .value { font-size: 30px; }
 body.has-max { overflow: hidden; }
+.fsdock { flex: none; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.fsrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.fsdock .transport { flex: none; }
+.fsdock .scrubrow { flex: 1 1 320px; min-width: 0; margin: 0; }
+.fsdock .strat { margin: 0; }
 .tools { display: flex; gap: 6px; margin-top: 6px; min-height: 26px; align-items: center; flex-wrap: wrap; }
 .tools.note { color: var(--muted); font-size: 12px; }
 #lidar { cursor: grab; touch-action: none; }
