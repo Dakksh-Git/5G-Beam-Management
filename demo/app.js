@@ -163,6 +163,7 @@ async function loadScenario(i) {
   await loadPass(first, seq, true);
 }
 
+const LIVE_IDLE = (document.getElementById('livestat')?.textContent || '').trim();
 async function loadPass(j, seq = ++S.loadSeq, midDrive = false) {
   pause();
   const manifest = S.manifest, base = S.base;
@@ -174,6 +175,8 @@ async function loadPass(j, seq = ++S.loadSeq, midDrive = false) {
   const pred = entry.prediction ? await getJSON(`${dir}${entry.prediction}`) : null;
   if (seq !== S.loadSeq) return;  // the user picked another pass or scenario while this one was loading
   S.passSeq = entry.seq;
+  // a finished live run describes the drive it streamed: do not leave it under a different drive
+  if (!S.live?.running && $('livestat')) $('livestat').textContent = LIVE_IDLE;
   S.frames = fj.frames;
   S.ra = new Uint8Array(ra);
   S.rd = new Uint8Array(rd);
