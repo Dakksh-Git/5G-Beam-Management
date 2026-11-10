@@ -784,7 +784,8 @@ function setupLidarTools() {
   const tools = $('lidartools');
   if (S.manifest.lidar === '2d') {
     tools.innerHTML = '<button class="chip" id="lidarscr" aria-pressed="false">Overlay SCR scan</button>' +
-      '<span class="note">2D scan, top-down, sensor frame</span>';
+      '<span class="note">Top-down, sensor frame. This site\'s LiDAR is a 2D scanner (one horizontal plane: range and ' +
+      'angle, no height), so there is no 3D view; Scenario 31 has a 3D LiDAR.</span>';
     $('lidarscr').onclick = (e) => {
       S.lidarScr = !S.lidarScr; e.target.setAttribute('aria-pressed', String(S.lidarScr)); drawLidar();
     };
@@ -822,7 +823,7 @@ function drawLidar2d() {
     }
   }
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, 2 * Math.PI); ctx.fill();
-  $('lidarsub').textContent = `${n} returns` + (S.lidarScr ? ` · ${ns} SCR` : '');
+  $('lidarsub').textContent = `2D scanner · ${n} returns` + (S.lidarScr ? ` · ${ns} SCR` : '');
 }
 function drawLidar3d() {
   const { ctx, w, h } = fit($('lidar'));
