@@ -43,3 +43,31 @@ def test_hybrid_runs_closed_loop_with_a_tracker_prior():
     u = replay_drive(d, Hybrid(extrapolating_scorer, Tracker(GEO, 3, 0.3), 3, mode="union"), CFG)
     assert h.n_eval == u.n_eval == len(d) - 1 or h.n_eval == len(d)
     assert h.beams_swept == 64 + 3 * (len(d) - 1) and u.beams_swept == h.beams_swept
+
+
+def test_union_hybrid_reports_the_tracker_beam_it_swept_first():
+    d = synthetic_drive()
+    hy = Hybrid(extrapolating_scorer, Tracker(GEO, 3, 0.3), 3, mode="union")
+    seen = []
+
+    class Tap:
+        name = "tap"
+
+        def reset(self):
+            hy.reset()
+
+        def decide(self, ctx):
+            dec = hy.decide(ctx)
+            seen.append((hy.last_tracker, dec.beams.tolist(), dec.fallback))
+            return dec
+
+        def feedback(self, ctx, dec, p):
+            hy.feedback(ctx, dec, p)
+
+    replay_drive(d, Tap(), CFG)  # type: ignore[arg-type]
+    assert seen[0][0] is None and seen[0][2]  # first frame: full sweep, no tracker beam
+    assert all(b[0] == t for t, b, f in seen if t is not None)
+    assert sum(t is not None for t, _, _ in seen) >= len(d) - 2
+    fused = Hybrid(extrapolating_scorer, Tracker(GEO, 3, 0.3), 3, mode="fuse")
+    replay_drive(d, fused, CFG)
+    assert fused.last_tracker is None  # only the union has a separate tracker beam

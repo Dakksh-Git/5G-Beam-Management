@@ -253,7 +253,9 @@ def create_app(
         out: dict[str, Any] = _json_safe({"ue": ue, "frame": frame, "level": setup.level,
                                           "beams": [int(b) for b in dec.beams], "k": dec.k,
                                           "confidence": dec.confidence, "fallback": dec.fallback,
-                                          "reason": dec.reason, "latency_ms": ms})
+                                          "reason": dec.reason, "latency_ms": ms,
+                                          # which swept beam the GPS tracker chose (union hybrid only; else null)
+                                          "tracker_beam": getattr(s.strategy, "last_tracker", None)})
         return out
 
     @app.post("/ue/{ue}/report")

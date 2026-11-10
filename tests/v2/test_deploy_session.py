@@ -96,14 +96,19 @@ def test_service_ue_api_matches_the_session(exported) -> None:  # noqa: F811
     drive = synthetic_drive(speed=0.4)
     ref = UESession("ref", make_strategy("hybu", 3, app.state.service.scorer, GEO, 0.3), ReplayConfig())
     p = sanitize_powers(drive.powers)
+    n_trk = 0
     for j in range(25):
         r = c.post("/ue/car1/decide", json={"t_s": float(drive.t_s[j])}).json()
         d = ref.decide(float(drive.t_s[j]))
         assert r["beams"] == d.beams.tolist() and r["frame"] == j
+        trk = ref.strategy.last_tracker  # the union's head: the tracker's beam, reported for display
+        assert r["tracker_beam"] == trk and (trk is None or (not r["fallback"] and r["beams"][0] == trk))
+        n_trk += trk is not None
         sw = {str(b): float(p[j, b]) for b in r["beams"]}
         out = c.post("/ue/car1/report", json={"position": drive.pos[j].tolist(), "gps_valid": True, "swept": sw}).json()
         assert out["served"] == ref.report(drive.pos[j].tolist(), True, {int(k): v for k, v in sw.items()})["served"]
     assert c.post("/ue/car1/report", json={"gps_valid": False}).status_code == 409  # nothing pending
+    assert n_trk >= 20  # after the first full sweep the tracker contributes a beam on (almost) every frame
     assert c.post("/ue/car1/decide", json={"t_s": 0.0}).status_code == 422  # time went backwards
     assert c.delete("/ue/car1").json()["dropped"]
     pre = c.options("/ue/car2/decide", headers={"Origin": "http://127.0.0.1:8791", "Access-Control-Request-Method": "POST"})

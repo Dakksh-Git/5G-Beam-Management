@@ -22,31 +22,50 @@ cd C:\5G-Beam-Management
 .\scripts\demo.ps1          # viewer on 8791, Scenario 9 service on 8000, Scenario 31 service on 8001
 ```
 
-The **Service** field follows the scenario automatically: 8000 for Scenario 9, 8001 for Scenario 31.
+The page opens on Scenario 9, pass 55 (★ in the Drive menu), in the light theme. The Service URL follows the site
+automatically: 8000 for Scenario 9, 8001 for Scenario 31. The pill next to **Stream live** shows whether that site's
+service is ready.
 
-## What to show (about 5 minutes)
+## The screen
 
-| Step | Action | What to say |
+| Area | What it shows |
+|---|---|
+| Strategy bar | Recommended (the hybrid), No learning (hold ±1, ±2), Model alone (top 3, other sites, adaptive, top 1), Live. Keys 1–8. |
+| Timeline | One square per frame, coloured by the selected strategy's loss (green ≤ 0.5 dB, amber ≤ 3 dB, red > 3 dB, grey = no usable link). Click or drag it to move. |
+| Camera, map | Context. On the map: the car, the base station, the served beam (white sector) and, for the hybrid, the GPS tracker's beam (orange dashed line). |
+| This frame | Which beams were measured and why: orange = the GPS tracker's beam, blue = the model's, grey = not measured. Served and true-best markers, the loss, and who won. |
+| This drive | Beams measured, mean loss and outage against the no-learning policy with the same budget; a cost-versus-loss chart of every strategy, with the ones at about 7% of the beams listed in a zoom box. |
+
+## What to show: the guided demo (about 5 minutes)
+
+Press **Guided demo** (or G). **Page Down** advances and **Page Up** goes back, so a presentation clicker works;
+Esc leaves. Each step sets the site, drive, strategy and frame itself and shows a one-line caption to talk over.
+
+| Step | What it shows | The point |
 |---|---|---|
-| 1 | Scenario 9, pass 55 (43 of 43 frames scored), strategy **Union hybrid** (selected by default). Press **Play**. | "Camera, LiDAR and radar are context only. The model sees beam history and GPS. Each frame it measures 3 of 64 beams: the tracker's beam plus the model's top 2." |
-| 2 | Point at the summary on the right. | "On this drive it measures about 7% of a full sweep, so it saves about 93%, for a mean loss of about 0.04 dB." |
-| 3 | Click **Fine-tuned, top 1 only (fails in closed loop)**. | "The same model trusted with one beam: this is exposure bias. It feeds on its own mistakes. That is why the deployed policy sweeps 3." |
-| 4 | Click **Hold + local sweep (K=3)**. | "The no-learning baseline at the same cost. This is the control that every gain is measured against." |
-| 5 | Press **Stream drive to service**. | "Now the same drive is streamed frame by frame to the deployed service: an INT8 ONNX model behind a per-UE HTTP API, with its life-cycle sidecar checked at start-up." |
-| 6 | When it finishes, read the status line. | "Round trip about 10 ms, about 2 ms inside the service, and the same served beam as the offline replay on all but one or two frames." |
-| 7 | Optional: Scenario 31, pass 42, then **Stream drive to service** again. | "A second site, a different base station, its own calibrated service. Grey squares are frames with no usable link, so they are not scored." Be honest if asked: at this site the simple baseline is already good (0.67 dB at K=3), so the gain here is small; Scenario 9 is where the baseline breaks down. |
+| 1 | Scenario 9, pass 55, frame 1: a full sweep (no history yet). | The problem: 64 beams, a decision every 0.1 s, measuring all of them costs too much. |
+| 2 | A frame where the tracker's beam won although the model ranked it lower. | How the hybrid picks 3 beams: the tracker's beam (orange) plus the model's best two others (blue), serve the strongest. |
+| 3 | A frame where a model beam won. | The two cover each other's mistakes. |
+| 4 | The drive plays at half speed. | 6.9% of the beams, 0.04 dB mean loss, no outage. |
+| 5 | Model top 1. | Exposure bias: the timeline turns red; 3.73 dB loss, 18.6% outage. Hence at least 3 beams. |
+| 6 | Hold ±1, the no-learning policy with the same budget. | 7.40 dB loss, 46.5% outage against 0.04 dB: the beam cannot follow the car. |
+| 7 | The cost-versus-loss chart. | Bottom-left is best. Honest caveat on screen: on this drive the model alone is slightly better (0.02 vs 0.04 dB); pooled over 26 drives (E8b) the hybrid is not worse than the model (−0.12 dB) and 0.49 dB better than the tracker. |
+| 8 | The drive streamed live to the service. | The deployed INT8 ONNX service with a session per car; same beams as the replay (43 of 43), about 12 ms round trip, about 2.5 ms in the service. |
+| 9 | Scenario 31, pass 42, streamed live. | A second site with its own calibration. If asked: here the no-learning policy is already good (0.67 dB), so the gain is small; Scenario 9 is where it breaks down. |
 
-Avoid **Scenario 31 pass 23**. Only 4 of its 148 frames have a usable link, so its numbers look empty.
+Without the guided demo, the same keys work by hand: Space plays, ←/→ step frames, 1–7 pick a strategy, L streams the
+drive live. Avoid **Scenario 31 pass 23**: only 4 of its 148 frames have a usable link (the Drive menu marks it
+near-empty).
 
 ## If something goes wrong
 
 | Symptom | Fix |
 |---|---|
-| "No service at …" | A service is not running. Run `.\scripts\demo.ps1` again; it starts only what is missing. |
-| "The service runs scenario …" | Another program is on port 8000 or 8001. Run `.\scripts\demo.ps1 -Stop`, close it, and start again. |
-| Page looks old or a button is missing | Press Ctrl+F5. |
+| Pill says "no service · replay only" | A service is not running. Run `.\scripts\demo.ps1` again; it starts only what is missing. |
+| Pill says "service runs …, not …" | Another program is on port 8000 or 8001. Run `.\scripts\demo.ps1 -Stop`, close it, and start again. |
+| Page looks old, blank, or a button is missing | Press Ctrl+F5 (the browser kept an old copy). |
 | Map is grey or plain | No internet. This is expected; the metric map is correct. |
-| Services will not start at all | Run `.\scripts\demo.ps1 -Static`. Replay mode (steps 1–4) needs no service. |
+| Services will not start at all | Run `.\scripts\demo.ps1 -Static`. Steps 1–7 need no service; the guided demo says so at step 8. |
 
 Stop everything afterwards with `.\scripts\demo.ps1 -Stop`.
 
@@ -64,6 +83,10 @@ beams can resolve differently. Each mismatch whose cost was measured below cost 
 | Scenario 9, pass 109 | 42 / 44 | 13.4 / 18.8 ms | 2.85 / 4.11 ms |
 | Scenario 31, pass 23 | 146 / 148 (mismatches cost 0.10 and 0.00 dB) | 8.9 / 16.2 ms | 1.43 / 3.51 ms |
 | Scenario 31, pass 42 | 110 / 111 (twice: once by hand, once through `demo.ps1`) | 11.1–13.8 / 20.7–30.6 ms | 1.69–2.66 / 3.15–4.23 ms |
+
+Re-run through the redesigned page (guided demo, 2026-11-10): Scenario 9 pass 55 43 / 43, round trip 12.1–12.7 ms
+(2.5 ms in the service); Scenario 31 pass 42 110 / 111, 12.4 ms (2.4 ms). The service now also reports which swept
+beam came from the GPS tracker (`tracker_beam`), so live mode colours it like the replay.
 
 Fixed during this test: live mode failed on every Scenario 31 drive. Scenario 31 writes frame times as
 `HH:MM:SS-microseconds` where Scenario 9 writes `HH-MM-SS-milliseconds`, and the page parsed only the second form.

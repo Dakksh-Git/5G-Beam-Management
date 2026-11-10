@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,89 +13,116 @@
     <span class="mark" aria-hidden="true"></span>
     <div>
       <h1>Predictive Beam Management</h1>
-      <p>Beam + GPS predictor · 60 GHz, 64-beam codebook · camera, LiDAR and radar shown as context only</p>
+      <p>60 GHz base station · 64 narrow beams · a new beam decision every 0.1 s</p>
     </div>
   </div>
   <div class="controls">
-    <label>Scenario <select id="scenario"></select></label>
-    <label>Pass <select id="pass"></select></label>
+    <label>Site <select id="scenario"></select></label>
+    <label>Drive <select id="pass"></select></label>
     <div class="transport" role="group" aria-label="Playback">
       <button id="prev" title="Previous frame (Left arrow)" aria-label="Previous frame">&#9664;</button>
       <button id="play" class="primary" title="Play or pause (Space)">Play</button>
       <button id="next" title="Next frame (Right arrow)" aria-label="Next frame">&#9654;</button>
-      <select id="speed" aria-label="Playback speed">
+      <select id="speed" aria-label="Playback speed" title="Playback speed (real time = 1×)">
+        <option value="0.25">0.25×</option>
         <option value="0.5">0.5×</option>
         <option value="1" selected>1×</option>
         <option value="2">2×</option>
-        <option value="4">4×</option>
       </select>
     </div>
   </div>
-  <button id="theme" class="ghost" title="Switch light / dark">Theme</button>
-  <div class="scrub">
-    <input type="range" id="frame" min="0" max="0" value="0" aria-label="Frame">
-    <span id="readout"></span>
+  <div class="actions">
+    <button id="guidebtn" class="primary" title="Step-by-step demonstration (G); PgDn / PgUp step">Guided demo</button>
+    <button id="theme" class="ghost" title="Switch light / dark">Theme</button>
   </div>
 </header>
 
-<section class="decision" id="decision" aria-label="Model decision">
-  <div class="dec-head">
-    <h2>Beam decision <span class="sub" id="decsub"></span></h2>
-    <div class="chips" id="strategies" role="group" aria-label="Strategy"></div>
-  </div>
-  <div class="live" role="group" aria-label="Live service">
-    <label>Service <input id="svc" value="http://127.0.0.1:8000" spellcheck="false" aria-label="Service URL"></label>
-    <button id="livebtn" class="chip" title="Stream this test drive frame by frame to the running service">Stream drive to service</button>
-    <span class="note" id="livestat">Live mode is optional: start the service (README, Demo) and stream a test drive.
-      The default view is the offline replay.</span>
-  </div>
-  <div class="dec-body">
-    <div class="dec-now" id="decnow"></div>
-    <div class="dec-time">
-      <canvas id="timeline" aria-label="Per-frame outcome of the selected strategy; click to jump"></canvas>
-      <div class="legend note" id="legend"></div>
-    </div>
-    <div class="dec-total" id="dectotal"></div>
+<section class="guide" id="guide" hidden aria-live="polite">
+  <div class="guide-step" id="guidestep"></div>
+  <div class="guide-text"><b id="guidetitle"></b> <span id="guidebody"></span></div>
+  <div class="guide-nav">
+    <button id="guideback" title="Previous step (PgUp)">Back</button>
+    <button id="guidenext" class="primary" title="Next step (PgDn)">Next</button>
+    <button id="guideexit" class="ghost" title="Leave the guided demo (Esc)">Exit</button>
   </div>
 </section>
 
-<main class="grid" id="grid">
-  <section class="panel wide">
-    <h2>Camera <span class="sub" id="camsub"></span></h2>
+<section class="strat" aria-label="Strategy">
+  <div class="chips" id="strategies" role="group" aria-label="Strategy"></div>
+  <div class="livebox" role="group" aria-label="Live service">
+    <span class="pill" id="svcpill" title="The beam service for this site">checking service…</span>
+    <button id="livebtn" class="chip" title="Stream this drive frame by frame to the running service (L)">Stream live</button>
+  </div>
+</section>
+
+<section class="scrubrow" aria-label="Drive timeline">
+  <canvas id="timeline" tabindex="0" role="slider" aria-label="Frame; colour = loss of the selected strategy. Click or drag to move."></canvas>
+  <div class="scrubmeta">
+    <span id="readout"></span>
+    <span class="legend" id="legend"></span>
+  </div>
+</section>
+
+<main class="stage" id="stage">
+  <section class="panel cam">
+    <h2>Camera <span class="sub" id="camsub">context only, not a model input</span></h2>
     <div class="body media"><img id="cam" alt="Base-station camera frame"></div>
   </section>
-  <section class="panel wide">
+  <section class="panel map">
     <h2>Map <span class="sub" id="mapsub"></span></h2>
-    <div class="body media" id="map"></div>
+    <div class="body media" id="mapwrap">
+      <div id="map"></div>
+      <div class="maplegend" id="maplegend"></div>
+    </div>
   </section>
-  <section class="panel">
-    <h2>Beam power <span class="sub" id="beamsub"></span></h2>
-    <div class="body chart"><canvas id="beams"></canvas></div>
-    <div class="tools"><button class="chip" id="beammode">Show linear</button></div>
+  <section class="panel frame" aria-label="This frame">
+    <h2>This frame <span class="sub" id="framesub"></span></h2>
+    <div class="framecap" id="framecap"></div>
+    <div class="body chart"><canvas id="beams" aria-label="Measured power of each of the 64 beams on this frame"></canvas></div>
+    <div class="legend chartlegend" id="beamlegend"></div>
   </section>
-  <section class="panel">
-    <h2>LiDAR <span class="sub" id="lidarsub"></span><span class="sub">· context only, not a model input</span></h2>
-    <div class="body chart"><canvas id="lidar"></canvas></div>
-    <div class="tools" id="lidartools"></div>
-  </section>
-  <section class="panel">
-    <h2>Range–angle map <span class="sub">moving targets · context only, not a model input</span></h2>
-    <div class="body chart"><canvas id="ra"></canvas></div>
-    <div class="tools note" id="ranote"></div>
-  </section>
-  <section class="panel">
-    <h2>Range–Doppler map <span class="sub">all reflectors · context only, not a model input</span></h2>
-    <div class="body chart"><canvas id="rd"></canvas></div>
-    <div class="tools note" id="rdnote"></div>
+  <section class="panel drive" id="drivepanel" aria-label="This drive">
+    <h2>This drive <span class="sub" id="drivesub"></span></h2>
+    <div class="tiles" id="tiles"></div>
+    <div class="body chart"><canvas id="scatter" aria-label="Every strategy on this drive: beams measured against mean loss"></canvas></div>
+    <div class="legend chartlegend" id="scatterlegend"></div>
   </section>
 </main>
 
+<details class="more" id="more">
+  <summary>Other sensors and settings <span class="sub">LiDAR and radar are shown as context only; they are not model inputs</span></summary>
+  <div class="grid" id="grid">
+    <section class="panel">
+      <h2>LiDAR <span class="sub" id="lidarsub"></span></h2>
+      <div class="body chart dark"><canvas id="lidar"></canvas></div>
+      <div class="tools" id="lidartools"></div>
+    </section>
+    <section class="panel">
+      <h2>Range–angle map <span class="sub">moving targets</span></h2>
+      <div class="body chart dark"><canvas id="ra"></canvas></div>
+      <div class="tools note" id="ranote"></div>
+    </section>
+    <section class="panel">
+      <h2>Range–Doppler map <span class="sub">all reflectors</span></h2>
+      <div class="body chart dark"><canvas id="rd"></canvas></div>
+      <div class="tools note" id="rdnote"></div>
+    </section>
+    <section class="panel settings">
+      <h2>Live service</h2>
+      <label>Service URL <input id="svc" value="http://127.0.0.1:8000" spellcheck="false"></label>
+      <p class="note" id="livestat">Live mode is optional: <code>.\scripts\demo.ps1</code> starts one service per site.
+        The default view is the offline replay.</p>
+    </section>
+  </div>
+</details>
+
 <div id="message" class="message" hidden></div>
+<div id="tip" class="tip" hidden></div>
 
 <footer>
-  Data: DeepSense 6G (Alkhateeb et al., IEEE Communications Magazine, 2023). Satellite imagery: Esri.
-  Predictions: E5 closed-loop replay on test drives only (models never trained on them; the history is the beams the
-  strategy itself served). See docs/v2/experiments/E5_deployment_replay.md.
+  <span><b>Keys</b> Space play · ←/→ frame · 1–7 strategy · L live · G guided demo · PgDn/PgUp step</span>
+  <span>Data: DeepSense 6G (Alkhateeb et al., IEEE Communications Magazine, 2023). Imagery: Esri. Decisions: closed-loop
+    replay on held-out test drives (docs/v2/experiments/E5_deployment_replay.md).</span>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>

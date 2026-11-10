@@ -162,7 +162,9 @@ The beam-only models are served with `requires_gps=False` (detected from the ONN
 (its tracker learns an offset from every sweep), so the service also runs one closed loop per UE:
 
 * `POST /ue/{id}/decide` `{"t_s": 12.3}` (the time of the occasion to serve) returns
-  `{"beams", "k", "confidence", "fallback", "reason", "level", "frame", "latency_ms"}`.
+  `{"beams", "k", "confidence", "fallback", "reason", "level", "frame", "latency_ms", "tracker_beam"}`. `tracker_beam`
+  is the swept beam the GPS tracker contributed (the head of the union hybrid; `null` for other levels, on a full
+  sweep or without a usable position). It is informational: the demo uses it to colour the tracker's beam.
 * `POST /ue/{id}/report` `{"position": [e, n], "gps_valid": true, "swept": {"12": 3.1e-6, ...}}` gives the UE's fix
   at that occasion (metres east/north of the BS, rotated by the service) and the **observed** powers of every swept
   beam. Without `swept` the occasion counts as unmeasured: the previous beam is kept, as in the replay.
