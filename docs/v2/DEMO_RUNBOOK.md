@@ -34,7 +34,7 @@ The **Service** field follows the scenario automatically: 8000 for Scenario 9, 8
 | 4 | Click **Hold + local sweep (K=3)**. | "The no-learning baseline at the same cost. This is the control that every gain is measured against." |
 | 5 | Press **Stream drive to service**. | "Now the same drive is streamed frame by frame to the deployed service: an INT8 ONNX model behind a per-UE HTTP API, with its life-cycle sidecar checked at start-up." |
 | 6 | When it finishes, read the status line. | "Round trip about 10 ms, about 2 ms inside the service, and the same served beam as the offline replay on all but one or two frames." |
-| 7 | Optional: Scenario 31, pass 42, then **Stream drive to service** again. | "A second site, a different base station, its own calibrated service." |
+| 7 | Optional: Scenario 31, pass 42, then **Stream drive to service** again. | "A second site, a different base station, its own calibrated service. Grey squares are frames with no usable link, so they are not scored." Be honest if asked: at this site the simple baseline is already good (0.67 dB at K=3), so the gain here is small; Scenario 9 is where the baseline breaks down. |
 
 Avoid **Scenario 31 pass 23**. Only 4 of its 148 frames have a usable link, so its numbers look empty.
 
