@@ -285,7 +285,7 @@ function setSpeed(v) { S.speed = v; $('speed').value = String(v); }
 function drawAll() {
   if (!S.frames.length) return;
   drawTimeline(); drawFrame(); drawDrive(); mapFrame();
-  if ($('more').open) drawSensors();
+  if (!$('more').hidden) drawSensors();
 }
 function drawSensors() { drawLidar(); drawRA(); drawRD(); }
 
@@ -1103,6 +1103,7 @@ const STEPS = [
       `scored.${S.svc.ok ? ' Streamed live to that site’s service.' : ''}` },
 ];
 async function guideShow(i) {
+  closeViews();  // each step sets up the main view itself
   S.guide.i = Math.max(0, Math.min(STEPS.length - 1, i));
   const st = STEPS[S.guide.i];
   $('guidestep').textContent = `Step ${S.guide.i + 1} of ${STEPS.length}`;
@@ -1118,6 +1119,58 @@ function guideStart() { S.guide.on = true; $('guide').hidden = false; $('guidebt
 function guideExit() { S.guide.on = false; $('guide').hidden = true; $('guidebtn').textContent = 'Guided demo'; requestAnimationFrame(drawAll); }
 function guideNext() { if (S.guide.i >= STEPS.length - 1) guideExit(); else guideShow(S.guide.i + 1).catch(report); }
 function guideBack() { guideShow(S.guide.i - 1).catch(report); }
+
+// ---------- views: other sensors, and full screen for one panel ----------
+// The sensors view takes the stage's place (the header, guide and timeline stay), so it is a page view, not an overlay.
+function relayout() { requestAnimationFrame(() => { drawAll(); M.map?.invalidateSize(); }); }
+function setSensors(on) {
+  if (S.maxPanel) setMax(null);
+  $('more').hidden = !on;
+  document.body.classList.toggle('sensors-on', on);
+  $('sensorsbtn').setAttribute('aria-pressed', String(on));
+  $('sensorsbtn').textContent = on ? 'Main view' : 'Other sensors';
+  relayout();
+}
+const ICON_MAX = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>';
+const ICON_MIN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/></svg>';
+// One panel fills the screen (the browser goes full screen too where it allows it); Esc or the button restores it.
+// Frame keys (Space, arrows) keep working, so the enlarged panel can still be played through.
+function setMax(panel) {
+  const prev = S.maxPanel;
+  if (prev) {
+    prev.classList.remove('max');
+    const b = prev.querySelector('.maxbtn');
+    b.innerHTML = ICON_MAX; b.title = 'Full screen'; b.setAttribute('aria-label', 'Full screen');
+  }
+  S.maxPanel = panel;
+  document.body.classList.toggle('has-max', !!panel);
+  if (panel) {
+    panel.classList.add('max');
+    const b = panel.querySelector('.maxbtn');
+    b.innerHTML = ICON_MIN; b.title = 'Exit full screen (Esc)'; b.setAttribute('aria-label', 'Exit full screen');
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      S.maxFs = true;
+      document.documentElement.requestFullscreen().catch(() => { S.maxFs = false; });  // not allowed: the panel still fills the window
+    }
+  } else if (S.maxFs) {
+    S.maxFs = false;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  relayout();
+}
+function addMaxButtons() {
+  document.querySelectorAll('.stage .panel, .sensors .grid .panel').forEach((p) => {
+    const h = p.querySelector('h2');
+    const hint = document.createElement('span');
+    hint.className = 'sub maxhint';
+    hint.textContent = 'Space play · ←/→ frame · Esc close';
+    const b = document.createElement('button');
+    b.className = 'maxbtn'; b.innerHTML = ICON_MAX; b.title = 'Full screen'; b.setAttribute('aria-label', 'Full screen');
+    b.onclick = () => { b.blur(); setMax(S.maxPanel === p ? null : p); };
+    h.append(hint, b);
+  });
+}
+function closeViews() { if (S.maxPanel) setMax(null); if (!$('more').hidden) setSensors(false); }
 
 // ---------- wiring ----------
 function applyTheme(t) {
@@ -1141,7 +1194,8 @@ $('guidebtn').onclick = guideStart;
 $('guidenext').onclick = guideNext;
 $('guideback').onclick = guideBack;
 $('guideexit').onclick = guideExit;
-$('more').addEventListener('toggle', () => { if ($('more').open) requestAnimationFrame(drawSensors); });
+$('sensorsbtn').onclick = () => setSensors($('more').hidden);
+$('sensorsback').onclick = () => setSensors(false);
 document.addEventListener('keydown', (e) => {
   if (['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName) || !S.frames.length || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key;
@@ -1150,7 +1204,8 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'ArrowRight') { e.preventDefault(); pause(); setFrame(S.k + 1); }
   else if (k === 'PageDown') { e.preventDefault(); S.guide.on ? guideNext() : guideStart(); }
   else if (k === 'PageUp') { e.preventDefault(); if (S.guide.on) guideBack(); }
-  else if (k === 'Escape' && S.guide.on) guideExit();
+  else if (k === 'Escape') { if (S.maxPanel) setMax(null); else if (!$('more').hidden) setSensors(false); else if (S.guide.on) guideExit(); }
+  else if (k === 's' || k === 'S') setSensors($('more').hidden);
   else if (k === 'g' || k === 'G') (S.guide.on ? guideExit() : guideStart());
   else if (k === 'l' || k === 'L') runLive().catch(report);
   else if (/^[1-8]$/.test(k)) {
@@ -1159,6 +1214,9 @@ document.addEventListener('keydown', (e) => {
   }
 });
 new ResizeObserver(() => { drawAll(); M.map?.invalidateSize(); }).observe($('stage'));
+window.addEventListener('resize', relayout);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && S.maxPanel && S.maxFs) setMax(null); });
+addMaxButtons();
 bindTimeline(); bindBeamHover(); bindScatter(); bindOrbit();
 
 function report(e) { console.error(e); showMessage(`Something went wrong: ${e.message}`); }
