@@ -53,7 +53,7 @@ Stop everything afterwards with `.\scripts\demo.ps1 -Stop`.
 ## Why a few frames can differ from the replay
 
 The demo bundle rounds positions to 1 cm and stores the beam powers the page sends back, so a near-tie between two
-beams can resolve differently. Every mismatch in the test runs below cost 0.1 dB or less.
+beams can resolve differently. Each mismatch whose cost was measured below cost 0.1 dB or less.
 
 ## Test record (2026-11-10)
 
