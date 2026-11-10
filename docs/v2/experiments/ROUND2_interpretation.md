@@ -537,7 +537,7 @@ The model also beats the no-model arm at K=1 and with B16 (practical at 6-7 site
 
 **What the numbers show (context, not tests).**
 * **At about 11 beams per frame the three learned approaches converge.** Set-B prediction, the union hybrid and the
-  beam-history model are within about 0.1 dB of each other at 6 sites. With 11 beams swept, the served-beam
+  beam-history model are within 0.12 dB of each other at 7 of 8 sites (all but S7). With 11 beams swept, the served-beam
   history is nearly the true one, so exposure bias no longer separates them.
 * **Set B is robust where beam history is weak.**
   * At S7, the site where every beam-history model is worst, `sb8:K3` (1.06 dB) and `sb16:K3` (0.90 dB) have the
@@ -554,8 +554,8 @@ The model also beats the no-model arm at K=1 and with B16 (practical at 6-7 site
 * the model adds clear value over the same measurements (RR1);
 * it is immune to exposure bias by construction.
 
-It does not replace the union hybrid at equal beams (RR2 not met): the hybrid matches or slightly beats it at most
-sites. The hybrid also reaches most of that loss with a third of the beams.
+It does not replace the union hybrid at equal beams (RR2 not met). Against the hybrid it is equivalent at 3 sites,
+slightly worse (< δ) at 2 and slightly better (< δ) at 1, with 2 unresolved. The hybrid also reaches most of that loss with a third of the beams.
 
 **Recommendations.**
 * Deployments that can afford about 11 beams per frame, or that must avoid feeding a model its own decisions:

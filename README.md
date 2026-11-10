@@ -339,6 +339,8 @@ A multimodal viewer (camera, satellite map, 64-beam power, 2D/3D LiDAR, range-an
 closed-loop decisions of every strategy on the held-out test drives: `demo/`, plan in `docs/DEMO_DASHBOARD_PLAN.md`.
 The default strategy is the union hybrid (`hybu_K3`).
 
+* **Viva / one command:** `.\scripts\demo.ps1` starts the viewer and both services (S9 on 8000, S31 on 8001);
+  `-Stop` stops them. Step-by-step script and fallbacks: `docs/v2/DEMO_RUNBOOK.md`.
 * **Static mode (default):** `python scripts/export_demo_bundle.py`, `python scripts/export_demo_predictions.py`,
   then `python -m http.server 8791 -d demo` and open `http://127.0.0.1:8791`.
 * **Live mode:** start the service for the drive's scenario, for example

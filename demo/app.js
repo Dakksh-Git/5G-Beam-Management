@@ -16,6 +16,8 @@ const S = {
   live: { rows: null, health: null, running: false, stop: false },  // live mode: decisions of the running service
 };
 const SERVICE_SCENARIO = { scenario9: 'S9', scenario31: 'S31' };
+// one service per site (scripts/demo.ps1 starts both); the URL follows the scenario unless the user typed another
+const SERVICE_URL = { scenario9: 'http://127.0.0.1:8000', scenario31: 'http://127.0.0.1:8001' };
 const FEW_SCORED = 20;  // a test drive with fewer scored (link) frames is flagged as near-empty
 
 // ---------- colour map (viridis) ----------
@@ -145,6 +147,7 @@ async function loadScenario(i) {
   if (seq !== S.loadSeq) return;  // a newer selection superseded this one
   S.entry = entry; S.manifest = manifest;
   S.base = `data/${S.entry.scenario}/`;
+  if (Object.values(SERVICE_URL).includes($('svc').value.replace(/\/$/, '')) && SERVICE_URL[entry.scenario]) $('svc').value = SERVICE_URL[entry.scenario];
   const m = S.manifest;
   const kind = (p) => (p.prediction ? 'test drive' : 'calibration / fine-tune');
   $('pass').innerHTML = m.passes.map((p, j) => `<option value="${j}">${p.seq} · ${p.frames} frames · ${kind(p)}</option>`).join('');
@@ -378,9 +381,10 @@ function drawDecision() {
 }
 // ---------- live mode: stream the drive to the running service ----------
 const pctl = (xs, q) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : NaN; };
-function parseTime(t) {  // "HH-MM-SS-mmm" -> seconds
-  const [h, m, s, ms] = String(t).split('-').map(Number);
-  return h * 3600 + m * 60 + s + (ms || 0) / 1000;
+function parseTime(t) {  // "HH-MM-SS-mmm" (S9) or "HH:MM:SS-uuuuuu" (S31) -> seconds
+  const [h, m, s, frac = ''] = String(t).split(/[-:]/);
+  const v = Number(h) * 3600 + Number(m) * 60 + Number(s) + (frac ? Number(frac) / 10 ** frac.length : 0);
+  return Number.isFinite(v) ? v : null;
 }
 function liveRowsDone() { return (S.live.rows || []).filter(Boolean); }
 function liveStrategy() {
