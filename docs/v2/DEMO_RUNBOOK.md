@@ -36,7 +36,7 @@ service is ready.
 | This frame | Which beams were measured and why: orange = the GPS tracker's beam, blue = the model's, grey = not measured. Served and true-best markers, the loss, and who won. |
 | This drive | Beams measured, mean loss and outage against the no-learning policy with the same budget; a cost-versus-loss chart of every strategy, with the ones at about 7% of the beams listed in a zoom box. |
 | Other sensors (button or S) | LiDAR, range-angle and range-Doppler maps, and the live-service settings. It replaces the main panels (the timeline stays, so the drive still plays); **Main view**, S or Esc goes back. Context only: not model inputs. |
-| ⤢ on any panel | That panel fills the screen (the browser goes full screen too). Space and ←/→ still play the drive; Esc or the button restores it. Changing guided step restores the normal view. |
+| ⤢ on any panel | That panel fills the screen (the browser goes full screen too), with the playback controls and timeline docked underneath; the beam chart, the drive panel and the map also get the strategy chips and Stream live. Space and ←/→ work too; Esc or the button restores it. Changing guided step restores the normal view. |
 
 ## What to show: the guided demo (about 5 minutes)
 

@@ -1143,10 +1143,12 @@ function setMax(panel) {
     const b = prev.querySelector('.maxbtn');
     b.innerHTML = ICON_MAX; b.title = 'Full screen'; b.setAttribute('aria-label', 'Full screen');
   }
+  undock();
   S.maxPanel = panel;
   document.body.classList.toggle('has-max', !!panel);
   if (panel) {
     panel.classList.add('max');
+    dock(panel);
     const b = panel.querySelector('.maxbtn');
     b.innerHTML = ICON_MIN; b.title = 'Exit full screen (Esc)'; b.setAttribute('aria-label', 'Exit full screen');
     if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
@@ -1164,12 +1166,37 @@ function addMaxButtons() {
     const h = p.querySelector('h2');
     const hint = document.createElement('span');
     hint.className = 'sub maxhint';
-    hint.textContent = 'Space play · ←/→ frame · Esc close';
+    hint.textContent = 'Esc to close';
     const b = document.createElement('button');
     b.className = 'maxbtn'; b.innerHTML = ICON_MAX; b.title = 'Full screen'; b.setAttribute('aria-label', 'Full screen');
     b.onclick = () => { b.blur(); setMax(S.maxPanel === p ? null : p); };
     h.append(hint, b);
   });
+}
+// The full-screen panel borrows the page's own controls (moved, not copied, so their state and handlers stay the
+// same): play / step / speed and the timeline for every panel, plus the strategy chips and Stream live where the
+// panel's content depends on the strategy (this frame, this drive, the map).
+function dock(panel) {
+  const want = [document.querySelector('.transport'), document.querySelector('.scrubrow')];
+  const withStrat = panel.matches('.frame, .drive, .map');
+  if (withStrat) want.push(document.querySelector('.strat'));
+  const d = document.createElement('div'); d.className = 'fsdock';
+  const row = document.createElement('div'); row.className = 'fsrow';
+  d.append(row);
+  S.docked = { el: d, items: [] };
+  want.forEach((el, i) => {
+    const ph = document.createComment('docked');
+    el.before(ph);
+    S.docked.items.push({ el, ph });
+    (i < 2 ? row : d).append(el);
+  });
+  panel.append(d);
+}
+function undock() {
+  if (!S.docked) return;
+  S.docked.items.forEach(({ el, ph }) => ph.replaceWith(el));
+  S.docked.el.remove();
+  S.docked = null;
 }
 function closeViews() { if (S.maxPanel) setMax(null); if (!$('more').hidden) setSensors(false); }
 
