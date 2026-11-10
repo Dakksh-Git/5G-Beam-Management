@@ -33,6 +33,7 @@
   </div>
   <div class="actions">
     <button id="guidebtn" class="primary" title="Step-by-step demonstration (G); PgDn / PgUp step">Guided demo</button>
+    <button id="sensorsbtn" class="ghost" aria-pressed="false" title="LiDAR, radar and the live-service settings (S)">Other sensors</button>
     <button id="theme" class="ghost" title="Switch light / dark">Theme</button>
   </div>
 </header>
@@ -89,8 +90,11 @@
   </section>
 </main>
 
-<details class="more" id="more">
-  <summary>Other sensors and settings <span class="sub">LiDAR and radar are shown as context only; they are not model inputs</span></summary>
+<section class="sensors" id="more" hidden aria-label="Other sensors and settings">
+  <div class="sensorshead">
+    <h2>Other sensors <span class="sub">LiDAR and radar are context only; they are not model inputs. The timeline above still moves through the drive.</span></h2>
+    <button id="sensorsback" class="primary" title="Back to the main view (S or Esc)">Back to the main view</button>
+  </div>
   <div class="grid" id="grid">
     <section class="panel">
       <h2>LiDAR <span class="sub" id="lidarsub"></span></h2>
@@ -107,20 +111,22 @@
       <div class="body chart dark"><canvas id="rd"></canvas></div>
       <div class="tools note" id="rdnote"></div>
     </section>
-    <section class="panel settings">
-      <h2>Live service</h2>
+  </div>
+  <section class="panel settings">
+    <h2>Live service</h2>
+    <div class="settingsrow">
       <label>Service URL <input id="svc" value="http://127.0.0.1:8000" spellcheck="false"></label>
       <p class="note" id="livestat">Live mode is optional: <code>.\scripts\demo.ps1</code> starts one service per site.
         The default view is the offline replay.</p>
-    </section>
-  </div>
-</details>
+    </div>
+  </section>
+</section>
 
 <div id="message" class="message" hidden></div>
 <div id="tip" class="tip" hidden></div>
 
 <footer>
-  <span><b>Keys</b> Space play · ←/→ frame · 1–7 strategy · L live · G guided demo · PgDn/PgUp step</span>
+  <span><b>Keys</b> Space play · ←/→ frame · 1–8 strategy · L live · G guided demo · PgDn/PgUp step · S other sensors · ⤢ on a panel = full screen, Esc closes</span>
   <span>Data: DeepSense 6G (Alkhateeb et al., IEEE Communications Magazine, 2023). Imagery: Esri. Decisions: closed-loop
     replay on held-out test drives (docs/v2/experiments/E5_deployment_replay.md).</span>
 </footer>
