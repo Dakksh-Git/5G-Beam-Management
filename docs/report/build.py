@@ -598,12 +598,32 @@ def render(doc, kind, payload, ctx):
             para_fmt(p, align=WD_ALIGN_PARAGRAPH.JUSTIFY, after=3, spacing=1.15)
             add_runs(p, f"**{m.group(1)} – {m.group(2)}:** {m.group(3)}", size=12)
     elif kind == "sign":
-        p = doc.add_paragraph()
-        para_fmt(p, align=WD_ALIGN_PARAGRAPH.RIGHT, before=36, after=0, spacing=1.15)
-        for i, ln in enumerate(payload):
-            if i:
-                p.add_run().add_break()
-            add_runs(p, f"**{ln}**" if i == 0 else ln, size=12)
+        # "Date: ____" on the left; on the right a left-aligned block with a line to sign on
+        has_date = payload[-1].strip().lower().startswith("date")
+        lines = payload[:-1] if has_date else payload
+        left_w, right_w = 2.4, TEXT_W - 2.4
+        t = doc.add_table(rows=1, cols=2)
+        t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        fix_width(t, [left_w, right_w])
+        lc, rc = t.cell(0, 0), t.cell(0, 1)
+        lc.width, rc.width = Inches(left_w), Inches(right_w)
+        from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT
+        lc.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
+        lp = lc.paragraphs[0]
+        para_fmt(lp, before=0, after=0, spacing=1.15)
+        if has_date:
+            add_runs(lp, "Date: ____________________", size=12)
+        rp = rc.paragraphs[0]
+        para_fmt(rp, align=WD_ALIGN_PARAGRAPH.LEFT, before=40, after=0, spacing=1.3)
+        add_runs(rp, "______________________________", size=12)
+        for i, ln in enumerate(lines):
+            rp.add_run().add_break()
+            add_runs(rp, f"**{ln}**" if i == 0 else ln, size=12)
+        cs = OxmlElement("w:cantSplit")
+        cs.set(qn("w:val"), "true")
+        t.rows[0]._tr.get_or_add_trPr().append(cs)
+        sp = doc.add_paragraph()
+        para_fmt(sp, after=6, spacing=1.0)
     elif kind == "abbr":
         t = add_table(doc, [list(r) for r in payload], widths=[1.6, TEXT_W - 1.6], header=False, font=12, borders=False,
                       bold_first_col=True)
