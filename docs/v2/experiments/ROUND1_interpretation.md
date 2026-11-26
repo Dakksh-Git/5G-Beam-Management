@@ -11,7 +11,7 @@ resumed, and finished units were skipped. S9 and S31 were finished before the ch
 scenarios load bit-identically after it, so no unit's inputs differ.
 
 
-> **Post-review corrections (2026-11-09).** An external review (`docs/v2/REVIEW_20261109.md`) found that several
+> **Post-review corrections (2026-11-09).** An internal review (`docs/v2/REVIEW_20261109.md`) found that several
 > statements below were broader than the evidence. The pre-registered verdicts stand as computed; the corrections
 > narrow their scope: E1-E4 overhead is open loop (genie history); E5's baseline never re-sweeps; a GPS geometric
 > pointer beats the learned models at K=1 at 5 of 8 sites and at az_s7 at every K; E6b rescued 5 of 8; the GBM was

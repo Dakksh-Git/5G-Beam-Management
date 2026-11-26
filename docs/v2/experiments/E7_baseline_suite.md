@@ -14,7 +14,7 @@ adds the UE-side report quantisation as a realistic upper bound on measurement d
 
 ## 2. What was already seen (disclosure)
 
-Before this design, reviewers' replays on the E5 test drives under exact powers (C0) showed:
+Before this design, the review's replays on the E5 test drives under exact powers (C0) showed:
 * hold ±1/±2 with a full sweep every 10/20/40 frames (F2);
 * the memoryless GPS pointer (F3);
 * the self-calibrating tracker with gain 0.3, including a gain sweep over {0.1, 0.3, 0.6, 1.0} on the test drives

@@ -1,12 +1,12 @@
 # Demo dashboard plan
 
-Agreed with the user on 2026-11-04. The user's request: a multimodal viewer with beam power, LiDAR, range-angle map and range-Doppler map, like the DeepSense 6G scenario viewer, "or something even better when the project is full and final".
+Agreed on 2026-11-04. The request: a multimodal viewer with beam power, LiDAR, range-angle map and range-Doppler map, like the DeepSense 6G scenario viewer, "or something even better when the project is full and final".
 
 This is the target for the final demo (the "demo" item in the plan). Refer to it before building any demo or visualisation work.
 
 ## Reference
 
-DeepSense 6G's viewer, as seen in the user's screenshot of 2026-11-04:
+DeepSense 6G's viewer, as seen on 2026-11-04:
 - A top bar for data selection: a sample slider, sample and sequence steppers, and Play / Pause / Stop.
 - A camera image panel and a satellite image panel, with markers for the base station and the user and the line of the link between them.
 - Four bottom panels:
@@ -91,7 +91,7 @@ Possible extras, if time allows:
 ## Related files
 
 - `docs/demo_mockup.html`: the earlier mockup. The local radar/LiDAR variant was reverted on 2026-11-04 and a backup kept in `outputs/demo_mockup_local_radar_lidar_backup.html`. Treat it as a starting point only; this plan supersedes it.
-- `SESSION_HANDOFF_20261104.md`: the current project state.
+- `README.md`: the current project state.
 
 ## Status and how to run (2026-11-05)
 
@@ -127,7 +127,7 @@ Sanity checks seen in the viewer:
 - Scenario 31, pass 2, frame 61: radar about 37 m, GPS 35.3 m. This is consistent with 0.51 m per bin.
 - The best beam moves from 2 (car at about −30°) to 37 (car at about 0°). The beam index runs across the field of view, which the beam-cone overlay will need. Fit the exact beam-to-angle mapping from the data before drawing cones.
 
-Not yet checked: the phone-width layout (`resize_window` does not work in this environment), and vendoring Leaflet for fully offline use in the viva.
+Not yet checked: the phone-width layout, and vendoring Leaflet for fully offline use in the viva.
 
 Stage 2 (prediction layers) is next, once the final cross-validation results land.
 
@@ -179,7 +179,7 @@ Stage 2 (prediction layers) is next, once the final cross-validation results lan
   * cones on the camera and range-angle views, which need a camera and radar calibration;
   * the per-modality comparison (the v2 models use beam + GPS only);
   * the BM-Case1 Set-B overlay and the DT31 switcher, both v1 material;
-  * a phone-width check (`resize_window` does not work in this environment).
+  * a phone-width check.
 
 ## Post-review fixes (2026-11-09, docs/v2/REVIEW_20261109.md)
 

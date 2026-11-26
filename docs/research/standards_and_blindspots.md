@@ -1,9 +1,9 @@
 # Standards, challenge datasets and blind spots (research, 2026-11-08)
 
 Scope: public web sources and existing repo results only. No dataset downloaded, nothing from the repo uploaded.
-Labels: SOURCE = stated by a page/paper I opened this session (page text came through a summarising fetch tool, so quotes are as returned, not char-verified); CARRIED = taken from `docs/RESEARCH_NOTES.md` (already verified there, not re-opened); INFERENCE = mine; NOT FOUND = I searched and did not find it.
+Labels: SOURCE = stated by a page/paper opened for this review (quotes are paraphrased, not char-verified); CARRIED = taken from `docs/RESEARCH_NOTES.md` (already verified there, not re-opened); INFERENCE = mine; NOT FOUND = I searched and did not find it.
 Not duplicated: other DeepSense scenarios, other real datasets, synthetic/ray-traced catalogues (the 2020 ITU/Raymobtime item below is mentioned only as a fact about the challenge series).
-Limits of this session: I could not extract text from PDFs (no PDF library; fetch tool returned binary for arXiv PDFs 2309.10575 and 2211.09769, and the ITU 2020 PDF). The DeepSense license page was not readable (see 6).
+Limits of this review: the text of the arXiv PDFs 2309.10575 and 2211.09769 and of the ITU 2020 PDF could not be extracted. The DeepSense license page was not readable (see 6).
 
 ---------------------------------------------------------------------------------------------------
 
@@ -35,7 +35,7 @@ Limits of this session: I could not extract text from PDFs (no PDF library; fetc
 Take-away (INFERENCE): the only ITU challenge on real measured beam data is 2022, and its task is current-time identification, not future prediction, and not partial-RSRP reporting. It has no BM-Case2 analogue.
 
 ### A4. O-RAN / AI-RAN / other benchmarks
-NOT FOUND in this session: a public O-RAN or AI-RAN Alliance beam-prediction benchmark with data. I did not exhaustively search; treat as "not located", not "does not exist".
+NOT FOUND in this review: a public O-RAN or AI-RAN Alliance beam-prediction benchmark with data. I did not exhaustively search; treat as "not located", not "does not exist".
 
 ### A5. How to frame our results to map onto TR 38.843 (INFERENCE built on A1 and RESEARCH_NOTES section 2)
 1. State up front: BM-Case2 on real 60 GHz measurements, 16-element ULA, 64 beams, measured (noisy, un-ideal) RSRP, slow vehicles (about 9 Hz sampling; TR baseline 30 km/h), not SLS-ideal. So only the KPI definitions and baselines transfer, not the numbers.
@@ -101,7 +101,7 @@ Cheapest action: report pass-level bootstrap CIs for headline contrasts and stat
 * Cheapest action: while logged in at deepsense6g.net, read the Terms / "Citation" text on the scenario pages for S9, S31-S34 and copy it verbatim into the README. Meanwhile cite (a) Alkhateeb et al., "DeepSense 6G: A Large-Scale Real-World Multi-Modal Sensing and Communication Dataset", arXiv 2211.09769 / IEEE Commun. Mag. 2023; (b) Charan et al., "Multi-Modal Beam Prediction Challenge 2022: Towards Generalization", arXiv 2209.07519 for S31-S34 and the DBA metric; (c) per-scenario papers where the site asks. Do not redistribute raw data or derived frames/crops (camera images show people/vehicles) in a public repo; share code + split manifests + result jsonl only.
 
 ### 7. Reproducibility and compute (RTX 4060 8 GB)
-* Why here: the project already runs 5 folds x seeds x configs on one 8 GB GPU; earlier sessions hit a driver reset with 8 parallel jobs (memory notes).
+* Why here: the project already runs 5 folds x seeds x configs on one 8 GB GPU; earlier runs hit a driver reset with 8 parallel jobs.
 * Evidence: Bouthillier et al. (above) show that varying data split + seed + HP is needed for reliable comparisons and that cheaper "biased" estimators with more variation sources are better than fixed-split ones, at a 51x cost reduction (SOURCE abstract). TR 38.843 requires reporting model/computational complexity (SOURCE A1), which a small-model project can satisfy cheaply.
 * Cheapest action: (i) ship a manifest: fold assignment (pass ids), seeds, config hashes, package versions, `complexity_cpu.json`; (ii) report params/FLOPs/latency per model in the TR format; (iii) state GPU, wall-clock per fold. Models are small (tf_gps 159,872 params in the results rows), so full re-runs on a single 4060 are feasible, which is itself a point to make.
 

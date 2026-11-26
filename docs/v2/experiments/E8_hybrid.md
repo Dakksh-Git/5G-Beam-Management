@@ -14,7 +14,7 @@ components at every site?
 ## 2. What was already seen (disclosure)
 
 * All E7 results (per-site losses of `ft_2` and the tracker under C0 and C1). The hybrid is motivated by them.
-* An exploratory open-loop proxy by a reviewer: adding a kinematic-geometry prior to the unadapted `loso` logits at
+* An exploratory open-loop proxy from the review: adding a kinematic-geometry prior to the unadapted `loso` logits at
   1 s, with fusion weights chosen on half of the test passes. It cannot be cited.
 * E8 therefore fixes its fusion parameters **a priori** (no selection on any data), uses exactly the E7 drives,
   conditions, tracker gains and statistics, and states its reading rules now.

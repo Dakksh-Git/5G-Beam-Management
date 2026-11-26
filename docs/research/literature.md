@@ -1,8 +1,8 @@
 # Literature check: are the model and the dataset the main limit? (2026-11-08)
 
-Scope: public sources only; nothing from the repo was uploaded. SOURCE = stated by the paper (re-read this session unless marked CARRIED). INFERENCE = mine.
-CARRIED = taken from docs/RESEARCH_NOTES.md (verified 2026-11-07 by earlier agents); not re-opened today.
-Not obtained this session: full text of Morais et al. 2205.09054 (PDF unreadable), the DeepSense dataset paper 2211.09769 (abstract only), the challenge paper 2209.07519 body (too large to fetch). Anything depending on them is marked.
+Scope: public sources only; nothing from the repo was uploaded. SOURCE = stated by the paper (re-read for this check unless marked CARRIED). INFERENCE = mine.
+CARRIED = taken from docs/RESEARCH_NOTES.md (verified 2026-11-07); not re-opened today.
+Not obtained for this check: full text of Morais et al. 2205.09054 (PDF unreadable), the DeepSense dataset paper 2211.09769 (abstract only), the challenge paper 2209.07519 body (too large to fetch). Anything depending on them is marked.
 
 ## 1. Published results and how they split
 

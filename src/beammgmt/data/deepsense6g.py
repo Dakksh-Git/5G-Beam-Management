@@ -3,7 +3,7 @@
 Real-world measured data from the DeepSense6G testbed (default: Scenario 9, V2I,
 60 GHz, stationary 16-element phased-array BS sweeping a 64-beam codebook, vehicle
 UE with GPS-RTK), hand-downloaded from deepsense6g.net — there is no pip package or
-scripted fetch, see SESSION_HANDOFF_20260928.md.
+scripted fetch (the download pages need a logged-in account).
 
 Unlike DeepMIMO, sequences here are native: the vehicle drove past the BS repeatedly
 and every sample carries a `seq_index` naming the pass it belongs to, sampled at

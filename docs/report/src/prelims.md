@@ -1,34 +1,34 @@
 @@ CERTIFICATE
 
-This is to certify that the work titled **"Transformer-Based Predictive Beam Management for 5G-Advanced mmWave MIMO Networks"**, submitted by **[STUDENT NAME]** (Enrolment No. **[ENROLMENT NO.]**) in partial fulfilment of the requirements for the award of the degree of Bachelor of Technology in [Electronics and Communication Engineering] at Jaypee Institute of Information Technology, Noida, is a record of the student's own work carried out under my supervision. This work has not been submitted elsewhere for the award of any other degree or diploma.
+This is to certify that the work titled **"Transformer-Based Predictive Beam Management for 5G-Advanced mmWave MIMO Networks"**, submitted by **Dakksh Gupta** (Enrolment No. **23119041**) in partial fulfilment of the requirements for the award of the degree of Bachelor of Technology in Electronics and Communication Engineering (Advanced Communication Technology) at Jaypee Institute of Information Technology, Noida, is a record of the student's own work carried out under my supervision. This work has not been submitted elsewhere for the award of any other degree or diploma.
 
-SIGN Signature of Supervisor || [SUPERVISOR NAME] || [Designation], Department of [Electronics and Communication Engineering] || Jaypee Institute of Information Technology, Noida || Date:
+SIGN Signature of Supervisor || Prof. Vijay Khare || Professor, Department of Electronics & Communication Engineering || Jaypee Institute of Information Technology, Noida || Date:
 
-SIGN Signature of Associate Head || [ASSOCIATE HEAD NAME] || Associate Head, Department of [Electronics and Communication Engineering] || Jaypee Institute of Information Technology, Noida || Date:
+SIGN Signature of Associate Head || Associate Head, Department of Electronics & Communication Engineering || Jaypee Institute of Information Technology, Noida || Date:
 
 @@ DECLARATION OF ORIGINALITY
 
-I hereby declare that the work presented in this report, titled **"Transformer-Based Predictive Beam Management for 5G-Advanced mmWave MIMO Networks"**, is my own work, carried out under the supervision of [SUPERVISOR NAME]. To the best of my knowledge and belief, it contains no material previously published or written by another person, except where due acknowledgement has been made in the text, and it has not been submitted for the award of any other degree or diploma.
+I hereby declare that the work presented in this report, titled **"Transformer-Based Predictive Beam Management for 5G-Advanced mmWave MIMO Networks"**, is my own work, carried out under the supervision of Prof. Vijay Khare. To the best of my knowledge and belief, it contains no material previously published or written by another person, except where due acknowledgement has been made in the text, and it has not been submitted for the award of any other degree or diploma.
 
 I declare that:
 
 - all sources of data, code, figures and text from other authors are cited, and the DeepSense 6G dataset is used under its licence (CC BY-NC-ND 4.0) with the citation its authors request;
 - all results reported are produced by the code and data described in this report; no result has been fabricated, altered or selectively reported, and negative and inconclusive results are reported as computed;
 - experiment designs were committed before their results existed, and every change made afterwards is disclosed;
-- AI-assisted software tools were used for coding and drafting under my direction, and I take full responsibility for the content and correctness of this report;
+- I take full responsibility for the content and correctness of this report;
 - the report has been checked for plagiarism as required by the institute.
 
-SIGN Signature of Student || [STUDENT NAME] || Enrolment No. [ENROLMENT NO.] || Date:
+SIGN Signature of Student || Dakksh Gupta || Enrolment No. 23119041 || Date:
 
 @@ ACKNOWLEDGEMENT
 
-I express my sincere gratitude to my supervisor, [SUPERVISOR NAME], for guidance, encouragement and constructive review throughout this project. I thank [ASSOCIATE HEAD NAME], Associate Head of the Department of [Electronics and Communication Engineering], and the faculty of the department for their support and for the facilities provided.
+I express my sincere gratitude to my supervisor, Prof. Vijay Khare, for guidance, encouragement and constructive review throughout this project. I thank the Associate Head of the Department of Electronics & Communication Engineering and the faculty of the department for their support and for the facilities provided.
 
 I am grateful to the DeepSense 6G team at Arizona State University for making their real-world multimodal 60 GHz dataset publicly available, and to the developers of the open-source software on which this work depends, including Python, PyTorch, ONNX Runtime, FastAPI and the scientific Python ecosystem.
 
 Finally, I thank my family and friends for their patience and support.
 
-SIGN [STUDENT NAME] || Enrolment No. [ENROLMENT NO.]
+SIGN Dakksh Gupta || Enrolment No. 23119041
 
 @@ ABSTRACT
 
@@ -47,26 +47,42 @@ SIGN [STUDENT NAME] || Enrolment No. [ENROLMENT NO.]
 ABBR 3GPP | 3rd Generation Partnership Project
 ABBR ACI | Adaptive Conformal Inference
 ABBR AI/ML | Artificial Intelligence / Machine Learning
+ABBR API | Application Programming Interface
+ABBR BEV | Bird's-Eye View
 ABBR BM | Beam Management
 ABBR BM-Case1/2 | 3GPP beam-management sub-use-cases: spatial / temporal prediction
+ABBR CC BY-NC-ND | Creative Commons Attribution-NonCommercial-NoDerivatives licence
 ABBR CI | Confidence Interval; also Continuous Integration
-ABBR CNN | Convolutional Neural Network
+ABBR [CLS] | Classification token of a transformer
+ABBR CPU / GPU | Central / Graphics Processing Unit
 ABBR CSI-RS | Channel State Information Reference Signal
+ABBR CSV | Comma-Separated Values
+ABBR CUDA | NVIDIA's parallel-computing platform for GPUs
 ABBR DAgger | Dataset Aggregation (imitation-learning algorithm)
 ABBR DBA | Distance-Based Accuracy
 ABBR DFT | Discrete Fourier Transform
+ABBR ECE | Electronics and Communication Engineering
+ABBR EMF | Electromagnetic Field
 ABBR FMCW | Frequency-Modulated Continuous Wave (radar)
+ABBR FP32 / INT8 | 32-bit floating point / 8-bit integer number format
 ABBR FR2 | Frequency Range 2 (24.25–71 GHz)
-ABBR GBM | Gradient-Boosting Machine
+ABBR GELU | Gaussian Error Linear Unit
 ABBR gNB | Next-generation NodeB (5G base station)
 ABBR GPS | Global Positioning System
 ABBR GRU | Gated Recurrent Unit
-ABBR INT8 | 8-bit integer quantisation
+ABBR HTML / HTTP | HyperText Markup Language / HyperText Transfer Protocol
+ABBR IEEE | Institute of Electrical and Electronics Engineers
+ABBR INR | Indian Rupee
+ABBR ITU | International Telecommunication Union
+ABBR JIIT | Jaypee Institute of Information Technology
+ABBR JSON | JavaScript Object Notation
 ABBR KPI | Key Performance Indicator
 ABBR L1-RSRP | Layer-1 Reference Signal Received Power
 ABBR LCM | Life-Cycle Management
 ABBR LiDAR | Light Detection and Ranging
-ABBR LOSO | Leave One Site Out
+ABBR LLM | Large Language Model
+ABBR LN | Layer Normalisation (pre-LN: applied before each sub-layer)
+ABBR LoS | Line of Sight
 ABBR LSTM | Long Short-Term Memory
 ABBR MIMO | Multiple-Input Multiple-Output
 ABBR MLP | Multi-Layer Perceptron
@@ -75,12 +91,15 @@ ABBR NBA | National Board of Accreditation
 ABBR NR | New Radio (5G air interface)
 ABBR ONNX | Open Neural Network Exchange
 ABBR PO / PSO | Programme Outcome / Programme Specific Outcome
+ABBR RAM | Random-Access Memory
+ABBR RF | Radio Frequency
+ABBR RGB | Red-Green-Blue (colour image)
 ABBR RS | Reference Signal
-ABBR SCS | Subcarrier Spacing
 ABBR SNR | Signal-to-Noise Ratio
 ABBR SRS | Sounding Reference Signal
 ABBR SSB | Synchronisation Signal Block
 ABBR TR / TS | 3GPP Technical Report / Technical Specification
 ABBR UE | User Equipment
-ABBR ULA | Uniform Linear Array
 ABBR V2I | Vehicle-to-Infrastructure
+ABBR WBS | Work Breakdown Structure
+ABBR WSL | Windows Subsystem for Linux

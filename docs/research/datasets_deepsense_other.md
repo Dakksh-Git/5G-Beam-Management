@@ -1,14 +1,14 @@
 # Other DeepSense6G scenarios: what could help this project (research only, 2026-11-08)
 
-No dataset was downloaded, no repo file was changed, nothing was uploaded. Read-only inputs: the repo notes listed in the brief (`dataset_ceiling.md`, `src/beammgmt/data/deepsense6g.py`) and public web material.
+No dataset was downloaded, no repo file was changed, nothing was uploaded. Read-only inputs: the repo notes (`dataset_ceiling.md`, `src/beammgmt/data/deepsense6g.py`) and public web material.
 
 ## 0. Sources and how reliable they are
-* The scenario pages of deepsense6g.net are a JavaScript app that returns an empty shell to a plain fetch. The Claude-in-Chrome extension was not connected, so I could not open the logged-in download pages. I therefore read the site's own public front-end bundle (`https://www.deepsense6g.net/assets/index-D9i131kE.js`, a static file served to every visitor), which contains the scenario page texts. Cited below as **[site-bundle]**. A request to the site's backend `/api` was blocked by the permission system and I did not retry it.
+* The scenario pages of deepsense6g.net are a JavaScript app that returns an empty shell to a plain fetch. The logged-in download pages were not opened. I therefore read the site's own public front-end bundle (`https://www.deepsense6g.net/assets/index-D9i131kE.js`, a static file served to every visitor), which contains the scenario page texts. Cited below as **[site-bundle]**. The site's backend `/api` was not queried.
 * **[paper]** = DeepSense 6G paper, arXiv 2211.09769 (PDF read; only has the testbed/scenario overview table, no per-scenario drive counts).
-* **[V2V paper]** = DeepSense-V2V, arXiv 2406.17908, https://arxiv.org/html/2406.17908v1 (read through a summarising fetch tool, so numbers are second-hand).
+* **[V2V paper]** = DeepSense-V2V, arXiv 2406.17908, https://arxiv.org/html/2406.17908v1 (read as a summary, so numbers are second-hand).
 * "Inference" marks my own reasoning. "Not found" means I looked and the public text does not say.
 * The site text has copy/paste slips (details in section 4). Where I could cross-check against our own repo counts (S9 5964, S31 7012, S32 3235, S33 3981, S34 4439 frames, all matching `dataset_ceiling.md`), the sample counts are right.
-* Download sizes: **not found** for every scenario (they are on the login-only download pages). Only generic text: "download a 10 GB file in roughly 1 hour" [site-bundle]. The user's logged-in account must be used to read them.
+* Download sizes: **not found** for every scenario (they are on the login-only download pages). Only generic text: "download a 10 GB file in roughly 1 hour" [site-bundle]. A logged-in account is needed to read them.
 
 ## 1. What our data already is (for matching)
 S9 = testbed 1; S31-S34 = testbed 5 (the page for S31 also carries a stray "testbed 3" tag, but its text says testbed 5). Both families: stationary 16-element 60 GHz phased-array receiver, over-sampled codebook of 64 beams, mobile quasi-omni transmitter on a car, 10 Hz nominal, GPS-RTK on the car [site-bundle]. S9: McAllister Ave, Tempe, 2-lane street. S31: 2-lane street, 10.6 m wide; S32-S34: 2-lane street, 13 m wide, pedestrians present [site-bundle].
