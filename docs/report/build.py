@@ -85,7 +85,15 @@ def blocks(text: str):
             parts = [x.strip() for x in s[6:].split("|", 1)]
             yield ("field", (parts[0], parts[1] if len(parts) > 1 else ""))
         elif s.startswith("INDENT "):
-            yield ("indent", s[7:].strip())
+            items = []
+            j = i
+            while j < len(lines) and (lines[j].strip().startswith("INDENT ") or not lines[j].strip()):
+                if lines[j].strip():
+                    items.append(lines[j].strip()[7:].strip())
+                j += 1
+            yield ("indent", items)
+            i = j
+            continue
         elif s.strip() == "SPACE":
             yield ("space", None)
         elif s.startswith("ABBR "):
@@ -647,9 +655,20 @@ def render(doc, kind, payload, ctx):
         para_fmt(p, before=0, after=0, spacing=1.0)
         p.paragraph_format.space_after = Pt(22)
     elif kind == "indent":
-        p = doc.add_paragraph()
-        para_fmt(p, align=WD_ALIGN_PARAGRAPH.LEFT, before=0, after=6, spacing=1.15, indent=2.9)
-        add_runs(p, payload, size=12)
+        # a block of lines set flush against the right margin, lines left-aligned with each other
+        from PIL import ImageFont  # measure the longest line in Times New Roman 12 pt
+        font = ImageFont.truetype("C:/Windows/Fonts/times.ttf", 1200)
+        width = max(font.getlength(x) for x in payload) / 1200 * 12 / 72 + 0.04  # inches
+        t = doc.add_table(rows=1, cols=1)
+        t.alignment = WD_TABLE_ALIGNMENT.RIGHT
+        fix_width(t, [width])
+        cell = t.cell(0, 0)
+        cell.width = Inches(width)
+        set_cell_margins(cell, 0, 0, 0, 0)
+        for k, line in enumerate(payload):
+            p = cell.paragraphs[0] if k == 0 else cell.add_paragraph()
+            para_fmt(p, align=WD_ALIGN_PARAGRAPH.LEFT, before=0, after=6, spacing=1.15)
+            add_runs(p, line, size=12)
     elif kind == "abbr":
         t = add_table(doc, [list(r) for r in payload], widths=[1.6, TEXT_W - 1.6], header=False, font=12, borders=False,
                       bold_first_col=True)

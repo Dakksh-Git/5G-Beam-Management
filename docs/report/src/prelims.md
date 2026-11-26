@@ -40,8 +40,6 @@ I express my sincere gratitude to my supervisor, Prof. Vijay Khare, for guidance
 
 I am grateful to the DeepSense 6G team at Arizona State University for making their real-world multimodal 60 GHz dataset publicly available, and to the developers of the open-source software on which this work depends, including Python, PyTorch, ONNX Runtime, FastAPI and the scientific Python ecosystem.
 
-Finally, I thank my family and friends for their patience and support.
-
 SPACE
 
 Dakksh Gupta
