@@ -81,6 +81,13 @@ def blocks(text: str):
             yield ("pobox", [x.strip() for x in s[6:].split(";;")])
         elif s.startswith("SIGN "):
             yield ("sign", [x.strip() for x in s[5:].split("||")])
+        elif s.startswith("FIELD "):
+            parts = [x.strip() for x in s[6:].split("|", 1)]
+            yield ("field", (parts[0], parts[1] if len(parts) > 1 else ""))
+        elif s.startswith("INDENT "):
+            yield ("indent", s[7:].strip())
+        elif s.strip() == "SPACE":
+            yield ("space", None)
         elif s.startswith("ABBR "):
             rows = []
             j = i
@@ -124,7 +131,7 @@ def blocks(text: str):
         else:
             para = [s]
             j = i + 1
-            while j < len(lines) and lines[j].strip() and not re.match(r"^(#|FIG |TAB |EQ |POBOX |SIGN |ABBR |@@ |- |\d+\) |```)", lines[j].strip()):
+            while j < len(lines) and lines[j].strip() and not re.match(r"^(#|FIG |TAB |EQ |POBOX |SIGN |FIELD |INDENT |SPACE|ABBR |@@ |- |\d+\) |```)", lines[j].strip()):
                 para.append(lines[j].strip())
                 j += 1
             yield ("p", " ".join(para))
@@ -629,6 +636,20 @@ def render(doc, kind, payload, ctx):
         t.rows[0]._tr.get_or_add_trPr().append(cs)
         sp = doc.add_paragraph()
         para_fmt(sp, after=6, spacing=1.0)
+    elif kind == "field":
+        label, value = payload
+        p = doc.add_paragraph()
+        para_fmt(p, align=WD_ALIGN_PARAGRAPH.LEFT, before=14, after=0, spacing=1.15)
+        add_runs(p, f"**{label}**", size=12)
+        add_runs(p, "  " + (value if value else "……………………………………"), size=12)
+    elif kind == "space":
+        p = doc.add_paragraph()
+        para_fmt(p, before=0, after=0, spacing=1.0)
+        p.paragraph_format.space_after = Pt(22)
+    elif kind == "indent":
+        p = doc.add_paragraph()
+        para_fmt(p, align=WD_ALIGN_PARAGRAPH.LEFT, before=0, after=6, spacing=1.15, indent=2.9)
+        add_runs(p, payload, size=12)
     elif kind == "abbr":
         t = add_table(doc, [list(r) for r in payload], widths=[1.6, TEXT_W - 1.6], header=False, font=12, borders=False,
                       bold_first_col=True)
@@ -639,49 +660,26 @@ def render(doc, kind, payload, ctx):
 
 
 def cover(doc, inner=False):
-    t = doc.add_table(rows=1, cols=1)
-    t.style = doc.styles["Table Grid"]
-    t.alignment = WD_TABLE_ALIGNMENT.CENTER
-    cell = t.cell(0, 0)
-    cell.width = Inches(TEXT_W)
-    set_cell_margins(cell, 300, 300, 300, 300)
-    tblPr = t._tbl.tblPr
-    borders = parse_xml(f'<w:tblBorders {nsdecls("w")}>' + "".join(
-        f'<w:{s} w:val="single" w:sz="18" w:space="0" w:color="000000"/>' for s in ("top", "left", "bottom", "right"))
-        + "</w:tblBorders>")
-    tblPr.append(borders)
-    trPr = t.rows[0]._tr.get_or_add_trPr()
-    h = OxmlElement("w:trHeight")
-    h.set(qn("w:val"), str(int(8.9 * 1440)))
-    h.set(qn("w:hRule"), "exact")
-    trPr.append(h)
-
-    def line(text, size=12, bold=False, before=0, after=0, align=WD_ALIGN_PARAGRAPH.CENTER, first=False):
-        p = cell.paragraphs[0] if first else cell.add_paragraph()
-        para_fmt(p, align=align, before=before, after=after, spacing=1.15)
+    """JIIT report cover (department template): centred lines, no border."""
+    def line(text, size=12, bold=False, before=0, after=10):
+        p = doc.add_paragraph()
+        para_fmt(p, align=WD_ALIGN_PARAGRAPH.CENTER, before=before, after=after, spacing=1.15)
         add_runs(p, text, size=size, bold=bold)
         return p
 
-    line(TITLE, 16, True, before=20, after=24, first=True)
-    det = cell.add_table(rows=3, cols=2)
-    det.alignment = WD_TABLE_ALIGNMENT.CENTER
-    for i, (a, b) in enumerate((("Enrol. No.", "23119041"), ("Name of Student", "Dakksh Gupta"),
-                                ("Name of Supervisor", "Prof. Vijay Khare"))):
-        for j, txt in enumerate((a, f":  {b}")):
-            c = det.cell(i, j)
-            c.width = Inches(1.9 if j == 0 else 2.6)
-            p = c.paragraphs[0]
-            para_fmt(p, after=4, spacing=1.15)
-            add_runs(p, txt, size=12.5, bold=(j == 0))
-    logo = cell.add_paragraph()
-    para_fmt(logo, align=WD_ALIGN_PARAGRAPH.CENTER, before=24, after=4, spacing=1.0)
-    logo.add_run().add_picture(str(ROOT / "figs" / "jiit_logo.jpg"), height=Inches(1.45))
-    line("November – 2026", 12.5, before=6, after=20)
-    line("Submitted in partial fulfilment of the Degree of", 12.5)
-    line("Bachelor of Technology", 13.5, True)
-    line("in Electronics and Communication Engineering (Advanced Communication Technology)", 12, after=22)
-    line("DEPARTMENT OF ELECTRONICS & COMMUNICATION ENGINEERING", 12.5, True)
-    line("JAYPEE INSTITUTE OF INFORMATION TECHNOLOGY, NOIDA", 12.5, True)
+    line(TITLE, 16, True, before=6, after=22)
+    line("Enrolment No. – 23119041", 12.5)
+    line("Name of Student – Dakksh Gupta", 12.5)
+    line("Name of Supervisor – Prof. Vijay Khare", 12.5, after=16)
+    logo = doc.add_paragraph()
+    para_fmt(logo, align=WD_ALIGN_PARAGRAPH.CENTER, before=6, after=14, spacing=1.0)
+    logo.add_run().add_picture(str(ROOT / "figs" / "jiit_logo.jpg"), height=Inches(1.75))
+    line("Nov 2026", 12.5, after=18)
+    line("Submitted in Partial Fulfilment of the degree of Bachelor of Technology", 12.5, after=6)
+    line("In", 12.5, after=6)
+    line("Electronics & Communication Engineering (Advanced Communication Technology)", 12.5, after=30)
+    line("DEPARTMENT OF ELECTRONICS & COMMUNICATION ENGINEERING", 12.5, bold=True, after=8)
+    line("JAYPEE INSTITUTE OF INFORMATION TECHNOLOGY, NOIDA", 12.5, bold=True, after=0)
 
 
 def build(out: Path):
@@ -719,7 +717,10 @@ def build(out: Path):
                         heading(doc, title, 1, page_break=True)
                     fp = doc.add_paragraph()
                     add_field(fp, instr, "Right-click and choose Update Field to build this list.")
-            heading(doc, payload, 1, page_break=not first)
+            h = heading(doc, payload, 1, page_break=not first)
+            if payload in ("CERTIFICATE", "DECLARATION OF ORIGINALITY"):
+                for r in h.runs:
+                    r.font.underline = True
             first = False
             continue
         render(doc, kind, payload, {})
