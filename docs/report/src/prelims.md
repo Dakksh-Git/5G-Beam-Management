@@ -26,13 +26,11 @@ FIELD Place: | Noida
 
 FIELD Date:
 
-SPACE
+FIELD Name: | Dakksh Gupta
 
-INDENT Name: Dakksh Gupta
+FIELD Enrolment No.: | 23119041
 
-INDENT Enrolment No.: 23119041
-
-INDENT Signature: ……………………………
+FIELD Signature:
 
 @@ ACKNOWLEDGEMENT
 
