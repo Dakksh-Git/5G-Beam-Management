@@ -1,18 +1,38 @@
 @@ CERTIFICATE
 
-This is to certify that the work titled **"Transformer-Based Predictive Beam Management for 5G-Advanced mmWave MIMO Networks"**, submitted by **Dakksh Gupta** (Enrolment No. **23119041**) in partial fulfilment of the requirements for the award of the degree of Bachelor of Technology in Electronics and Communication Engineering (Advanced Communication Technology) at Jaypee Institute of Information Technology, Noida, is a record of the student's own work carried out under my supervision. This work has not been submitted elsewhere for the award of any other degree or diploma.
+This is to certify that the work titled **"TRANSFORMER-BASED PREDICTIVE BEAM MANAGEMENT FOR 5G-ADVANCED mmWAVE MIMO NETWORKS"** submitted by **Dakksh Gupta** (Enrolment No. 23119041) in partial fulfilment for the award of degree of **Bachelor of Technology** in Electronics and Communication Engineering (Advanced Communication Technology) of Jaypee Institute of Information Technology, Noida has been carried out under my supervision. This work has not been submitted partially or wholly to any other University or Institute for the award of this or any other degree or diploma.
 
-SIGN Signature of Supervisor || Prof. Vijay Khare || Professor, Department of Electronics & Communication Engineering || Jaypee Institute of Information Technology, Noida || Date:
+FIELD Signature of Supervisor
 
-SIGN Signature of Associate Head || Associate Head, Department of Electronics & Communication Engineering || Jaypee Institute of Information Technology, Noida || Date:
+FIELD Name of Supervisor | Prof. Vijay Khare
+
+FIELD Designation | Professor, Department of Electronics & Communication Engineering
+
+FIELD Date
+
+FIELD Signature of Associate Head
+
+FIELD Name of Associate Head
+
+FIELD Date
 
 @@ DECLARATION OF ORIGINALITY
 
-I hereby declare that the work presented in this report, titled **"Transformer-Based Predictive Beam Management for 5G-Advanced mmWave MIMO Networks"**, is my own work, carried out under the supervision of Prof. Vijay Khare. To the best of my knowledge and belief, it contains no material previously published or written by another person, except where due acknowledgement has been made in the text, and it has not been submitted for the award of any other degree or diploma.
+I hereby declare that this submission is my own work and that, to the best of my knowledge and belief, it contains no material previously published or written by another person nor material which has been accepted for the award of any other degree or diploma of the university or other institute of higher learning, except where due acknowledgment has been made in the text.
 
 I further declare that all sources of data, code, figures and text from other authors are cited, and the DeepSense 6G dataset is used under its licence (CC BY-NC-ND 4.0) with the citation its authors request.
 
-SIGN Signature of Student || Dakksh Gupta || Enrolment No. 23119041 || Date:
+FIELD Place: | Noida
+
+FIELD Date:
+
+SPACE
+
+INDENT Name: Dakksh Gupta
+
+INDENT Enrolment No.: 23119041
+
+INDENT Signature: ……………………………
 
 @@ ACKNOWLEDGEMENT
 
@@ -22,7 +42,11 @@ I am grateful to the DeepSense 6G team at Arizona State University for making th
 
 Finally, I thank my family and friends for their patience and support.
 
-SIGN Dakksh Gupta || Enrolment No. 23119041
+SPACE
+
+Dakksh Gupta
+
+23119041
 
 @@ ABSTRACT
 
