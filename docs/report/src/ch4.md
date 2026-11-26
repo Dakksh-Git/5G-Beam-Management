@@ -62,7 +62,7 @@ Each deployed site model is exported to ONNX and quantised to dynamic INT8 (328 
 
 FIG api | figs/shot_api_docs_crop.png | Screenshot (cropped): the beam-prediction service's OpenAPI page, with the per-UE decide, report and drop endpoints, health, prediction, feedback and metrics. | 5.6
 
-Appendix B gives further code listings and the commands that reproduce the experiments, and Appendix C lists the repository documents that hold the full records.
+Appendix B gives further code listings and the commands that reproduce the experiments.
 
 FIG code | figs/shot_code_union.png | Screenshot: source code of the union ranking and the hybrid decision (src/beammgmt/v2/deploy/hybrid.py). | 6.3
 
@@ -79,9 +79,7 @@ A cost-versus-loss chart places each strategy by beams measured and mean loss. A
 
 FIG demo | figs/shot_demo_main.png | Screenshot: the interactive demonstration on Scenario 9, drive 55, the drive used in the demonstration (one drive, not an average). The union hybrid measures 6.9% of the beams for a mean loss of 0.04 dB on this drive. Camera frame from DeepSense 6G Scenario 9 [@deepsense] (CC BY-NC-ND 4.0); map imagery © Esri, Maxar, Earthstar Geographics. | 6.3
 
-{fig:demopanel} enlarges the beam-power panel of the same frame.
 
-FIG demopanel | figs/shot_demo_panel.png | Close-up of the beam-power panel in {fig:demo} (frame 22): the tracker's beam (orange) and the model's two beams (blue) are measured, the other 61 beams (grey) are not; the served beam is also the true best beam. | 4.3
 
 ## 4.2 Experimental Setup
 
@@ -123,19 +121,8 @@ The system was verified at three levels: automated unit and integration tests, v
 
 ### 4.3.1 Automated Test Suite
 
-The repository has 296 test functions, which expand to 374 test cases. On 26 November 2026 the full suite, including the tests that need the raw data, passed on the CPU: 374 passed in 13 min 30 s ({fig:tests}). A continuous-integration workflow is configured to run the data-free subset on Python 3.11–3.13 together with ruff and strict mypy, but hosted runs were blocked at the GitHub account level, so the same steps were run locally through a script and in the Docker image. {tab:testareas} summarises what the tests cover.
+The repository has 296 test functions, which expand to 374 test cases. On 26 November 2026 the full suite, including the tests that need the raw data, passed on the CPU: 374 passed in 13 min 30 s. A continuous-integration workflow is configured to run the data-free subset on Python 3.11–3.13 together with ruff and strict mypy, but hosted runs were blocked at the GitHub account level, so the same steps were run locally through a script and in the Docker image.
 
-FIG tests | figs/shot_tests.png | Excerpt of the test output (26 November 2026): the full suite of 374 tests passing; progress lines and the warnings summary are omitted. | 5.6
-
-TAB testareas | Coverage of the automated tests.
-| Area | Example checks |
-| Metrics | Golden values for dB loss, top-K, within 1 dB, DBA, overhead; NaN power rows floored correctly |
-| Data and splits | Windows never cross a drive; folds grouped by drive; leakage controls; data-card hashes; ingest of every scenario layout |
-| Statistics | Bootstrap and sign-flip on known cases; Holm ordering; minimum detectable effect |
-| Training engine | Batched multi-seed engine equals separate runs; E3 control bit-identical to the pre-E3 code (golden file) |
-| Replay and strategies | Hold, tracker, hybrid, Set B, conformal shortlist behave as specified; measurement model and NR quantisation |
-| Deployment | ONNX output equals PyTorch; INT8 tolerance; service equals session; session equals replay; LCM refusal and fallback |
-| Claims | The headline numbers in the README and model card are recomputed from the result files (this test caught a rounding error, −0.50 → −0.49 dB) |
 
 ### 4.3.2 Pipeline Validation Checks
 
@@ -175,7 +162,6 @@ In a Docker container on the same laptop CPU, a full decision took 1.07 ms (medi
 
 - The DeepSense 6G data are used under CC BY-NC-ND 4.0: non-commercial use, with attribution, and no distribution of adapted material. The project also chose not to redistribute the data: raw data, processed data and the demonstration's DeepSense-derived files are excluded from the repository (.gitignore) and from the Docker image (.dockerignore). The only exception is the demonstration screenshot in {fig:demo}, which shows one unmodified camera frame with attribution.
 - The deployed model uses only beam indices and GPS positions relative to the base station, with no images.
-- The code, documentation and result files are publicly available at https://github.com/Dakksh-Git/5G-Beam-Management; the DeepSense data must be obtained from the dataset's own site.
 
 **Cyber security of the service.**
 

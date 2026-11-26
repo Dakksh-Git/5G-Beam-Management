@@ -12,7 +12,7 @@ The project set out to cut the mmWave beam sweep with learned prediction and to 
 
 So the problem was solved in the form stated in Section 1.3: the sweep at an unseen site is cut by more than 90% with a loss close to, and at some sites below, that of a noisy exhaustive sweep. The answer to "is a learned transformer the right beam predictor?" is more specific than the starting hypothesis: *a learned model is most valuable as a partner to geometry*.
 
-Annexure II lists the outcomes of the project (service, demonstration, benchmark and paper draft), and Annexure I maps the work to the programme outcomes and programme specific outcomes.
+Annexure II lists the outcomes of the project (service, demonstration and paper draft), and Annexure I maps the work to the programme outcomes and programme specific outcomes.
 
 ## 6.2 Impact on Society, Environmental Sustainability, Ethical Issues and Compliance
 
@@ -22,7 +22,7 @@ Annexure II lists the outcomes of the project (service, demonstration, benchmark
 
 **Ethics.**
 
-- **Data.** The DeepSense data were used under their licence (CC BY-NC-ND 4.0) with the requested citation [@deepsense]. The raw data were not redistributed, the one camera frame shown in the report is attributed, and the final model uses no images or personal identifiers. The code and results are public at https://github.com/Dakksh-Git/5G-Beam-Management.
+- **Data.** The DeepSense data were used under their licence (CC BY-NC-ND 4.0) with the requested citation [@deepsense]. The raw data were not redistributed, the one camera frame shown in the report is attributed, and the final model uses no images or personal identifiers.
 - **Integrity of results.**
   - Designs were pre-registered.
   - Negative and inconclusive outcomes are reported, among them the camera result, the failed fused hybrid, the failed DAgger mitigation and the efficiency of the conformal shortlist.

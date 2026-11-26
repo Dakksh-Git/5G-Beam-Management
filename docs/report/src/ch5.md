@@ -153,18 +153,6 @@ The delay budgets come from a post-hoc corrected analysis (amendment 2), disclos
 
 **Drift monitor (E6b).** An earlier version, E6, was invalid because its stand-in degraded models had been trained on the site's own drives. In E6b, a loss-window monitor caught a simulated 30° calibration fault at 6 of 8 sites, exactly the threshold. At one of them the fault had lowered the loss, so it genuinely rescued 5, at 13–19 points of extra overhead. It ships as an opt-in, off by default.
 
-### 5.1.10 Deployment Metrics
-
-TAB deploy | Deployed model and service figures.
-| Quantity | Value |
-| Parameters | 164,032 |
-| Model size | 754 KB FP32 ONNX; 328 KB dynamic INT8 ONNX |
-| Inference | About 0.3 ms per model call on the laptop CPU |
-| Full decision (container, CPU) | 1.07 ms median, 1.83 ms 95th percentile |
-| Parity with evaluated policy | Identical served beams on 13 of 13 scenarios (INT8, C1) |
-| Tests | 374 passed (26 November 2026) |
-| Container image | 2.6 GB for the first v2 image; 2.38 GB for image v2.1, used for the latency and life-cycle checks (CPU torch 2.6.0, test and serve extras) |
-
 ## 5.2 Comparison with the Objectives
 
 {tab:objectives} compares the results with the objectives set in Section 1.4.

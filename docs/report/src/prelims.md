@@ -10,13 +10,7 @@ SIGN Signature of Associate Head || Associate Head, Department of Electronics & 
 
 I hereby declare that the work presented in this report, titled **"Transformer-Based Predictive Beam Management for 5G-Advanced mmWave MIMO Networks"**, is my own work, carried out under the supervision of Prof. Vijay Khare. To the best of my knowledge and belief, it contains no material previously published or written by another person, except where due acknowledgement has been made in the text, and it has not been submitted for the award of any other degree or diploma.
 
-I declare that:
-
-- all sources of data, code, figures and text from other authors are cited, and the DeepSense 6G dataset is used under its licence (CC BY-NC-ND 4.0) with the citation its authors request;
-- all results reported are produced by the code and data described in this report; no result has been fabricated, altered or selectively reported, and negative and inconclusive results are reported as computed;
-- experiment designs were committed before their results existed, and every change made afterwards is disclosed;
-- I take full responsibility for the content and correctness of this report;
-- the report has been checked for plagiarism as required by the institute.
+I further declare that all sources of data, code, figures and text from other authors are cited, and the DeepSense 6G dataset is used under its licence (CC BY-NC-ND 4.0) with the citation its authors request.
 
 SIGN Signature of Student || Dakksh Gupta || Enrolment No. 23119041 || Date:
 
@@ -40,7 +34,6 @@ SIGN Dakksh Gupta || Enrolment No. 23119041
 
 **Societal relevance.** Cheaper beam management makes mmWave capacity more practical for vehicle connectivity and broadband access, and saves reference-signal energy and airtime. The closed-loop, pre-registered evaluation gives a realistic, reproducible measure of what learned beam prediction delivers.
 
-**Keywords:** 5G-Advanced, mmWave, beam management, beam prediction, transformer, GPS, closed-loop evaluation, 3GPP TR 38.843.
 
 @@ LIST OF ABBREVIATIONS
 
