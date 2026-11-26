@@ -1,6 +1,5 @@
 # APPENDICES
 
-The code, documentation and result files are available at https://github.com/Dakksh-Git/5G-Beam-Management. The DeepSense 6G data must be obtained from the dataset's own site under its licence.
 
 ## Appendix A: Dataset Summary (Data Cards)
 
@@ -79,25 +78,11 @@ python scripts/v2_serve.py --model <site>/ft_2_seed0.int8.onnx `
     --scenario S9 --policy hybu --k 3 --require-sidecar
 ```
 
-## Appendix C: Repository Structure and Documents
-
-TAB appdocs | Main documents in the repository that hold the full records behind this report.
-| Path | Content |
-| README.md | Overview, results history, licence and citation of the data, run commands |
-| docs/PREREGISTRATION_S32_S34.md, docs/CONFIRMATORY_RESULTS.md | v1 pre-registration and confirmatory results |
-| docs/V2_CHARTER.md | v2 charter and rules |
-| docs/v2/experiments/E*.md | Pre-registration and results of each experiment E1–E13 |
-| docs/v2/experiments/ROUND1_interpretation.md, ROUND2_interpretation.md | Reading of the results against the rules |
-| docs/v2/MODEL_CARD.md, docs/v2/DEPLOYMENT.md | Model card; export, service and Docker |
-| docs/v2/data_cards/ | One data card per scenario |
-| docs/v2/paper/DRAFT_workshop_paper.md | Workshop paper draft |
-| tests/, tests/v2/ | 296 test functions, including tests/v2/test_claims.py |
-
 # ANNEXURES
 
 ## Annexure I: PO/PSO Mapping
 
-The mapping uses the programme outcomes as named in the institute's report structure. JIIT's published B.Tech outcomes number them PO1–PO12 (PO8 Ethics, PO9 Individual and team work, PO10 Communication, PO11 Project management and finance, PO12 Life-long learning), while the report structure uses a shorter list in which PO8 is "Individual and Collaboration Team work" in Chapter 1 and "Ethics" in Chapter 6. The chapter boxes follow the report structure exactly; the table below shows both meanings of PO8. Strength: 3 = high, 2 = medium, 1 = low.
+The mapping uses the programme outcomes as named in the institute's report structure. Strength: 3 = high, 2 = medium, 1 = low.
 
 TAB pomap | Mapping of project tasks to programme outcomes.
 | PO | Outcome | Project tasks that address it | Level |
@@ -124,7 +109,6 @@ TAB outcome | Outcomes.
 | Type | Outcome | Status |
 | Application / product | Beam-prediction service (FastAPI, INT8 ONNX, per-UE union hybrid, LCM sidecars, fallback ladder) in a Docker image; interactive demonstration with replay and live modes | Complete, tested (374 tests) |
 | Research paper | "Learned mmWave beam prediction in a closed loop: geometry, exposure bias and coverage", workshop-paper draft | Draft complete; venue to be chosen |
-| Benchmark | Pre-registered closed-loop benchmark over 13 DeepSense scenarios and 8 sites, with data cards and result files | Complete |
 | Patent | None filed. The union of a geometric and a learned ranking is simple and close to prior art on adaptive beam sets, so no patent claim is made | Not applicable |
 
 ## Annexure III: Sustainability Statement

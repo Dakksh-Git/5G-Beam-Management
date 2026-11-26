@@ -82,7 +82,6 @@ TAB lit | Comparison of prior work (DS = DeepSense 6G scenario; top-1 unless sta
 | Arnold et al. 2024 [@arnold_dt] | DS 31–34 | Vision-built digital twin | Challenge test set (S31 unseen) | Coarse (L1) beam: GPS-LoS 77.1% vs learned 86.3%; twin DBA 0.90 vs learned 0.87 | Twin construction | No closed loop |
 | Hiam et al. 2026 [@hiam] | DS 8 | Confidence-guided adaptive beam set (temperature-calibrated) | Not compared here | Variable K from cumulative confidence | Calibration only | No coverage guarantee under shift |
 | Xue et al. 2024 [@xue_std] | 3GPP company simulations | AI/ML BM-Case1/Case2 | Simulator | Spatial (one company): 63.5% vs 10.7% non-AI; temporal: small or negative gains | Varies by company | Simulated channels |
-| **This project** | **DS 1–9, 31–34 (13 scenarios, 8 sites)** | **Served beams + GPS transformer; GPS tracker; union hybrid** | **Leave one site out + 2-drive adaptation; closed loop, C0/C1** | **Union hybrid K = 3: 0.24–1.95 dB under C1; confirmed −0.12 dB vs model, −0.49 dB vs tracker** | **164 k params, 328 KB INT8, about 0.3 ms inference** | **One testbed; replay, not over the air** |
 
 ## 2.3 Identification of Research Gaps
 

@@ -452,6 +452,11 @@ def add_table(doc, rows, widths=None, header=True, font=10, borders=True, bold_f
             if header and ri == 0:
                 set_cell_shading(cell, "D9E2F3")
                 p.paragraph_format.keep_with_next = True
+    if len(rows) <= 6:  # short tables stay on one page: keep every row with the next
+        for row in list(t.rows)[:-1]:
+            for c in row.cells:
+                for p_ in c.paragraphs:
+                    p_.paragraph_format.keep_with_next = True
     for row in t.rows:  # never split a row across pages
         cs = OxmlElement("w:cantSplit")
         cs.set(qn("w:val"), "true")
