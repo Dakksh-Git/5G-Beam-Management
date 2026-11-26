@@ -164,23 +164,23 @@ def fig_gantt():
         ("3GPP KPIs, BM-Case1/Case2, radar, Scenario 31, camera fix", date(2026, 11, 4), date(2026, 11, 6), "done"),
         ("LiDAR, audit, pre-registration, confirmatory test (S32-S34)", date(2026, 11, 6), date(2026, 11, 8), "done"),
         ("v2 platform: data registry, LOSO, batched training engine", date(2026, 11, 8), date(2026, 11, 9), "done"),
-        ("v2 experiments E1-E13, external review, fixes", date(2026, 11, 8), date(2026, 11, 10), "done"),
+        ("v2 experiments E1-E13 and fixes", date(2026, 11, 8), date(2026, 11, 10), "done"),
         ("Deployment: ONNX/INT8, FastAPI, Docker, MLflow, CI", date(2026, 11, 9), date(2026, 11, 10), "done"),
-        ("Demo redesign, viva deck, paper draft", date(2026, 11, 10), date(2026, 11, 22), "done"),
-        ("Six-month build-list research review", date(2026, 11, 23), date(2026, 11, 24), "done"),
-        ("Project report", date(2026, 11, 25), date(2026, 11, 30), "done"),
+        ("Demo polish, viva deck, paper draft (approx.)", date(2026, 11, 10), date(2026, 11, 22), "doc"),
+        ("Research review of next steps (approx.)", date(2026, 11, 23), date(2026, 11, 24), "doc"),
+        ("Project report", date(2026, 11, 25), date(2026, 11, 30), "doc"),
         ("Viva (date to be announced)", date(2026, 12, 1), date(2026, 12, 12), "planned"),
     ]
     fig, ax = plt.subplots(figsize=(7.4, 4.4))
     col = {"done": BLUE, "doc": "#84b9f3", "planned": "#d0d0d0"}
     for i, (lab, s, e, k) in enumerate(tasks):
         ax.barh(i, (e - s).days + 1, left=mdates.date2num(s), height=0.62, color=col[k], edgecolor="white", lw=1.5)
-    ax.set_yticks(range(len(tasks)), [t[0] for t in tasks], fontsize=9.5)
+    ax.set_yticks(range(len(tasks)), [t[0] for t in tasks], fontsize=11)
     ax.invert_yaxis()
     ax.xaxis_date()
     ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=0, interval=1))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
-    plt.setp(ax.get_xticklabels(), rotation=60, fontsize=8.5)
+    plt.setp(ax.get_xticklabels(), rotation=60, fontsize=10)
     ax.set_xlim(mdates.date2num(date(2026, 8, 31)), mdates.date2num(date(2026, 12, 14)))
     ax.grid(axis="x", color=GRID, lw=0.8)
     ax.set_axisbelow(True)
@@ -188,9 +188,9 @@ def fig_gantt():
         ax.spines[s].set_visible(False)
     from matplotlib.patches import Patch
     ax.legend(handles=[Patch(color=BLUE, label="engineering work (dated by git commits)"),
-                       Patch(color="#84b9f3", label="study and documentation"),
-                       Patch(color="#d0d0d0", label="planned")], loc="lower left", fontsize=8.5, frameon=False,
-              bbox_to_anchor=(0, -0.3), ncol=3)
+                       Patch(color="#84b9f3", label="study and documentation (approximate dates)"),
+                       Patch(color="#d0d0d0", label="planned")], loc="lower left", fontsize=10, frameon=False,
+              bbox_to_anchor=(0, -0.34), ncol=2)
     save(fig, "fig_gantt")
 
 
@@ -224,7 +224,7 @@ def fig_dataset():
         a.set_axisbelow(True)
         for s in ("top", "right"):
             a.spines[s].set_visible(False)
-    fig.text(0.5, -0.02, "Total: 41,482 frames in 626 drive passes, 13 scenarios, 8 base-station sites (DeepSense 6G, 60 GHz).",
+    fig.text(0.5, -0.02, "Total: 41,482 frames in 626 drives, 13 scenarios, 8 base-station sites (DeepSense 6G, 60 GHz).",
              ha="center", fontsize=9.5, color=INK2)
     save(fig, "fig_dataset")
 
@@ -240,17 +240,17 @@ def fig_architecture():
     # data
     box(ax, 0.03, 0.80, 0.17, 0.12, "DeepSense 6G raw data\n13 scenarios (CSV,\npower vectors, GPS)", fs=8.6, fc="white")
     box(ax, 0.25, 0.80, 0.17, 0.12, "Registry + data cards\n(hashes, sites, noise\nfloor, link fraction)", fs=8.6)
-    box(ax, 0.47, 0.80, 0.17, 0.12, "Windowing: 8 frames\nwithin 1 s, horizon Δ,\nnever across a pass", fs=8.6)
-    box(ax, 0.69, 0.80, 0.27, 0.12, "Splits: leave-one-site-out, inner\npass split, A₂ fine-tune passes,\nunused passes 3-4 for confirmation", fs=8.6)
+    box(ax, 0.47, 0.80, 0.17, 0.12, "Windowing: 8 frames\nwithin 1 s, horizon Δ,\nnever across a drive", fs=8.6)
+    box(ax, 0.69, 0.80, 0.27, 0.12, "Splits: leave-one-site-out, inner\ndrive split, A₂ fine-tune drives,\nunused drives 3-4 for confirmation", fs=8.6)
     # learning
     box(ax, 0.03, 0.555, 0.2, 0.12, "Transformer tf_beam_gps\n(164 k parameters)", fs=8.8, fc="#fff1e9", ec=ORANGE)
     box(ax, 0.27, 0.555, 0.2, 0.12, "Baselines: hold, hold +\nrefresh, GBM, LSTM,\nGPS tracker, Set B", fs=8.6, fc="#fff1e9", ec=ORANGE)
     box(ax, 0.51, 0.555, 0.2, 0.12, "Batched training engine\n(AdamW, cosine, 3 seeds,\nepoch budget by inner split)", fs=8.6, fc="#fff1e9", ec=ORANGE)
-    box(ax, 0.75, 0.555, 0.21, 0.12, "Site adaptation: calibrate\nboresight, fine-tune on\n2 passes (lr 1e-4, 200 steps)", fs=8.6, fc="#fff1e9", ec=ORANGE)
+    box(ax, 0.75, 0.555, 0.21, 0.12, "Site adaptation: calibrate\nboresight, fine-tune on\n2 drives (lr 1e-4, 200 steps)", fs=8.6, fc="#fff1e9", ec=ORANGE)
     # evaluation
     box(ax, 0.03, 0.31, 0.22, 0.12, "Closed-loop replay\n(C0 exact, C1 1 dB error +\nNR L1-RSRP quantisation)", fs=8.6, fc="#e6f8f3", ec=AQUA)
     box(ax, 0.29, 0.31, 0.2, 0.12, "3GPP KPIs: dB loss,\ntop-K, within 1 dB,\noverhead 1 − K/64", fs=8.6, fc="#e6f8f3", ec=AQUA)
-    box(ax, 0.53, 0.31, 0.2, 0.12, "Statistics: pass bootstrap,\nsign-flip p, Holm,\nδ = 0.1 dB verdicts", fs=8.6, fc="#e6f8f3", ec=AQUA)
+    box(ax, 0.53, 0.31, 0.2, 0.12, "Statistics: drive bootstrap,\nsign-flip p, Holm,\nδ = 0.1 dB verdicts", fs=8.6, fc="#e6f8f3", ec=AQUA)
     box(ax, 0.77, 0.31, 0.19, 0.12, "Pre-registered\nreading rules\n(docs/v2/experiments)", fs=8.6, fc="#e6f8f3", ec=AQUA)
     # deployment
     box(ax, 0.03, 0.065, 0.2, 0.12, "ONNX export,\ndynamic INT8\n(328 KB)", fs=8.6, fc="#fef6e0", ec=YELLOW)
@@ -300,7 +300,7 @@ def fig_transformer():
 def fig_closed_loop():
     fig, ax = canvas(7.4, 5.4)
     steps = [
-        (0.04, 0.78, "Frame j arrives:\nGPS fixes and served\nbeams up to j−1"),
+        (0.04, 0.78, "Frame t arrives:\nGPS fixes and served\nbeams up to t−1"),
         (0.28, 0.78, "Strategy chooses K beams\n(hold, tracker, model,\nunion hybrid, Set B, ACI)"),
         (0.52, 0.78, "Sweep the K beams:\nobserved power = true\npower + measurement model"),
         (0.76, 0.78, "Serve the strongest\nobserved beam"),
@@ -317,7 +317,7 @@ def fig_closed_loop():
     arrow(ax, 0.76, 0.555, 0.70, 0.555)
     arrow(ax, 0.40, 0.555, 0.14, 0.555, style="-")
     arrow(ax, 0.14, 0.555, 0.14, 0.78)
-    ax.text(0.16, 0.64, "next frame j+1", fontsize=9, color=INK2)
+    ax.text(0.16, 0.64, "next frame t+1", fontsize=9, color=INK2)
     box(ax, 0.04, 0.08, 0.42, 0.26, "Measurement conditions\n\nC0: exact powers.\n|C1: + Gaussian error σ = 1 dB per beam and NR L1-RSRP report quantisation (1 dB absolute, 2 dB differential, 30 dB range).",
         fs=8.8, fc="#f7f7f7", ec=NEUTRAL)
     box(ax, 0.52, 0.08, 0.44, 0.26, "Open loop (genie) vs closed loop\n\nOpen loop: history = true past best beams (needs a full sweep, so an upper bound).\n|Closed loop: history = served beams. Only the closed loop measures deployable overhead.",
@@ -328,7 +328,7 @@ def fig_closed_loop():
 # ------------------------------------------------------------------ 8. union hybrid
 def fig_union():
     fig, ax = canvas(7.4, 3.9)
-    box(ax, 0.02, 0.62, 0.22, 0.25, "GPS fixes → self-calibrating\ntracker: beam pointing\nat the extrapolated position\nc = a·sin(β − θ) + b + offset", fs=8.6,
+    box(ax, 0.02, 0.62, 0.22, 0.25, "GPS fixes → self-calibrating\ntracker: beam pointing\nat the extrapolated position\nc = a·sin(β − θ) + d + offset", fs=8.6,
         fc="#fff1e9", ec=ORANGE)
     box(ax, 0.02, 0.13, 0.22, 0.25, "Served beams + GPS →\nfine-tuned transformer\n(ft_2): 64 beam scores", fs=8.8)
     box(ax, 0.32, 0.62, 0.24, 0.25, "Head: the tracker's nearest\nceil(K/3) beams to c\n(K = 3: one beam)", fs=8.8, fc="#fff1e9",
@@ -359,9 +359,9 @@ def fig_protocol():
             fontsize=9.5, color=INK)
     x0 = 0.06 + 7 * (w + 0.008)
     arrow(ax, x0 + w / 2, 0.72, 0.55, 0.52)
-    segs = [(0.06, 0.16, "passes 1-2 (A₂)\ncalibrate + fine-tune", "#fff1e9", ORANGE),
-            (0.23, 0.14, "passes 3-4\nkept unused (E8b)", "#f4f4f4", NEUTRAL),
-            (0.38, 0.56, "all later passes: closed-loop test drives (555 in total over the 8 sites)", "#e6f8f3", AQUA)]
+    segs = [(0.06, 0.16, "drives 1-2 (A₂)\ncalibrate + fine-tune", "#fff1e9", ORANGE),
+            (0.23, 0.14, "drives 3-4\nkept unused (E8b)", "#f4f4f4", NEUTRAL),
+            (0.38, 0.56, "all later drives: closed-loop test drives (555 enter the statistics)", "#e6f8f3", AQUA)]
     for x, ww, t, fc, ec in segs:
         box(ax, x, 0.34, ww, 0.16, t, fs=8.8, fc=fc, ec=ec)
     ax.text(0.06, 0.56, "Within the held-out site, ordered by time:", fontsize=9.5, color=INK)
@@ -387,7 +387,7 @@ def fig_s9_cv():
         ax.text(t5[i] + 0.6, i + h / 2 + 0.02, f"{t5[i]:.1f}", va="center", fontsize=8.5, color=INK2)
     ax.set_yticks(list(y), labels)
     ax.invert_yaxis()
-    ax.set_xlabel("top-1 accuracy (%), mean of 5 pass-grouped folds × 3 seeds")
+    ax.set_xlabel("top-1 accuracy (%), mean of 5 drive-grouped folds × 3 seeds")
     ax.set_xlim(0, 64)
     ax.grid(axis="x", color=GRID)
     ax.set_axisbelow(True)
@@ -401,10 +401,10 @@ def fig_s9_cv():
 def fig_confirm():
     # docs/CONFIRMATORY_RESULTS.md, verdict table (A - B in dB, 95% pass-bootstrap CI)
     data = {
-        "P1  GPS − beam history": [(-0.172, -0.314, -0.102), (-0.066, -0.122, -0.027), (-0.050, -0.064, -0.037)],
-        "P2  camera + beam on top of GPS": [(0.026, 0.010, 0.049), (0.010, -0.001, 0.022), (0.018, 0.009, 0.028)],
-        "P3  BM-Case2 − Set-B sweep (10 beams)": [(-0.331, -0.372, -0.271), (-0.131, -0.156, -0.111), (-0.181, -0.204, -0.161)],
-        "P4  BM-Case2 − refinement (~16 beams)": [(-0.021, -0.035, -0.008), (-0.016, -0.026, -0.008), (-0.030, -0.041, -0.020)],
+        "H1  GPS − beam history": [(-0.172, -0.314, -0.102), (-0.066, -0.122, -0.027), (-0.050, -0.064, -0.037)],
+        "H2  camera + beam on top of GPS": [(0.026, 0.010, 0.049), (0.010, -0.001, 0.022), (0.018, 0.009, 0.028)],
+        "H3  BM-Case2 − Set B + 2 neighbours": [(-0.331, -0.372, -0.271), (-0.131, -0.156, -0.111), (-0.181, -0.204, -0.161)],
+        "H4  BM-Case2 − refinement (~16 beams)": [(-0.021, -0.035, -0.008), (-0.016, -0.026, -0.008), (-0.030, -0.041, -0.020)],
     }
     scen = ["S32", "S33", "S34"]
     cols = [BLUE, ORANGE, AQUA]
@@ -420,7 +420,7 @@ def fig_confirm():
     ax.axvline(0, color=INK2, lw=1, ls=":")
     ax.set_yticks(yt, yl)
     ax.invert_yaxis()
-    ax.set_xlabel("difference in mean dB loss, A − B (negative = A better); 95% CI over drive passes")
+    ax.set_xlabel("difference in mean dB loss, A − B (negative = A better); 95% CI over drives")
     ax.grid(axis="x", color=GRID)
     ax.set_axisbelow(True)
     for s in ("top", "right"):

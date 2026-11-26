@@ -1,4 +1,4 @@
-"""Cross-fitted camera *probabilities* as the camera input (the fix for handoff 11b).
+"""Cross-fitted camera *probabilities* as the camera input (the fix for the failure below).
 
 The 512-d OOF embeddings failed the leakage probe: training rows came from 4 inner
 backbones and validation rows from a fifth, and those embedding spaces are not aligned.

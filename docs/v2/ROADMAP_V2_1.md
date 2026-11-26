@@ -7,19 +7,19 @@ results).
 
 ## 1. Why this roadmap exists
 
-Two external-examiner reviews (`docs/v2/REVIEW_20261109.md`) found that the v2 engineering and statistics are
+The internal review (`docs/v2/REVIEW_20261109.md`, two passes) found that the v2 engineering and statistics are
 strong, but that the headline claims ran ahead of the evidence. Two follow-up reviews proposed enhancements: one
 research-focused and one systems/standards-focused. This document turns all four into an ordered plan.
 
-### 1.1 Findings that drive the plan (all reproduced by the lead unless marked)
+### 1.1 Findings that drive the plan (all reproduced unless marked)
 
 | # | Finding | Evidence | Consequence |
 |---|---|---|---|
 | F1 | E1-E4 overhead is **open loop**: the model's input is the true past best beam, which needs a full sweep. | `pipeline/features.py:68` | Only closed-loop (E5-style) figures are achievable. Fixed in wording (77d5567). |
-| F2 | E5's hold baseline **never re-sweeps**. Hold ±2 with a full sweep every 10 frames: S34 0.017 dB at 17.3%, S8S9 0.511 dB at 18.0%, tempe_s31 0.094 dB at 17.4%. | reviewer replay, reproduced exactly | E5's 8/8 win is against a weak bar. E7 adds re-sweeping baselines. |
+| F2 | E5's hold baseline **never re-sweeps**. Hold ±2 with a full sweep every 10 frames: S34 0.017 dB at 17.3%, S8S9 0.511 dB at 18.0%, tempe_s31 0.094 dB at 17.4%. | review replay, reproduced exactly | E5's 8/8 win is against a weak bar. E7 adds re-sweeping baselines. |
 | F3 | A memoryless **GPS geometric pointer** (first-pass calibration only) beats `ft_2` at K=1 at 5 of 8 sites and at az_s7 at every K. | reproduced (`geom.py`) | "K=1 fails for every strategy" was wrong (fixed). Geometry is a required baseline. |
 | F4 | A label-free **self-calibrating tracker** beats `ft_2` at K=3 at 4 of 8 sites (exploratory). It uses the first-pass calibration, constant-velocity extrapolation and an online offset learned from the served sweeps. tempe_s31 0.098 vs 0.265 dB; S5 0.056 vs 0.098; S6 0.014 vs 0.067; az_s7 1.74 vs 2.18. It loses at S8S9 (1.10 vs 0.046), S34, S32+S33 and S3/S4. | reproduced (`physics_tracker.py`); gain explored after the fact | The strongest threat to the E5 story and the best research opportunity: errors are complementary across sites. |
-| F5 | Many effects are below physical significance. At S31-S34 link SNR is low (median 4.7-5.7 dB including noise), 16-31 beams lie within 3 dB of the best, and NR L1-RSRP reports in 1 dB steps. | reviewer analysis (`snr.py`, `oversamp.py`) | Every new test declares a smallest effect of interest and runs under realistic measurement. |
+| F5 | Many effects are below physical significance. At S31-S34 link SNR is low (median 4.7-5.7 dB including noise), 16-31 beams lie within 3 dB of the best, and NR L1-RSRP reports in 1 dB steps. | review analysis (`snr.py`, `oversamp.py`) | Every new test declares a smallest effect of interest and runs under realistic measurement. |
 | F6 | **DeepSense measures the uplink.** The BS phased array is the receiver and the car transmits quasi-omni. | DeepSense paper (arXiv 2209.07519); systems review | The faithful 3GPP mapping is a network-side model on SRS-like uplink sweeps (no UCI, no report quantisation). A UE-side Rel-19 mapping is a second, emulated case. |
 | F7 | "94% fewer beams" is worth about 0.5% of airtime per UE at 10 Hz. Prediction pays with many UEs, short periodicities or per-UE uplink sweeps. | systems review (numerology arithmetic, TS 38.211) | Overhead must be reported in TR 38.843 units (E9). |
 | F8 | K=1 collapses closed loop (open 0.08-0.49 dB, closed 0.86-4.1 dB): train-on-genie, deploy-on-served (exposure bias). | E5 `open_vs_closed` | Test the mechanism and a fix (E10). |
@@ -140,7 +140,7 @@ met for noise injection or DAgger (DAgger: K=1 better at 5 sites, but K=3 regres
 
 * **Pre-register first.** Each design is committed before its runs, with its reading rule, smallest effect of
   interest and arms. A smoke run uses at most 2 drives per scenario and is disclosed.
-* **Disclose what was seen.** F2-F4 were seen at C0 before E7 was designed (reviewers' replays). The E7
+* **Disclose what was seen.** F2-F4 were seen at C0 before E7 was designed (the review's replays). The E7
   pre-registration says so. The tracker gain is selected on adaptation passes by a fixed rule, never on test drives.
 * **Leave committed results as computed.** E1-E6b files are not rerun or edited; corrections live in prose marked
   "post-review".

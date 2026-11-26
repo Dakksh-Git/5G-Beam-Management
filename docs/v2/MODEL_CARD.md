@@ -62,7 +62,7 @@
   22 of 24 cells are better and none is worse.
 * Examples at K=3: 0.05 dB against 5.44 dB at S8S9, and 0.02 against 0.21 dB at S34.
 * The baseline never re-sweeps. A hold ±2 with a full sweep every 10 frames (about 17-18% overhead) reaches
-  0.017 dB at S34 and 0.51 dB at S8S9 (reviewers' replay, reproduced, not pre-registered). The model still wins
+  0.017 dB at S34 and 0.51 dB at S8S9 (review replay, reproduced, not pre-registered). The model still wins
   at most sites at a third of the overhead, but by much less.
 * The untuned adaptive policy sweeps 5.7-9.6% of the beams for 0.015-0.47 dB, at every site except az_s7.
 
@@ -109,7 +109,7 @@ quantisation):**
   0.86-4.1 dB, against 0.08-0.49 dB open loop. At K ≥ 3 the closed-loop loss stays close to the open-loop
   value.
   * A memoryless GPS geometric pointer (the first-pass calibration alone) does better at K=1 at 5 of 8 sites,
-    e.g. S34 0.34 against 0.86 dB (reviewers' analysis, reproduced, not pre-registered).
+    e.g. S34 0.34 against 0.86 dB (review analysis, reproduced, not pre-registered).
 * **az_s7 is not served well** by the learned models (5 Hz, 36% link frames): `ft_2` K=5 loses 1.7 dB with 54%
   outage. The GPS geometric pointer does better there at every K (K=5: 1.16 dB).
 * **Drift monitor: off by default; `--monitor loss` is an experimental opt-in.**

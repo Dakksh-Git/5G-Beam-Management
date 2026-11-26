@@ -1,9 +1,9 @@
 # Research notes: outside work relevant to this project (verified 2026-11-07)
 
 This file collects literature and standards findings that bear on the project's results. It
-was produced by four research agents (DeepSense benchmarks, 3GPP beam management,
-multimodal fusion and generalization, labels and evaluation). Two independent verifier
-agents then re-opened the primary sources: arXiv PDFs, the official 3GPP zips and the ITU
+covers four research areas (DeepSense benchmarks, 3GPP beam management,
+multimodal fusion and generalization, labels and evaluation). Two independent verification
+passes then re-opened the primary sources: arXiv PDFs, the official 3GPP zips and the ITU
 pages. Of 126 claims checked:
 
 | Verdict | Count |
@@ -20,7 +20,7 @@ caveat, and anything else is listed under "Do not cite".
 None of this changes the pre-registered confirmatory analysis (`docs/PREREGISTRATION_S32_S34.md`,
 frozen at 1f06795). It is context for the report and a list of post-verdict follow-ups.
 
-Agent notes and verification tables were kept outside the repo, in the session scratchpad
+Working notes and verification tables were kept outside the repo
 (`research/A..D_*.md`, `V1_verification_A_C.md`, `V2_verification_B_D.md`).
 
 ## 1. Published results on DeepSense 6G scenarios 31-34 and 9

@@ -1,5 +1,7 @@
 # APPENDICES
 
+The code, documentation and result files are available at https://github.com/Dakksh-Git/5G-Beam-Management. The DeepSense 6G data must be obtained from the dataset's own site under its licence.
+
 ## Appendix A: Dataset Summary (Data Cards)
 
 TAB appdata | DeepSense 6G scenarios used (from the project's data cards). Link frames: best beam at least 3 dB above the scenario noise floor.
@@ -21,19 +23,28 @@ TAB appdata | DeepSense 6G scenarios used (from the project's data cards). Link 
 
 ## Appendix B: Key Code Listings
 
-**B.1 Union ranking (src/beammgmt/v2/deploy/hybrid.py).**
+**B.1 Tracker offset update (src/beammgmt/v2/deploy/tracking.py, abridged).** The union ranking itself is shown in {fig:code}.
 
 ```
-def union_ranking(scores: Arr, centre: float | None, k: int) -> Arr:
-    """The tracker's nearest ceil(k/3) beams first, then the model's
-    ranking without duplicates."""
-    model = np.argsort(-np.asarray(scores, dtype=np.float64),
-                       kind="stable").astype(np.int64)
-    if centre is None or not math.isfinite(centre):
-        return model
-    head = nearest_beams(centre, math.ceil(k / 3), model.size)
-    rest = model[~np.isin(model, head)]
-    return np.concatenate([head, rest])
+def feedback(self, ctx, decision, swept_power):
+    served = int(decision.beams[int(np.argmax(swept_power))])
+    if decision.fallback:        # full sweep: re-anchor the offset
+        d, j = ctx.drive, ctx.j
+        if self.anchor and d.gps_valid[j]:
+            self.offset = served - self.geo.centre(d.pos[j])
+        return
+    if decision.beams.size < 3 or not np.isfinite(self._centre):
+        return
+    db = {int(b): 10.0 * np.log10(max(float(p), 1e-30))
+          for b, p in zip(decision.beams, swept_power, strict=True)}
+    est = float(served)
+    lo, hi = served - 1, served + 1
+    if lo in db and hi in db:   # parabolic sub-beam peak estimate
+        den = db[lo] - 2 * db[served] + db[hi]
+        if den < 0:
+            est = served + 0.5 * (db[lo] - db[hi]) / den
+    # (edge cases of a contiguous sweep omitted)
+    self.offset = (self.offset or 0.0) + self.alpha * (est - self._centre)
 ```
 
 **B.2 Model construction (src/beammgmt/v2/models/zoo.py, abridged).**
@@ -77,7 +88,6 @@ TAB appdocs | Main documents in the repository that hold the full records behind
 | docs/V2_CHARTER.md | v2 charter and rules |
 | docs/v2/experiments/E*.md | Pre-registration and results of each experiment E1–E13 |
 | docs/v2/experiments/ROUND1_interpretation.md, ROUND2_interpretation.md | Reading of the results against the rules |
-| docs/v2/REVIEW_20261109.md | External review and the status of each fix |
 | docs/v2/MODEL_CARD.md, docs/v2/DEPLOYMENT.md | Model card; export, service and Docker |
 | docs/v2/data_cards/ | One data card per scenario |
 | docs/v2/paper/DRAFT_workshop_paper.md | Workshop paper draft |
@@ -87,7 +97,7 @@ TAB appdocs | Main documents in the repository that hold the full records behind
 
 ## Annexure I: PO/PSO Mapping
 
-The mapping uses the programme outcomes named in the institute's report structure. Strength: 3 = high, 2 = medium, 1 = low.
+The mapping uses the programme outcomes as named in the institute's report structure. JIIT's published B.Tech outcomes number them PO1–PO12 (PO8 Ethics, PO9 Individual and team work, PO10 Communication, PO11 Project management and finance, PO12 Life-long learning), while the report structure uses a shorter list in which PO8 is "Individual and Collaboration Team work" in Chapter 1 and "Ethics" in Chapter 6. The chapter boxes follow the report structure exactly; the table below shows both meanings of PO8. Strength: 3 = high, 2 = medium, 1 = low.
 
 TAB pomap | Mapping of project tasks to programme outcomes.
 | PO | Outcome | Project tasks that address it | Level |
@@ -98,15 +108,15 @@ TAB pomap | Mapping of project tasks to programme outcomes.
 | PO5 | Engineering tool usage | PyTorch, ONNX Runtime, FastAPI, Docker, pytest, mypy, MLflow, git (Ch. 3, 4) | 3 |
 | PO6 | The engineer and the world / society | Spectrum and energy relevance, V2I connectivity, secure service, honest limits (Ch. 1, 4, 6) | 2 |
 | PO7 | Environment and sustainability | Airtime and energy reduction; small models; compute limits (Ch. 5, 6) | 2 |
-| PO8 | Ethics; individual and team work | Licence compliance, pre-registration, negative results reported, tool-use disclosure; individual work under supervision (Declaration, Ch. 1, 6) | 3 |
+| PO8 | Ethics; individual and team work | Ethics: licence compliance, pre-registration, negative results reported (Declaration, Ch. 6); individual and team work: individual project under supervision (Ch. 1) | 3 |
 | PO9 | Communication | Report, model card, workshop paper draft, interactive demonstration and viva presentation | 2 |
 | PO10 | Project management and finance | WBS, Gantt chart, risk register, bill of materials and cost–benefit analysis (Ch. 1, 5) | 2 |
 | PO11 | Life-long learning | Self-study of 3GPP Release 18/19, conformal inference, imitation learning; future-work plan (Ch. 2, 6) | 3 |
 
-TAB psomap | Mapping to programme specific outcomes (to be completed with the department's PSO statements).
+TAB psomap | Mapping to the programme specific outcomes of B.Tech Electronics and Communication Engineering (Advanced Communication Technology), JIIT.
 | PSO | Statement | Project tasks that address it | Level |
-| PSO1 | [Department PSO 1] | Wireless communication system analysis and 5G NR beam management | [ ] |
-| PSO2 | [Department PSO 2] | Signal processing and machine learning for communication systems | [ ] |
+| PSO1 | To understand the recent technological developments in the area of communication and signal processing, as well as to develop solutions to associated engineering problems. | 5G-Advanced / 3GPP Release 18 AI/ML beam management studied and a beam-prediction solution developed and evaluated on real 60 GHz data (Ch. 1–5) | 3 |
+| PSO2 | To demonstrate proficiency in the utilization of software and hardware tools for the development of innovative applications needed at a global and societal level. | PyTorch, ONNX Runtime, FastAPI, Docker, pytest and an interactive web demonstration used to build a deployable beam-prediction service (Ch. 3–4) | 3 |
 
 ## Annexure II: Outcome of the Project
 
@@ -132,9 +142,10 @@ TAB outcome | Outcomes.
 
 ## Annexure IV: Team Roles
 
-This was an individual project. All technical work listed below was carried out by the student under the guidance of the supervisor.
+This was an individual project, so the roles of Students B and C do not apply. All technical work listed below was carried out by the student under the guidance of the supervisor.
 
 TAB team | Contributions.
 | Member | Contribution |
-| Student A: [STUDENT NAME] ([ENROLMENT NO.]) | Problem definition and literature survey; data pipelines (DeepMIMO, DeepSense 6G, 13 scenarios); transformer, LSTM and multimodal models; camera cross-fitting, radar and LiDAR inputs; audit and pre-registrations; experiments E1–E13; statistics; closed-loop replay and NR measurement model; ONNX/INT8 export, service, LCM and Docker; tests and documentation; demonstration; paper draft and this report |
-| Supervisor: [SUPERVISOR NAME] | Guidance, review of progress and approval of the synopsis and report |
+| Student A: Dakksh Gupta (23119041) | Problem definition and literature survey; data pipelines (DeepMIMO, DeepSense 6G, 13 scenarios); transformer, LSTM and multimodal models; camera cross-fitting, radar and LiDAR inputs; audit and pre-registrations; experiments E1–E13; statistics; closed-loop replay and NR measurement model; ONNX/INT8 export, service, LCM and Docker; tests and documentation; demonstration; paper draft and this report |
+| Students B and C | Not applicable (individual project) |
+| Supervisor: Prof. Vijay Khare | Guidance, review of progress and approval of the synopsis and report |

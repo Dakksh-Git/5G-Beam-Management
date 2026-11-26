@@ -1,6 +1,6 @@
 """Cross-fitted LiDAR beam *probabilities* as an input (the camera fix, applied to LiDAR).
 
-Handoff 11p: raw polar-BEV LiDAR maps (64 x 128 values per frame) learned inside the
+Earlier result: raw polar-BEV LiDAR maps (64 x 128 values per frame) learned inside the
 sequence model hurt or tie in every pairing on S31. The frozen camera features failed
 the same way, and the fix that worked there (scripts/make_camprob_features.py) was
 stacking: a single-frame classifier turns the high-dimensional input into 64 beam

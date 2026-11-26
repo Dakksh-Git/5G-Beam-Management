@@ -1,4 +1,4 @@
-"""Linear-probe check of the camera-feature shift hypothesis (handoff 2026-09-30 B, section 9).
+"""Linear-probe check of the camera-feature shift hypothesis.
 
 Hypothesis: the per-fold fine-tuned backbone overfits its training frames, so features
 of TRAINING frames are more separable than features of held-out frames. Sequence models

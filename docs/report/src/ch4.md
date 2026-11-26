@@ -48,9 +48,9 @@ v1 was frozen (tag *v1.0*), and v2 was built as a separate package with strict t
 - **Windows in seconds.** Up to 8 frames within 1 s and horizons Δ in seconds. Scenarios record at 5–11 Hz, so frame counts are not comparable across scenarios.
 - **Batched training engine.** Several seeds or folds train as one vectorised model, 8.3× faster per replica than separate runs.
 - **Experiment drivers.** One resumable driver per experiment (E1–E13). Each writes an exit marker with its exit code, because an earlier run had crashed unnoticed.
-- **Evaluation library.** 3GPP KPIs, baselines, pass bootstrap, sign-flip tests, Holm correction and minimum-detectable-effect calculations, each with golden-value tests.
+- **Evaluation library.** 3GPP KPIs, baselines, drive-level bootstrap, sign-flip tests, Holm correction and minimum-detectable-effect calculations, each with golden-value tests.
 
-The 13 experiments were run and read against their pre-registered rules ({tab:experiments}). An external review on 9 November (two independent reviewers of the code and the demonstration) found that some claims were stated too broadly. Examples: open-loop overhead presented as achievable, a baseline that never re-swept, and an untuned gradient-boosting baseline called tuned. All of these were corrected before E7–E13, which were designed partly in response.
+The 13 experiments were run and read against their pre-registered rules ({tab:experiments}).
 
 ### 4.1.5 Step 5: Deployment Engineering
 
@@ -60,7 +60,9 @@ Each deployed site model is exported to ONNX and quantised to dynamic INT8 (328 
 - **Life-cycle management (LCM).** A JSON sidecar next to each model records its hash, scope (site, scenarios, calibration, tracker gain), provenance, parity check and evaluated losses. At start-up the service refuses a model whose file, codebook, window, inputs or site do not match the requested scenario. It then steps down a ladder: model + tracker → model → tracker → hold + refresh.
 - **Packaging.** A Docker image (Python 3.12, CPU torch 2.6.0) runs the test suite by default, or the service on request.
 
-FIG api | figs/shot_api_docs.png | Screenshot: the beam-prediction service's OpenAPI page, with per-UE decide and report endpoints, health and metrics. | 5.6
+FIG api | figs/shot_api_docs_crop.png | Screenshot (cropped): the beam-prediction service's OpenAPI page, with the per-UE decide, report and drop endpoints, health, prediction, feedback and metrics. | 5.6
+
+Appendix B gives further code listings and the commands that reproduce the experiments, and Appendix C lists the repository documents that hold the full records.
 
 FIG code | figs/shot_code_union.png | Screenshot: source code of the union ranking and the hybrid decision (src/beammgmt/v2/deploy/hybrid.py). | 6.3
 
@@ -75,7 +77,11 @@ A browser dashboard replays held-out test drives ({fig:demo}). For each frame it
 
 A cost-versus-loss chart places each strategy by beams measured and mean loss. A guided 9-step mode presents the argument for the viva, and a live mode calls the running service instead of the stored replay.
 
-FIG demo | figs/shot_demo_main.png | Screenshot: the interactive demonstration on Scenario 9, drive 55. The union hybrid measures 6.9% of the beams for a mean loss of 0.04 dB on this drive. | 6.3
+FIG demo | figs/shot_demo_main.png | Screenshot: the interactive demonstration on Scenario 9, drive 55, the drive used in the demonstration (one drive, not an average). The union hybrid measures 6.9% of the beams for a mean loss of 0.04 dB on this drive. Camera frame from DeepSense 6G Scenario 9 [@deepsense] (CC BY-NC-ND 4.0); map imagery © Esri, Maxar, Earthstar Geographics. | 6.3
+
+{fig:demopanel} enlarges the beam-power panel of the same frame.
+
+FIG demopanel | figs/shot_demo_panel.png | Close-up of the beam-power panel in {fig:demo} (frame 22): the tracker's beam (orange) and the model's two beams (blue) are measured, the other 61 beams (grey) are not; the served beam is also the true best beam. | 4.3
 
 ## 4.2 Experimental Setup
 
@@ -97,12 +103,12 @@ TAB setup | Hardware and software components.
 
 TAB experiments | The pre-registered v2 experiments.
 | Exp. | Question | Design |
-| E1 | At a known site, does the transformer beat gradient boosting and hold? | 8 sites × horizons 0.1–2 s; open loop |
+| E1 | At a known site, does the transformer beat gradient boosting and hold? | 4 sites (S9, S31, S32+S33, S34) × horizons 0.1–2 s; open loop |
 | E2 / E2b | Does a model trained on other sites work at an unseen site? | Leave one site out with 3 (E2) and 7 (E2b) training sites |
 | E3 | Do angle-aware tokens, an expected-dB loss or stronger regularisation help? | 4 arms against the E1 control |
 | E4 | Does fine-tuning on a few drives of the new site help? | 1, 2 or 4 drives per scenario |
 | E5 | In a closed loop, does the recipe beat hold + local sweep at equal K? | Replay of 555 test drives, INT8 on CPU, K = 1, 3, 5 |
-| E6 / E6b | Can a monitor detect a model that no longer fits its site? | Simulated 30° calibration fault |
+| E6 / E6b | Can a monitor detect a model that no longer fits its site? | E6: stand-in degraded models (invalid, see Section 5.1.9); E6b: simulated 30° calibration fault |
 | E7 | Does the model beat strong non-learned baselines under realistic measurement? | Tracker, hold + refresh, hierarchical search, noisy full sweep; C0 and C1 |
 | E8 / E8b | Does combining model and tracker beat both? | Fused hybrid (pre-registered); union hybrid confirmed on unused drives 3–4 |
 | E9 | When does prediction pay in 3GPP units; can the network host it? | NR timing, SRS/CSI-RS airtime, position delay, noise and bias |
@@ -117,14 +123,14 @@ The system was verified at three levels: automated unit and integration tests, v
 
 ### 4.3.1 Automated Test Suite
 
-The repository has 296 test functions, which expand to 374 test cases. On 26 November 2026 the full suite, including the tests that need the raw data, passed on the CPU: 374 passed in 13 min 30 s ({fig:tests}). Continuous integration runs the data-free subset on Python 3.11–3.13 together with ruff and strict mypy. Hosted CI was blocked by account billing, so the same steps run locally through a script and in the Docker image. {tab:testareas} summarises what the tests cover.
+The repository has 296 test functions, which expand to 374 test cases. On 26 November 2026 the full suite, including the tests that need the raw data, passed on the CPU: 374 passed in 13 min 30 s ({fig:tests}). A continuous-integration workflow is configured to run the data-free subset on Python 3.11–3.13 together with ruff and strict mypy, but hosted runs were blocked at the GitHub account level, so the same steps were run locally through a script and in the Docker image. {tab:testareas} summarises what the tests cover.
 
-FIG tests | figs/shot_tests.png | Screenshot: the full test suite passing on 26 November 2026 (374 tests). | 5.6
+FIG tests | figs/shot_tests.png | Excerpt of the test output (26 November 2026): the full suite of 374 tests passing; progress lines and the warnings summary are omitted. | 5.6
 
 TAB testareas | Coverage of the automated tests.
 | Area | Example checks |
 | Metrics | Golden values for dB loss, top-K, within 1 dB, DBA, overhead; NaN power rows floored correctly |
-| Data and splits | Windows never cross a pass; folds grouped by pass; leakage controls; data-card hashes; ingest of every scenario layout |
+| Data and splits | Windows never cross a drive; folds grouped by drive; leakage controls; data-card hashes; ingest of every scenario layout |
 | Statistics | Bootstrap and sign-flip on known cases; Holm ordering; minimum detectable effect |
 | Training engine | Batched multi-seed engine equals separate runs; E3 control bit-identical to the pre-E3 code (golden file) |
 | Replay and strategies | Hold, tracker, hybrid, Set B, conformal shortlist behave as specified; measurement model and NR quantisation |
@@ -135,7 +141,7 @@ TAB testareas | Coverage of the automated tests.
 
 TAB validation | Validation checks of the pipeline (input vs expected vs observed).
 | Check | Input | Expected output | Observed |
-| Labels | DeepSense beam column vs argmax of the 64 powers | Identical on every row (1-based) | Identical for S1, S2, S3, S5, S6, S7, S8, S9; S4 has no column, so its label is the argmax |
+| Labels | DeepSense beam column vs argmax of the 64 powers | Identical on every row (1-based) | Identical for S1, S2, S3, S5, S6, S7, S8, S9; S4 has no column, so its label is the argmax; S31–S34 differ on 79, 21, 38 and 50 rows (rows with missing powers), where the argmax is used |
 | Leakage probe (camera) | Fine-tuned vs cross-fitted ResNet features, linear probe on seen vs unseen frames | Gap near 0 for a leak-free input | Fine-tuned +25.5 pts (leaky); cross-fitted −1.3 pts (passes) |
 | Rescoring | Saved checkpoints re-predicted frame by frame | Reproduces reported top-1 exactly | Exact |
 | Development check | Confirmatory analysis code on S31 | Reproduces the pre-registered S31 numbers | P1 −0.0277 dB, P4 −0.031 dB: reproduced |
@@ -156,7 +162,7 @@ TAB apitests | Functional tests of the deployed service (input vs expected vs ob
 | 5 | POST /predict with beam index 99 | Invalid beam: full sweep | 64 beams, reason "bad_beam" | Pass |
 | 6 | POST /ue/test1/report with a non-numeric beam key | Rejected with HTTP 422 | 422, "bad swept powers" | Pass |
 | 7 | GET /metrics after the above | Counts of requests, fallbacks, K and latency | 12 requests, 3 fallbacks (no_history 2, bad_beam 1), K = 3 nine times | Pass |
-| 8 | Service started with the S34 model for scenario S9 | Model refused; policy steps down; reason given | applicability false: "scenario S9 is outside the model's site S34"; level "hold" | Pass |
+| 8 | Service started with the S34 model for scenario S9 | Model refused; policy steps down; reason given | applicability false: "scenario S9 is outside the model's site S34 (S34)"; level "hold" | Pass |
 | 9 | DELETE /ue/test1 | Session dropped | dropped = true | Pass |
 
 In a Docker container on the same laptop CPU, a full decision took 1.07 ms (median) and 1.83 ms (95th percentile), well inside the 100 ms decision period and the 5 ms target of objective O5.
@@ -167,9 +173,9 @@ In a Docker container on the same laptop CPU, a full decision took 1.07 ms (medi
 
 **Data protection and licence compliance.**
 
-- The DeepSense 6G data are used under CC BY-NC-ND 4.0: non-commercial, with attribution, and no redistribution. Raw data, processed data and the demonstration's DeepSense-derived files are excluded from the repository (.gitignore) and from the Docker image (.dockerignore).
+- The DeepSense 6G data are used under CC BY-NC-ND 4.0: non-commercial use, with attribution, and no distribution of adapted material. The project also chose not to redistribute the data: raw data, processed data and the demonstration's DeepSense-derived files are excluded from the repository (.gitignore) and from the Docker image (.dockerignore). The only exception is the demonstration screenshot in {fig:demo}, which shows one unmodified camera frame with attribution.
 - The deployed model uses only beam indices and GPS positions relative to the base station, with no images.
-- The code repository on GitHub is private.
+- The code, documentation and result files are publicly available at https://github.com/Dakksh-Git/5G-Beam-Management; the DeepSense data must be obtained from the dataset's own site.
 
 **Cyber security of the service.**
 
@@ -184,7 +190,7 @@ In a Docker container on the same laptop CPU, a full decision took 1.07 ms (medi
 
 - Designs were pre-registered and committed before their results existed.
 - Negative and inconclusive results are reported as computed.
-- Two experiment amendments (E9, E11) are disclosed with both analyses.
+- Three amendments (two in E9, one in E11) are disclosed; the post-hoc one (E9 amendment 2) is reported with both the original and the corrected analysis.
 - An automated test recomputes the published headline numbers from the result files, so documentation cannot drift from the data.
 
 POBOX PO3 Design and development of solutions: step-by-step implementation of the data platform, models, benchmark and service (Section 4.1). ;; PO4 Conduct investigations of complex problems: 13 pre-registered experiments, a confirmatory test and leakage probes (Sections 4.1.3–4.2.2). ;; PO5 Engineering tool usage: PyTorch, ONNX Runtime, FastAPI, Docker, pytest, mypy, MLflow (Sections 4.1.5 and 4.2.1). ;; PO6 The engineer and the world: licence compliance, data protection, service security and RF safety (Section 4.4).

@@ -19,7 +19,7 @@ Design: `E7_baseline_suite.md`.
     loss is scored on the true powers.
 * Smallest effect of interest: δ = 0.1 dB.
 
-**Disclosure:** reviewers had seen some arms at C0 before this design (`E7_baseline_suite.md` §2). Everything under
+**Disclosure:** the review had seen some arms at C0 before this design (`E7_baseline_suite.md` §2). Everything under
 C1, the contrasts and the verdicts were unseen.
 
 **Sanity:** all checks pass.

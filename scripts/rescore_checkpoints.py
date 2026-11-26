@@ -2,7 +2,7 @@
 
 Why: Scenario 31 power vectors have NaN beams (set to 0 by the loader), so a top-1 pick on
 one of them gives 10*log10(max/0) = inf, and results.jsonl (means only) cannot be repaired.
-S31 is also low-SNR (handoff section 10): "within 1 dB" is nearly automatic when the whole
+S31 is also low-SNR: "within 1 dB" is nearly automatic when the whole
 vector sits on the noise floor, so metrics must also be reported on link-present frames.
 
 For every (config, horizon, fold, seed) checkpoint `<label>_h<h>_f<fold>_s<seed>_last.pt`

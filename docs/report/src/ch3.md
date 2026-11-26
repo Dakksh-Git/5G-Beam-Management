@@ -32,14 +32,16 @@ This approach followed an internal audit on 6 November 2026, which found that th
 
 {fig:arch} shows the system in four layers.
 
-- **Data layer.** A registry holds one record per scenario: file hashes, the base-station site, the noise floor and the link fraction ({fig:dataset}). Windows of up to 8 frames within 1 s are cut inside a drive pass only.
+- **Data layer.** A registry holds one record per scenario: file hashes, the base-station site, the noise floor and the link fraction ({fig:dataset}). Windows of up to 8 frames within 1 s are cut inside a drive only.
 - **Learning layer.** The transformer, the baselines and the training engine. The engine trains several seeds as one batched model (8.3× throughput per replica).
 - **Evaluation layer.** The closed-loop replay, the 3GPP KPIs and the statistics.
 - **Deployment layer.** ONNX/INT8 export, per-UE sessions, a FastAPI service and the demonstration.
 
 FIG arch | figs/fig_architecture.png | System architecture of the beam-management pipeline. | 6.3
 
-FIG dataset | figs/fig_dataset.png | The DeepSense 6G scenarios used: frames, drive passes and share of frames with a usable link, coloured by base-station site (from the data cards). | 6.3
+FIG dataset | figs/fig_dataset.png | The DeepSense 6G scenarios used: frames, drives and share of frames with a usable link, coloured by base-station site (from the data cards). | 6.3
+
+Appendix A lists the per-scenario counts and rates.
 
 **Sites.** Two scenarios belong to the same site when their base-station GPS fixes are within 15 m. This gives 8 sites:
 
@@ -66,25 +68,25 @@ The predictor ({fig:model}) is a transformer encoder [@vaswani] over two token s
 
 Each token gets a sinusoidal time encoding and a learned modality embedding. A learned [CLS] token is prepended, and three pre-LayerNorm encoder layers (4 heads, width 64, feed-forward 256, GELU, dropout 0.1) attend across both time and modality. A linear head on the [CLS] output gives 64 logits for the frame Δ seconds ahead (Δ = 0.1 s in deployment). The model has 164,032 parameters.
 
-FIG model | figs/fig_transformer.png | The transformer beam predictor (tf_beam_gps): served-beam and GPS tokens, shared self-attention, 64 beam logits. | 6.3
+FIG model | figs/fig_transformer.png | The transformer beam predictor (code name tf_beam_gps): served-beam and GPS tokens, shared self-attention, 64 beam logits. | 6.3
 
-**Training.** The model is trained with cross-entropy against the measured best beam, using AdamW (learning rate 10⁻³, weight decay 10⁻⁴), a cosine schedule, batch 128, gradient clipping at 1 and three seeds. The epoch budget (5, 10, 20, 40 or 80 epochs) is chosen by the loss on an inner 15% of the training passes, so the test data never influence it. A site model is trained on the other seven sites (leave one site out). It is then adapted to its own site in three steps:
+**Training.** The model is trained with cross-entropy against the measured best beam, using AdamW (learning rate 10⁻³, weight decay 10⁻⁴), a cosine schedule, batch 128, gradient clipping at 1 and three seeds. The epoch budget (5, 10, 20, 40 or 80 epochs) is chosen by the loss on an inner 15% of the training drives, so the test data never influence it. A site model is trained on the other seven sites (leave one site out). It is then adapted to its own site in three steps:
 
 1) calibrate the GPS bearing-to-beam map on the first drive of each scenario;
 2) rotate positions to that boresight;
 3) fine-tune on the first two drives of each scenario, called A₂ (learning rate 10⁻⁴, 200 steps).
 
-This recipe is called *ft_2*. The early phase also used an LSTM [@lstm] baseline with identical inputs, and camera (ResNet-18 [@resnet]), radar and LiDAR encoders. These are described in Chapter 4.
+The model adapted this way is called the **fine-tuned model** in this report (code name ft_2, for two adaptation drives). The early phase also used an LSTM [@lstm] baseline with identical inputs, and camera (ResNet-18 [@resnet]), radar and LiDAR encoders. These are described in Chapter 4.
 
 ### 3.2.4 Strategies Compared
 
 Every strategy chooses K beams per frame using only information available before that frame:
 
 - **Hold ±n:** sweep the last served beam and its *n* neighbours on each side. With "+ refresh R", it also does a full sweep every R frames.
-- **GPS geometric pointer:** the beam predicted by the first-pass calibration from the extrapolated position, with no learning.
-- **Self-calibrating GPS tracker:** the geometric pointer plus an offset learned online from the peak of each observed sweep ({eq:tracker}). The offset gain is chosen per scenario from {0.1, 0.3, 0.6, 1.0} on A₂.
-- **ft_2:K:** the fine-tuned model's top K beams.
-- **Union hybrid (hybu:K):** the tracker's nearest ⌈K/3⌉ beams first, then the model's ranking without duplicates ({fig:union}). For K = 3 this is one tracker beam plus the model's top 2. The combination itself has no parameters, so it cannot overfit.
+- **GPS geometric pointer:** the beam predicted by the first-drive calibration from the newest GPS fix (no extrapolation, no memory and no learning).
+- **Self-calibrating GPS tracker:** the same calibration applied to a constant-velocity extrapolation of the position, plus an offset learned online from each observed sweep ({eq:tracker}). The offset gain is chosen per scenario from {0.1, 0.3, 0.6, 1.0} on A₂.
+- **Fine-tuned model (ft_2:K):** the fine-tuned model's top K beams.
+- **Union hybrid (code name hybu:K):** the tracker's nearest ⌈K/3⌉ beams first, then the model's ranking without duplicates ({fig:union}). For K = 3 this is one tracker beam plus the model's top 2. The combination itself has no parameters, so it cannot overfit.
 - **Fused hybrid:** the model's log-probabilities plus a Gaussian prior (σ = 2 beams) around the tracker beam. This was the pre-registered hybrid of E8.
 - **Set-B prediction (BM-Case2 with a fixed Set B):** every frame measures a fixed Set B (every 8th or every 4th beam) plus K beams predicted from GPS and the observed Set-B powers of the last 8 frames (E13).
 - **ACI shortlist:** a conformal set whose size adapts to keep a target coverage (E11, Section 3.3).
@@ -92,7 +94,7 @@ Every strategy chooses K beams per frame using only information available before
 
 FIG union | figs/fig_union.png | The union hybrid: one geometric beam from the self-calibrating tracker plus the learned model's top two. | 6.0
 
-**Algorithm 1: union hybrid decision for one UE at frame *j*.**
+**Algorithm 1: union hybrid decision for one UE at frame *t*.**
 
 1) If there is no history or the inputs fail validation (stale GPS, invalid beam index), return a full sweep of 64 beams.
 2) Build the model input from the last ≤ 8 served beams and GPS fixes; compute the 64 scores.
@@ -103,10 +105,12 @@ FIG union | figs/fig_union.png | The union hybrid: one geometric beam from the s
 
 ### 3.2.5 Closed-Loop Replay
 
-{fig:loop} shows how strategies are evaluated. The recorded drive is replayed frame by frame. At frame *j* the strategy sees GPS fixes and its own served beams up to *j* − 1. It chooses K beams, the replay returns their *observed* powers, and the strategy serves the strongest observed beam. The loss is scored on the *true* powers. Two measurement conditions are used:
+{fig:loop} shows how strategies are evaluated. The recorded drive is replayed frame by frame. At frame *t* the strategy sees GPS fixes and its own served beams up to *t* − 1. It chooses K beams, the replay returns their *observed* powers, and the strategy serves the strongest observed beam. The loss is scored on the *true* powers. Two measurement conditions are used:
 
 - **C0:** exact powers.
 - **C1:** Gaussian error of 1 dB per beam plus NR L1-RSRP report quantisation.
+
+DeepSense measures the beams at the base station's receiver, whereas L1-RSRP reporting is a UE procedure. C1 therefore uses the NR report's resolution as a representative measurement resolution for whichever side measures, not as a literal signalling path; experiment E9 (Section 5.1.8) treats the network-side uplink case separately.
 
 Each strategy starts a drive with a full sweep. Learned arms are averaged over three seeds per frame. The served beam is fed back, so a model that makes a mistake sees that mistake in its next input. Feeding the model the true past best beams instead gives an *open-loop* (genie) result, which can only be an upper bound.
 
@@ -118,7 +122,7 @@ FIG loop | figs/fig_closed_loop.png | Closed-loop replay used to evaluate every 
 
 - A₂, the first two drives of each scenario, for calibration and fine-tuning;
 - drives 3–4, kept unused for a later confirmation (E8b);
-- all later drives (555 over the 8 sites) as test drives.
+- all later drives as test drives; 555 of them (over the 8 sites) enter the statistics.
 
 The primary metric is the mean dB loss on *link frames*, those whose best beam is at least 3 dB above the scenario's noise floor. On the other frames the best-beam label is close to random.
 
@@ -126,7 +130,7 @@ FIG protocol | figs/fig_protocol.png | Evaluation protocol: leave one site out, 
 
 ## 3.3 Modelling
 
-**Received power and codebook.** For a base-station array with steering vector **a**(θ) and beamforming vector **w**~b~ of beam *b*, the received power at frame *t* is given by {eq:power}, where **h**~t~ is the channel. DeepSense measures *P*~t~(*b*) directly for all 64 beams of a 16-element array whose codebook covers about 90°, so the codebook is about 4× over-sampled [@deepsense]. On Scenario 9, the median frame has 4 beams within 1 dB of the best ({fig:beamwidth}).
+**Received power and codebook.** For a base-station array with beamforming vector **w**~b~ of beam *b*, the received power at frame *t* is given by {eq:power}, where **h**~t~ is the channel. DeepSense measures *P*~t~(*b*) directly for all 64 beams. For Scenarios 31–34 the array has 16 elements and the codebook covers about 90°, so it is about 4× over-sampled [@deepsense]. On Scenario 9, the median frame has 4 beams (the best and 3 others) within 1 dB of the best ({fig:beamwidth}).
 
 EQ power | P_t(b) = \left| \mathbf{w}_b^{H} \mathbf{h}_t \right|^2 , \quad b^\star_t = \mathrm{arg\,max}_{b \in \{1,\dots,64\}} P_t(b)
 
@@ -144,9 +148,9 @@ EQ overhead | \text{saved} = 1 - \frac{K}{64}
 
 EQ topk | \mathrm{Acc}_K = \frac{1}{N}\sum_{t=1}^{N} \mathbf{1}\left[ b^\star_t \in S_t^{(K)} \right], \qquad R_{1\,\mathrm{dB}} = \frac{1}{N}\sum_{t=1}^{N} \mathbf{1}\left[ L_t \le 1 \right]
 
-**Distance-based accuracy.** Used in the early phase for comparability with the ITU challenge [@challenge], with Δ = 5 beams:
+**Distance-based accuracy.** Used in the early phase for comparability with the ITU challenge [@challenge], with a tolerance of *D* = 5 beams and top-*m* sets for *m* = 1, 2, 3:
 
-EQ dba | \mathrm{DBA} = \frac{1}{3}\sum_{K=1}^{3} \left( 1 - \frac{1}{N}\sum_{n=1}^{N} \mathrm{min}_{k \le K} \mathrm{min}\left( \frac{|\hat{y}_{n,k} - y_n|}{\Delta}, 1 \right) \right)
+EQ dba | \mathrm{DBA} = \frac{1}{3}\sum_{m=1}^{3} \left( 1 - \frac{1}{N}\sum_{n=1}^{N} \mathrm{min}_{k \le m} \mathrm{min}\left( \frac{|\hat{y}_{n,k} - y_n|}{D}, 1 \right) \right)
 
 **Link frames.** A frame is scored if {eq:link} holds, where the noise floor *F* of a scenario is the median over frames of each frame's 10th-percentile beam power:
 
@@ -160,23 +164,28 @@ The model is trained with cross-entropy on the logits *z*~t~ for the target fram
 
 EQ ce | \mathcal{L}_{\mathrm{CE}} = -\log \frac{e^{z_t(b^\star_{t+\Delta})}}{\sum_{b=1}^{64} e^{z_t(b)}}
 
-**Self-calibrating tracker.** The first drive gives the calibration *a*, *b*, θ (fitted by least squares on link frames), where β is the bearing of the extrapolated position. After each sweep, the offset *o* moves towards the peak beam *b*~peak~ of the observed powers with gain α:
+**Self-calibrating tracker.** The beam index follows the bearing β of the vehicle from the base station through a sine law. The slope is fixed by the codebook (*a* = 45.3), and the boresight θ and intercept *d* are fitted by least squares on the link frames of the first drive. The tracker evaluates this law at a constant-velocity extrapolation of the position and adds an online offset *o*. A full sweep re-anchors the offset to the observed best beam; after any other sweep of at least 3 beams, the offset moves with gain *g* towards a sub-beam estimate of the peak, *b̃*~peak~, from a parabolic fit around the served beam:
 
-EQ tracker | c_t = a \sin(\beta_t - \theta) + b + o_t , \qquad o_{t+1} = o_t + \alpha \left( b_{\mathrm{peak},t} - c_t \right)
+EQ tracker | c_t = a \cdot \sin\left(\beta_t - \theta\right) + d + o_t , \qquad o_{t+1} = o_t + g \left( \tilde{b}_{\mathrm{peak},t} - c_t \right)
 
 **Measurement model C1.** Each swept beam is observed with Gaussian error and then quantised as an NR L1-RSRP report: the strongest in 1 dB steps, the others as differences in 2 dB steps, within a 30 dB range:
 
 EQ meas | \tilde{P}_t(b)\,[\mathrm{dB}] = \mathcal{Q}\left( P_t(b)\,[\mathrm{dB}] + \epsilon_{t,b} \right), \quad \epsilon_{t,b} \sim \mathcal{N}(0, 1\ \mathrm{dB}^2)
 
-**Adaptive conformal shortlist.** The score of a frame is 1 minus the largest predicted probability among the beams within 1 dB of the best. The shortlist contains every beam whose score is below the (1 − α~t~) quantile of calibration scores. On audit frames (a full sweep every 20 frames) the miscoverage target is updated with step γ = 0.05 [@gibbs]:
+**Adaptive conformal shortlist.** The non-conformity score of a calibration frame is 1 minus the largest predicted probability among the beams within 1 dB of the best. Let *q*(α~t~) be the ⌈(*n* + 1)(1 − α~t~)⌉-th smallest of the *n* calibration scores, computed on drives 3–4 in a K = 1 closed loop. The shortlist contains every beam whose predicted probability *p*~b~ is at least 1 − *q*(α~t~). On audit frames (a full sweep every 20 frames) the working level α~t~ is moved towards the fixed target miscoverage α^∗^, where err~t~ is 1 if the observed audit sweep's best beam was not covered and 0 otherwise, with step γ = 0.05 [@gibbs]:
 
-EQ aci | \alpha_{t+1} = \alpha_t + \gamma \left( \alpha - \mathrm{err}_t \right)
+EQ aci | \alpha_{t+1} = \alpha_t + \gamma \left( \alpha^{\ast} - \mathrm{err}_t \right)
 
 **Airtime in 3GPP units.** In FR2 with numerology μ = 3 (120 kHz subcarrier spacing) there are 8 slots of 14 symbols per millisecond, i.e. 112 symbols per ms. With one symbol per receive beam, a set of K̄ beams on average swept every *P* ms occupies the airtime share in {eq:airtime}. A full sweep (K̄ = 64) every 100 ms gives 64 / 11 200 = 0.57%. The union hybrid at K = 3 (K̄ = 3.97 including its fallback sweeps) gives 0.035%.
 
 EQ airtime | \eta = \frac{\bar{K}}{112\,P}
 
-**Statistics.** For two strategies A and B, the per-frame difference *d*~t~ = *L*~t~^A^ − *L*~t~^B^ is averaged over seeds and frames. The 95% confidence interval is a bootstrap over whole drives (5,000 resamples), and the p-value a sign-flip permutation over drives. Within each pre-registered family of *m* tests, Holm's procedure compares the *i*-th smallest p-value with α / (*m* − *i* + 1). A result is called "better (practical)" if the whole interval lies below −δ with δ = 0.1 dB, "equivalent" if it lies within ±δ, and "unresolved" otherwise.
+**Statistics.** For two strategies A and B, the per-frame difference *L*~t~^A^ − *L*~t~^B^ is averaged over seeds and frames. The 95% confidence interval is a bootstrap over whole drives (10,000 resamples in the v1 confirmatory test, 5,000 in v2), and the p-value a sign-flip permutation over drives. Within each pre-registered family of *M* tests, Holm's procedure compares the *i*-th smallest p-value with 0.05 / (*M* − *i* + 1). The verdict labels, with δ = 0.1 dB, are:
+
+- **From E7 on:** "better (practical)" means Holm-significant, with the Bonferroni-adjusted interval entirely below −δ; "better (< δ)" means Holm-significant but not beyond δ; "equivalent" means the adjusted interval lies inside ±δ; "worse (practical)" and "worse (< δ)" are defined symmetrically; anything else is "unresolved".
+- **E1–E6:** "win" or "loss" by Holm significance, "tie" when the minimum detectable effect is at most 0.01 dB, otherwise "unresolved".
+- **E8b:** "not worse" means the adjusted upper bound is below +δ.
+- **v1 confirmatory test:** an equivalence margin of ±10% of the baseline's mean loss.
 
 ## 3.4 Tool and Technique Selection
 
@@ -186,14 +195,13 @@ TAB tools | Tools and techniques, and why each was chosen.
 | Choice | Alternatives considered | Reason |
 | DeepSense 6G real measurements | Ray-traced DeepMIMO only; paid DataPort datasets | Real 60 GHz powers of all 64 beams with synchronised GPS across 13 scenarios and 8 sites; free for research. DeepMIMO was too easy (persistence 67.7% top-1). Paid data not affordable |
 | Transformer encoder | LSTM, GRU, gradient boosting, LLM backbones | Handles short mixed-modality sequences with one attention stack. Matched the LSTM on beam history and was ahead on sensing inputs at 5 steps; small (164 k parameters) |
-| Leave-one-site-out + 2-pass fine-tune | Random or per-scenario splits | Measures deployment to a new site with a realistic labelling budget; random splits leak |
+| Leave-one-site-out + 2-drive fine-tune | Random or per-scenario splits | Measures deployment to a new site with a realistic labelling budget; random splits leak |
 | Closed-loop replay with NR measurement model | Open-loop accuracy only | Only the closed loop measures achievable overhead and exposes exposure bias |
-| Pass bootstrap, Holm correction, δ = 0.1 dB | Fold standard error, uncorrected p-values | Drives are the independent units; many tests per family; a practical threshold separates real from trivial differences |
+| Drive-level bootstrap, Holm correction, δ = 0.1 dB | Fold standard error, uncorrected p-values | Drives are the independent units; many tests per family; a practical threshold separates real from trivial differences |
 | Python 3.13, PyTorch 2.6 [@pytorch], NumPy, SciPy | TensorFlow, MATLAB | Ecosystem, GPU support on the laptop. Torch is pinned to 2.6.0 because newer versions change the numerics of the committed results |
 | ONNX Runtime with dynamic INT8 | TorchScript, FP32 | 328 KB model, about 0.3 ms per CPU inference, framework-independent serving |
 | FastAPI service, Docker | Flask, bare scripts | Typed requests with automatic validation, OpenAPI page, reproducible container |
 | pytest, ruff, strict mypy, MLflow | Manual checks | 296 test functions including golden values for every metric, and tests that recompute the headline claims; experiment tracking |
 | Hardware: laptop, Intel Core i5-12450HX (8 cores), NVIDIA RTX 4060 Laptop GPU (8 GB), 24 GB RAM, Windows 11 | Cloud GPUs | Available at no cost; models small enough to train locally |
-| AI-assisted development (Claude Code) | Manual coding only | Used for code generation, review and drafting under the student's direction. Every number in this report comes from committed result files and is re-checked by the test suite |
 
 POBOX PO3 Design and development of solutions: constraints listed and turned into design decisions; system architecture, predictive model, union hybrid algorithm and closed-loop evaluation designed (Sections 3.1–3.2). ;; PO5 Engineering tool usage: modelling equations for power, loss, overhead, KPIs, attention, tracker, measurement and airtime (Section 3.3); justified choice of datasets, frameworks, statistics and deployment tools (Section 3.4).

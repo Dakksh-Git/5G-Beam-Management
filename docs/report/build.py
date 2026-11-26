@@ -302,6 +302,7 @@ def add_field(par, instr, placeholder=""):
 
 def omml(tex: str):
     mml = latex2mathml.converter.convert(tex, display="block")
+    mml = mml.replace("<mover>", "<mover accent=\"true\">").replace("&#x0007E;", "&#x002DC;")  # true accent: centred tilde
     om = MML2OMML(etree.fromstring(mml.encode("utf-8")))
     return parse_xml(etree.tostring(om.getroot()))
 
@@ -460,6 +461,9 @@ def add_table(doc, rows, widths=None, header=True, font=10, borders=True, bold_f
         th = OxmlElement("w:tblHeader")
         th.set(qn("w:val"), "true")
         trPr.append(th)
+    if sum(widths) > TEXT_W:  # minimum widths overflowed: scale everything to the text width
+        f = TEXT_W / sum(widths)
+        widths = [w * f for w in widths]
     # fixed layout at the full text width (otherwise Word autofits to the content)
     t.autofit = False
     tblPr = t._tbl.tblPr
@@ -538,7 +542,7 @@ def render(doc, kind, payload, ctx):
     elif kind == "tab":
         tid, cap, rows = payload
         caption(doc, "Table Caption", f"Table {labels['tab:' + tid]}", cap)
-        add_table(doc, rows)
+        add_table(doc, rows, font=9 if len(rows[0]) >= 7 else 10)
         sp = doc.add_paragraph()
         para_fmt(sp, after=4, spacing=1.0)
     elif kind == "eq":
@@ -585,17 +589,14 @@ def render(doc, kind, payload, ctx):
         set_cell_shading(cell, "EEF3FA")
         set_cell_margins(cell, 100, 100, 140, 140)
         fix_width(t, [TEXT_W])
-        cs = OxmlElement("w:cantSplit")
-        cs.set(qn("w:val"), "true")
-        t.rows[0]._tr.get_or_add_trPr().append(cs)
         p = cell.paragraphs[0]
-        para_fmt(p, after=4, spacing=1.15)
-        add_runs(p, "**Mapped Programme Outcomes (POs)**", size=11.5)
+        para_fmt(p, after=4, spacing=1.15, keep_next=True)
+        add_runs(p, "**Mapped Programme Outcomes (POs)**", size=12)
         for item in payload:
             m = re.match(r"^(PO\d+)\s+([^:]+):\s*(.*)$", item)
             p = cell.add_paragraph()
             para_fmt(p, align=WD_ALIGN_PARAGRAPH.JUSTIFY, after=3, spacing=1.15)
-            add_runs(p, f"**{m.group(1)} – {m.group(2)}:** {m.group(3)}", size=11)
+            add_runs(p, f"**{m.group(1)} – {m.group(2)}:** {m.group(3)}", size=12)
     elif kind == "sign":
         p = doc.add_paragraph()
         para_fmt(p, align=WD_ALIGN_PARAGRAPH.RIGHT, before=36, after=0, spacing=1.15)
@@ -626,7 +627,7 @@ def cover(doc, inner=False):
     tblPr.append(borders)
     trPr = t.rows[0]._tr.get_or_add_trPr()
     h = OxmlElement("w:trHeight")
-    h.set(qn("w:val"), str(int(9.3 * 1440)))
+    h.set(qn("w:val"), str(int(8.9 * 1440)))
     h.set(qn("w:hRule"), "exact")
     trPr.append(h)
 
@@ -636,11 +637,11 @@ def cover(doc, inner=False):
         add_runs(p, text, size=size, bold=bold)
         return p
 
-    line(TITLE, 16, True, before=30, after=30, first=True)
+    line(TITLE, 16, True, before=20, after=24, first=True)
     det = cell.add_table(rows=3, cols=2)
     det.alignment = WD_TABLE_ALIGNMENT.CENTER
-    for i, (a, b) in enumerate((("Enrol. No.", "[ENROLMENT NO.]"), ("Name of Student", "[STUDENT NAME]"),
-                                ("Name of Supervisor", "[SUPERVISOR NAME]"))):
+    for i, (a, b) in enumerate((("Enrol. No.", "23119041"), ("Name of Student", "Dakksh Gupta"),
+                                ("Name of Supervisor", "Prof. Vijay Khare"))):
         for j, txt in enumerate((a, f":  {b}")):
             c = det.cell(i, j)
             c.width = Inches(1.9 if j == 0 else 2.6)
@@ -648,12 +649,13 @@ def cover(doc, inner=False):
             para_fmt(p, after=4, spacing=1.15)
             add_runs(p, txt, size=12.5, bold=(j == 0))
     logo = cell.add_paragraph()
-    para_fmt(logo, align=WD_ALIGN_PARAGRAPH.CENTER, before=34, after=4, spacing=1.0)
-    add_runs(logo, "[UNIVERSITY LOGO]", size=11, color="808080")
-    line("November – 2026", 12.5, before=8, after=26)
-    line("Submitted in partial fulfillment of the Degree of", 12.5)
-    line("Bachelor of Technology", 13.5, True, after=26)
-    line("DEPARTMENT OF [ELECTRONICS AND COMMUNICATION ENGINEERING]", 12.5, True)
+    para_fmt(logo, align=WD_ALIGN_PARAGRAPH.CENTER, before=24, after=4, spacing=1.0)
+    logo.add_run().add_picture(str(ROOT / "figs" / "jiit_logo.jpg"), height=Inches(1.45))
+    line("November – 2026", 12.5, before=6, after=20)
+    line("Submitted in partial fulfilment of the Degree of", 12.5)
+    line("Bachelor of Technology", 13.5, True)
+    line("in Electronics and Communication Engineering (Advanced Communication Technology)", 12, after=22)
+    line("DEPARTMENT OF ELECTRONICS & COMMUNICATION ENGINEERING", 12.5, True)
     line("JAYPEE INSTITUTE OF INFORMATION TECHNOLOGY, NOIDA", 12.5, True)
 
 
@@ -666,14 +668,15 @@ def build(out: Path):
     # cover (no page number) and inner first page
     cover(doc)
     p = doc.add_paragraph()
-    p.add_run().add_break(WD_BREAK.PAGE)
+    r = p.add_run()
+    r.font.size = Pt(1)
+    r.add_break(WD_BREAK.PAGE)
     para_fmt(p, after=0, spacing=1.0)
     cover(doc, inner=True)
     # prelims: new section, Roman numerals
     sec = doc.add_section(WD_SECTION.NEW_PAGE)
     setup_section(sec)
     page_number_footer(sec, "lowerRoman", 1)
-    s0.footer.is_linked_to_previous = False
     prelim = (SRC / "prelims.md").read_text(encoding="utf-8")
     first = True
     for kind, payload in blocks(prelim):
@@ -683,9 +686,12 @@ def build(out: Path):
                 for title, instr in (("TABLE OF CONTENTS", 'TOC \\o "1-3" \\h \\z \\u'),
                                      ("LIST OF FIGURES", 'TOC \\h \\z \\t "Figure Caption,1"'),
                                      ("LIST OF TABLES", 'TOC \\h \\z \\t "Table Caption,1"')):
-                    hp = doc.add_paragraph(style="Front Heading")
-                    hp.paragraph_format.page_break_before = True
-                    add_runs(hp, title, size=16, bold=True)
+                    if title == "TABLE OF CONTENTS":
+                        hp = doc.add_paragraph(style="Front Heading")
+                        hp.paragraph_format.page_break_before = True
+                        add_runs(hp, title, size=16, bold=True)
+                    else:
+                        heading(doc, title, 1, page_break=True)
                     fp = doc.add_paragraph()
                     add_field(fp, instr, "Right-click and choose Update Field to build this list.")
             heading(doc, payload, 1, page_break=not first)
@@ -718,8 +724,6 @@ def build(out: Path):
                 continue
             render(doc, kind, payload, {"newpage_h2": f == "back.md", "after_h1": prev_kind == "h1"})
             prev_kind = kind
-    # the cover section must not show a number: empty footer
-    s0.footer.paragraphs[0].text = ""
     doc.core_properties.title = "Transformer-Based Predictive Beam Management for 5G-Advanced mmWave MIMO Networks"
     doc.core_properties.author = "[STUDENT NAME]"
     doc.save(out)

@@ -37,7 +37,7 @@ non-significant result is reported as "unresolved".
 | E12 (`E12_spatial_session.md`) | Do the results survive when nearby base stations are held out together, and does one session's adaptation carry to another session? | **The deployed policy does; per-site equivalence is unresolved.** With every site within 200 m held out together, the union hybrid stays better than the model alone (−0.11 dB) and the tracker (−0.51 dB), pooled over 5 sites under realistic measurement. Per site the differences to the original are within ±0.16 dB but mostly unresolved, so the per-site robustness rule failed (1 of 5). The LOSO base alone shifts by up to ±1 dB with the training mix (S5 +0.63, S8S9 −1.21 dB); fine-tuning and the tracker absorb it. A hybrid adapted on one session is not worse on other sessions at 3 of 4 sites. |
 | E13 (`E13_fixed_setb_case2.md`) | Does 3GPP BM-Case2 (predict from a fixed, always-measured Set B of 8 or 16 beams plus GPS) work, and does it match the hybrid at equal beams? | **It works; it does not beat the hybrid.** It is free of exposure bias by construction: closed-loop inputs equal the training inputs exactly, and closed-loop loss equals open-loop loss. The model adds value over the same Set B without a model at 7 of 8 sites (8 + 3 learned beams vs 8 + 3 beams around the last served beam: practically better by 0.18-0.69 dB at 6). At 11 beams per frame it matches the union hybrid at only 4 of 8 sites (rule needs 6). The hybrid gets most of that loss with 3.6 beams. Set B is the most robust option at the weakest site (S7, unresolved). |
 
-**External review (2026-11-09, `docs/v2/REVIEW_20261109.md`).** Two reviewers audited the backend and the demo.
+**Internal review (2026-11-09, `docs/v2/REVIEW_20261109.md`).** The review audited the backend and the demo.
 The pre-registered verdicts above stand as computed, but their scope is narrower than first written:
 * **Overhead.** E1-E4 use the true past best beam as input (open loop), so their overhead figures are upper bounds.
   Only E5 (closed loop) measures what a deployment achieves.
@@ -51,7 +51,7 @@ The pre-registered verdicts above stand as computed, but their scope is narrower
   3 dB of the best. Many "better" verdicts are hundredths of a dB, below the 1 dB step of NR L1-RSRP reports.
 * **Scope.** Each scenario is one recording session, and some held-out sites have training sites 38-66 m away.
 
-These numbers came from the reviewers' replays. E7 then tested the baselines under a pre-registered design (row E7
+These numbers came from the review's replays. E7 then tested the baselines under a pre-registered design (row E7
 above, `docs/v2/experiments/ROUND2_interpretation.md`); the model is recommended per site, not as a general win
 over non-learned tracking.
 
@@ -203,7 +203,7 @@ Scenario 31, LiDAR adding nothing over the camera, and the leak-free cross-fitti
 
 ## Status (2026-11-06)
 
-Details: **`SESSION_HANDOFF_20261104.md`** sections 11n to 11q. Same protocol as below (5 folds by pass x 3 seeds, paired by fold).
+Same protocol as below (5 folds by pass x 3 seeds, paired by fold).
 
 ### Scenario 31: the cross-fitted camera is the best model where the link is present
 
@@ -258,7 +258,6 @@ On link frames at 1 step, measuring the cross-fitted-camera model's top 2 of 64 
 
 ## Status (2026-11-05)
 
-Details, commands and the full run log: **`SESSION_HANDOFF_20261104.md`** sections 9 to 11i.
 All numbers are 5-fold cross-validation over whole passes x 3 seeds (15 runs per
 configuration), last-epoch weights, and paired comparisons on the same folds and seeds.
 "dB" is the 3GPP TR 38.843 L1-RSRP difference of the top-1 predicted beam (lower is better),
@@ -356,8 +355,7 @@ walks through the 9-step viva script in `docs/v2/DEMO_RUNBOOK.md`.
 
 ## Status (2026-11-04)
 
-Current state, results and open decisions: **`SESSION_HANDOFF_20261104.md`**. In short:
-every cross-validated run re-scored with the 3GPP TR 38.843 KPIs (L1-RSRP difference
+In short: every cross-validated run re-scored with the 3GPP TR 38.843 KPIs (L1-RSRP difference
 in dB, top-1 within 1 dB) and against a new constant-velocity baseline
 (`outputs/crossval/results_v2.jsonl`, `python scripts/crossval.py --summarize`); a
 top-K sweep-overhead evaluation (`scripts/overhead_curve.py`; at 5 steps ahead the
@@ -512,7 +510,7 @@ random train/val split (used in the first scaled run) puts near-duplicate window
 both sides, leaking train information into val and inflating accuracy. Fixed in
 `scripts/train.py::split_dataset` by grouping sequences by `(tx_id, row_id)` and
 splitting whole trajectories — verified zero group overlap between train/val. All
-numbers above are post-fix. Numbers reported before this session's second DeepMIMO
+numbers above are post-fix. Numbers reported before the second DeepMIMO
 scaling pass may be optimistically biased.
 
 ### Correction to initial research
@@ -583,5 +581,5 @@ frames (nested fine-tuning, ~5x the ~2.5 h fine-tuning cost), or end-to-end trai
 ## Research background
 
 Full literature review, 3GPP standards references (TR 38.843, TR 38.901), dataset
-comparison, and tooling survey compiled 2026-09-28 — see conversation history / ask
-Claude to regenerate as a reference doc if needed.
+comparison, and tooling survey compiled 2026-09-28 — see `docs/RESEARCH.md`, with the
+verified literature notes in `docs/RESEARCH_NOTES.md`.
