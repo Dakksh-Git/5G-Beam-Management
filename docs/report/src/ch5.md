@@ -169,42 +169,64 @@ The most important difference from the plan is in O3. The project set out to sho
 
 ## 5.3 Economic Analysis
 
+This section costs the predictor as it would be deployed in a mobile network (Sections 5.3.1–5.3.3). The cost of building the prototype is given separately in Section 5.3.4.
+
 ### 5.3.1 Bill of Materials
 
-TAB bom | Bill of materials (indicative; INR).
-| Item | Quantity | Cost to the project | Note |
-| Laptop (Core i5-12450HX, RTX 4060 8 GB, 24 GB RAM) | 1 | ₹0 | Already owned; no cost to the project |
-| DeepSense 6G dataset | 13 scenarios | ₹0 | Free for research, CC BY-NC-ND 4.0 |
-| DeepMIMO dataset | 1 scenario | ₹0 | Free |
-| Software (Python, PyTorch, ONNX Runtime, FastAPI, Docker Desktop, git, MLflow) | — | ₹0 | Open source or free for personal and educational use |
-| Code hosting (private GitHub repository) | 1 | ₹0 | Free tier |
-| Electricity for compute | ≤ 39 kWh | ≤ about ₹310 | Upper bound: 7 days (4–10 Nov) at full load × 230 W (assumed adapter rating) × ₹8/kWh (assumed tariff) |
-| Paid cross-dataset access (IEEE DataPort subscription) | — | Not purchased | Would have enabled external validation |
-| Radio hardware (60 GHz phased arrays, sensors) | — | Not needed | Replay of public measurements replaces a field testbed |
-| **Total cost to the project** | | **≤ about ₹310** | Electricity only |
+The predictor is a software policy: it chooses which of the base station's existing beams to measure. A deployment therefore adds no radio hardware, and its bill of materials is what an operator adds to an existing mmWave cell ({tab:bom}).
+
+TAB bom | Bill of materials for deploying the predictor at one base-station site.
+| Item | Quantity | Cost | Note |
+| mmWave base station with a 64-beam codebook | 1 per site | Already in place | Only the choice of beams to measure changes |
+| UE position at the network (NR positioning or GPS reports) | Per UE, every decision | Existing NR positioning | E9: a 100 ms position delay is tolerated; noisy fixes must be filtered. Its signalling load was not costed |
+| Site model (INT8 ONNX) with its LCM sidecar | 1 per site | 328 KB of storage | Refused outside its scope |
+| Calibration and adaptation drives | 2 per scenario | 8–91 s of driving per site | Drives recorded with full sweeps and GPS; used for the calibration and a 200-step fine-tune |
+| Inference compute | About 1 ms of CPU per decision per UE | About 1 CPU-second per second for 100 UEs decided every 100 ms | Median 1.07 ms, 95th percentile 1.83 ms on the laptop CPU, one request at a time; no GPU |
+| Beam-prediction service (Docker image) | 1 | Open-source software | A network deployment must add authentication and encrypted transport |
 
 ### 5.3.2 Cost–Benefit Analysis
 
-**Cost.** The cost to the project was at most about ₹310 of electricity ({tab:bom}); otherwise it was the student's time. The software approach avoided buying 60 GHz hardware and sensors and running field drives. The price of that choice is that results are replayed, not measured over the air (Section 6.3).
+**Costs of deployment.**
 
-**Benefit.** The benefit is the airtime freed for data.
+- **One-off, per site:** two drives per scenario recorded with full sweeps and GPS (8–91 s of driving), a calibration on the first drive and a 200-step fine-tune; one 328 KB model with its sidecar.
+- **Running, per UE:** about 1 ms of CPU per decision; position reports; and full-sweep fallbacks when the history or inputs are missing. The fallbacks are already included in the union hybrid's 3.97 beams per decision on average and in its 0.035% airtime.
+- **Optional layers:** the drift monitor adds 13–19 points of overhead while it is active, and the conformal shortlist adds an audit sweep every 20 frames. Both are opt-in and not part of the default.
+- **Beam loss:** under realistic measurement, the union hybrid at 3 beams loses 0.24–1.95 dB ({tab:c1}). It matches or beats the noisy full sweep's loss at 4 of 8 sites and is above it at the other 4, most at S7 (1.95 against 0.67 dB).
+
+**Benefits of deployment.** The benefit is the airtime freed for data.
 
 - Per UE, a full sweep every 100 ms costs 0.57% of the airtime, the union hybrid 0.035%: a 16-fold reduction.
 - At 16 UEs per cell, that is about 9.1% of the airtime for exhaustive sweeps against about 0.57% with the hybrid.
 - E9 shows that, after charging the hybrid for its extra beam loss, net spectral efficiency favours the hybrid from 16 UEs at 100 ms and from 4 UEs at 20 ms in the uplink.
 - In the downlink, a shared broadcast sweep already amortises the cost across UEs, so the benefit there is small.
 
-The deployment cost is low: the model is 328 KB, a decision costs about 1 ms of CPU time, and the site adaptation needs two labelled drives per scenario (8–91 s of driving).
+**Balance.** For a single link, the saving (0.57% of airtime per UE at 100 ms) is small and is bought with some beam loss, so prediction does not pay per link. It pays where sweeps are per UE and numerous: in the uplink, from 16 UEs per cell at a 100 ms period and from 4 UEs at 20 ms. Against this, the one-off cost per site is two short drives per scenario and the running cost is about 1 ms of CPU per decision, with no hardware cost. A cost in rupees would need operator prices for drive tests, compute and spectrum, which were not available, so the analysis is stated in airtime, compute and driving time.
 
 ### 5.3.3 Resource Utilisation
 
-TAB resources | Resource utilisation.
-| Resource | Use |
-| GPU | At most 3 concurrent training jobs (never 2 image fine-tunes at once); batched multi-seed engine, 8.3× per replica |
-| CPU | About 80% load cap during long runs; INT8 inference and the service run on CPU only |
-| Memory | Runs sized against the Windows commit limit (about 39.8 GB); Docker's WSL VM holds about 2 GB while running |
-| Storage | Raw data outside the repository; committed results as JSON/JSONL; model files 328 KB each |
-| Development effort | 194 commits; about 25,800 lines of Python; 296 test functions |
+TAB resources | Resource utilisation in deployment and during the build.
+| Resource | In deployment (per site) | During the build |
+| Compute | About 1 ms of CPU per decision per UE (INT8); no GPU | Laptop RTX 4060 GPU, at most 3 concurrent training jobs (never 2 image fine-tunes at once); batched multi-seed engine, 8.3× per replica; about 80% CPU load cap during long runs |
+| Memory and storage | 328 KB model per site; process memory not measured | Runs sized against the Windows commit limit (about 39.8 GB); Docker's WSL VM holds about 2 GB while running; raw data kept outside the repository |
+| Radio resources | 0.035% of airtime per UE for beam measurement (K = 3, 100 ms), against 0.57% for a full sweep | None: recorded data were replayed |
+| Site data | Two drives per scenario | 13 DeepSense 6G scenarios, 626 drives |
+| Effort | A calibration and a 200-step fine-tune per new site | 194 commits; about 25,800 lines of Python; 296 test functions |
+
+### 5.3.4 Cost of Building the Prototype
+
+Building the prototype cost about ₹310 of electricity ({tab:buildcost}); otherwise it was the student's time. The software approach avoided buying 60 GHz hardware and sensors and running field drives. The price of that choice is that results are replayed, not measured over the air (Section 6.3).
+
+TAB buildcost | Cost of building the prototype (indicative; INR).
+| Item | Quantity | Cost to the project | Note |
+| Laptop (Core i5-12450HX, RTX 4060 8 GB, 24 GB RAM) | 1 | ₹0 | Already owned; no cost to the project |
+| DeepSense 6G dataset | 13 scenarios | ₹0 | Free for research, CC BY-NC-ND 4.0 |
+| DeepMIMO dataset | 1 scenario | ₹0 | Free |
+| Software (Python, PyTorch, ONNX Runtime, FastAPI, Docker Desktop, git, MLflow) | — | ₹0 | Open source or free for personal and educational use |
+| Code hosting (GitHub repository) | 1 | ₹0 | Free tier |
+| Electricity for compute | ≤ 39 kWh | ≤ about ₹310 | Upper bound for the heaviest week: 7 days (4–10 Nov) at full load × 230 W (assumed adapter rating) × ₹8/kWh (assumed tariff). The short Phase 1 runs (28–30 Sep) are not included |
+| Paid cross-dataset access (IEEE DataPort subscription) | — | Not purchased | Would have enabled external validation |
+| Radio hardware (60 GHz phased arrays, sensors) | — | Not needed | Replay of public measurements replaces a field testbed |
+| **Total cost to the project** | | **About ₹310** | Electricity only |
 
 ## 5.4 Comparison with Existing Solutions and Standards
 

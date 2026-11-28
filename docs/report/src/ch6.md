@@ -18,11 +18,13 @@ Annexure II lists the outcomes of the project (service, demonstration and paper 
 
 **Society.** Cheaper beam management makes mmWave capacity more practical for vehicle connectivity, dense urban access and fixed wireless broadband. The results also give operators and standards work a measured counterpoint to simulation: prediction pays at scale in the uplink, and position quality matters.
 
-**Environment.** The predictor reduces reference-signal airtime per UE about sixteen-fold (0.57% → 0.035% at a 100 ms period). Fewer measured beams mean less transmit energy for reference signals and less UE processing and reporting. The project's own footprint was kept small: models of 164 k parameters, at most three GPU jobs, a batched training engine, and an upper bound of about 39 kWh of electricity for the heavy experimentation week.
+**Environment.** In deployment, the predictor reduces reference-signal airtime per UE about sixteen-fold (0.57% → 0.035% at a 100 ms period). Fewer measured beams mean less transmit energy for reference signals and less UE processing and reporting. The computation it adds is small: a 328 KB model and about 1 ms of CPU per decision, with no GPU at the base station. Building the prototype used at most about 39 kWh of electricity in the heaviest experimentation week (Section 5.3.4).
 
 **Ethics.**
 
-- **Data.** The DeepSense data were used under their licence (CC BY-NC-ND 4.0) with the requested citation [@deepsense]. The raw data were not redistributed, the one camera frame shown in the report is attributed, and the final model uses no images or personal identifiers.
+- **Position data in use.** A deployed predictor uses each vehicle's position relative to the base station, which is personal data. A network deployment must use it only for beam management, and lawfully under data-protection law (in India, the Digital Personal Data Protection Act, 2023). The model needs only the last second of positions and no images or identity data.
+- **Accountable decisions.** A learned model that acts inside the radio network must be traceable and must fail safely. Every model carries an LCM sidecar that records its scope, provenance and evaluated losses; a model outside its scope is refused; and the policy falls back to non-AI operation.
+- **Data used in this project.** The DeepSense data were used under their licence (CC BY-NC-ND 4.0) with the requested citation [@deepsense]. The raw data were not redistributed, the one camera frame shown in the report is attributed, and the final model uses no images or personal identifiers.
 - **Integrity of results.**
   - Designs were pre-registered.
   - Negative and inconclusive outcomes are reported, among them the camera result, the failed fused hybrid, the failed DAgger mitigation and the efficiency of the conformal shortlist.
@@ -31,7 +33,14 @@ Annexure II lists the outcomes of the project (service, demonstration and paper 
 
 Annexure III gives the full sustainability statement.
 
-**Compliance.** The design follows the 3GPP Release 18 AI/ML beam-management framework (KPIs, BM-Case1/2, monitoring, life-cycle management) and NR L1-RSRP reporting. No radio emission took place, so no spectrum or EMF regulation applied. The service is secure by default: it binds to localhost, validates every input and refuses models outside their scope.
+**Compliance.** A deployment would have to comply with the following.
+
+- **3GPP.** The design follows the Release 18 AI/ML beam-management framework (KPIs, BM-Case1/2, monitoring, life-cycle management) and NR L1-RSRP reporting.
+- **Spectrum and RF exposure.** The predictor only chooses which existing beams to measure; it changes neither transmit power nor the codebook. The base station's spectrum licence and its compliance with RF-exposure limits (in India, set by the Department of Telecommunications) are therefore unchanged.
+- **Data protection.** Position data are handled as described under Ethics.
+- **Network security.** The prototype service binds to localhost, validates every input and refuses models outside their scope, but it has no authentication. A network deployment must add authentication and encrypted transport.
+
+The project itself transmitted no radio signal, so no spectrum or EMF regulation applied to the build.
 
 ## 6.3 Limitations
 
@@ -58,4 +67,4 @@ The following directions would most improve the work for a future batch of stude
 6) **Digital twins, narrowly.** Use the available DeepVerse twin of Scenario 31 for codebook-oversampling and label-noise studies rather than for pretraining. Published twin gains appear in few-sample adaptation [@alkhateeb_dt] and, for an untrained vision-built twin, on an unseen scenario [@arnold_dt]; reconcile this project's results with both.
 7) **Release 19 alignment.** Map the work onto the normative Release 19 signalling for BM-Case1/2 and the UE- versus network-side model options.
 
-POBOX PO6 The engineer and society: societal value and limits of the result stated honestly (Sections 6.1–6.3). ;; PO7 Environment and sustainability: airtime and energy reduction, small-model and compute-limit choices (Section 6.2). ;; PO8 Ethics: licence compliance, pre-registration, reporting of negative results, disclosure of tool use (Section 6.2). ;; PO11 Life-long learning: future work identifies the next skills and methods (Kalman filtering, system simulation, conformal methods, Release 19) (Section 6.4).
+POBOX PO6 The engineer and society: societal value and limits of the result stated honestly (Sections 6.1–6.3). ;; PO7 Environment and sustainability: airtime and energy reduction in deployment, a small CPU-only model, the build's energy use (Section 6.2). ;; PO8 Ethics: position data and accountable decisions in deployment, licence compliance, pre-registration, reporting of negative results (Section 6.2). ;; PO11 Life-long learning: future work identifies the next skills and methods (Kalman filtering, system simulation, conformal methods, Release 19) (Section 6.4).

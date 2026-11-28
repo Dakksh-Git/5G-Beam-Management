@@ -92,7 +92,7 @@ TAB pomap | Mapping of project tasks to programme outcomes.
 | PO4 | Investigation of complex problems | Confirmatory test and 13 pre-registered experiments with drive-level statistics (Ch. 4, 5) | 3 |
 | PO5 | Engineering tool usage | PyTorch, ONNX Runtime, FastAPI, Docker, pytest, mypy, MLflow, git (Ch. 3, 4) | 3 |
 | PO6 | The engineer and the world / society | Spectrum and energy relevance, V2I connectivity, secure service, honest limits (Ch. 1, 4, 6) | 2 |
-| PO7 | Environment and sustainability | Airtime and energy reduction; small models; compute limits (Ch. 5, 6) | 2 |
+| PO7 | Environment and sustainability | Airtime and energy reduction in deployment; small CPU-only model; build energy bounded (Ch. 3, 5, 6) | 2 |
 | PO8 | Ethics; individual and team work | Ethics: licence compliance, pre-registration, negative results reported (Declaration, Ch. 6); individual and team work: individual project under supervision (Ch. 1) | 3 |
 | PO9 | Communication | Report, model card, workshop paper draft, interactive demonstration and viva presentation | 2 |
 | PO10 | Project management and finance | WBS, Gantt chart, risk register, bill of materials and cost–benefit analysis (Ch. 1, 5) | 2 |
@@ -113,16 +113,16 @@ TAB outcome | Outcomes.
 
 ## Annexure III: Sustainability Statement
 
-**Environment.** The project's direct contribution is a reduction in reference-signal airtime per user, from 0.57% (full 64-beam sweep every 100 ms) to 0.035% (union hybrid at K = 3). This means less transmit energy for beam reference signals and fewer UE measurements and reports. At 16 users per cell the sweep airtime falls from about 9.1% to about 0.57%. The project kept its own footprint small: a 164 k-parameter model, no new hardware, replay instead of field drives, at most three concurrent GPU jobs, and an upper bound of about 39 kWh of electricity for the most intensive week.
+**Environment.** Deployed, the predictor reduces reference-signal airtime per user from 0.57% (full 64-beam sweep every 100 ms) to 0.035% (union hybrid at K = 3). This means less transmit energy for beam reference signals and fewer UE measurements and reports. At 16 users per cell the sweep airtime falls from about 9.1% to about 0.57%. It needs no new hardware at the base station, and the computation it adds is small: a 328 KB model and about 1 ms of CPU per decision, with no GPU. Building the prototype used at most about 39 kWh of electricity in the most intensive week, with replay instead of field drives.
 
-**Society.** Efficient mmWave beam management supports high-capacity connectivity for vehicles, public transport corridors and fixed wireless access, where fibre is slow or costly to deploy. The privacy footprint is minimal: the deployed model uses beam indices and base-station-relative positions only, and no raw data are redistributed.
+**Society.** Efficient mmWave beam management supports high-capacity connectivity for vehicles, public transport corridors and fixed wireless access, where fibre is slow or costly to deploy. In use, the predictor processes only beam indices and the last second of base-station-relative positions, with no images or identity data (Section 6.2).
 
-**Longevity.** The work stays usable after the project:
+**Longevity in operation.** The deployed system is built to keep working as sites change:
 
-- versioned code and data cards with file hashes;
-- pinned dependencies and a container image;
-- a model card and per-model life-cycle sidecars;
-- tests that recompute the published numbers.
+- each site model carries a life-cycle sidecar and is refused outside its scope;
+- a new site is added with two drives per scenario;
+- an opt-in drift monitor and the fallback ladder keep the service running when a model stops fitting;
+- versioned code, data cards with file hashes, pinned dependencies, a container image and tests that recompute the published numbers allow the models to be retrained and audited.
 
 ## Annexure IV: Team Roles
 

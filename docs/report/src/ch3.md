@@ -2,20 +2,20 @@
 
 ## 3.1 Design Constraints
 
-The design had to satisfy technical, economic, environmental, social, political, ethical, health and safety, and sustainability constraints. {tab:constraints} lists them with the design decision each one forced.
+The design had to satisfy technical, economic, environmental, social, political, ethical, health and safety, and sustainability constraints. They apply to the system as it would run in a mobile network, and {tab:constraints} lists them with the design decision each one forced. The constraints on building the prototype (one laptop, free data, no radio hardware) are covered in Sections 3.4, 4.4 and 5.3.4.
 
-TAB constraints | Design constraints and the decisions they led to.
+TAB constraints | Design constraints of the deployed system and the decisions they led to.
 | Type | Constraint | Design decision |
 | Technical | A beam decision every 0.1 s (DeepSense frame rate 5–11 Hz); NR L1-RSRP reports are quantised (1 dB absolute, 2 dB differential, 30 dB range) [@ts38214] | Decision latency budget of a few ms; realistic measurement condition C1 in every closed-loop test |
 | Technical | Fixed 64-beam over-sampled codebook; many near-tied beams | dB loss and within-1 dB as primary metrics, top-1 only as secondary |
 | Technical | GPS fixes can be missing, late or noisy | Input validation with full-sweep fallback; E9 tests position delay, noise and bias |
-| Economic | No budget for radio hardware or paid datasets | Public DeepSense 6G and DeepMIMO data; open-source software; one laptop with an 8 GB GPU |
-| Environmental | Training energy on a laptop GPU | Small models (164 k parameters); at most 3 GPU jobs at once; a batched multi-seed engine instead of repeated runs |
-| Social | Data contain vehicle tracks and camera images of public streets | Only beam indices and base-station-relative GPS used in the final model; no raw data redistributed |
+| Economic | Must run on what a mmWave cell already has (a 64-beam array that already sweeps, NR positioning); no new radio hardware or sensors; small per-UE compute; little site-specific labelling | Software-only policy that chooses which existing beams to measure; 164 k-parameter model (328 KB as INT8) on a CPU; adaptation to a new site with two drives per scenario; GPS inputs only, no camera at the base station |
+| Environmental | Beam reference signals cost transmit energy at the base station and battery and processing at the UE; the added computation must stay small | K = 3 beams instead of a 64-beam sweep (airtime per UE 0.57% → 0.035% at 100 ms); small INT8 model on a CPU, no GPU at the base station |
+| Social | The network would use each vehicle's position; service must not degrade for users at sites where the model fits poorly | Positions relative to the base station only, no images or identity data in the model input; applicability check and fallback ladder down to non-AI hold + refresh |
 | Political / regulatory | Must fit the 3GPP AI/ML framework and NR signalling | TR 38.843 KPIs and sub-cases; overhead stated in NR symbols and airtime; life-cycle management sidecar and fallback ladder |
-| Ethical | Licence CC BY-NC-ND 4.0; risk of overstating results | Non-commercial use with attribution; every experiment pre-registered; negative results reported; claims checked by tests |
-| Health and safety | No radio transmission; electrical and thermal load of a laptop running for days | Replay of recorded data only (no RF exposure); job and memory limits to avoid thermal and out-of-memory failures |
-| Sustainability | The result must be usable after the project | Versioned code, data cards with hashes, Docker image, model card, run commands in the README |
+| Ethical | Decisions taken by a learned model inside the radio network must be accountable and must not fail silently | LCM sidecar per model (hash, scope, provenance, evaluated losses); out-of-scope models refused; opt-in drift monitor; fallback to non-AI operation |
+| Health and safety | Beamformed transmission must stay within RF-exposure limits; V2I links may carry safety messages, so beam outages must stay short | Only the choice of beams to measure changes, not transmit power or the codebook; decision in about 1 ms against a 100 ms period; full-sweep fallback on missing history or invalid input |
+| Sustainability | The model must keep working as sites and traffic change, and new sites must be cheap to add | Two-drive site adaptation; LCM scope checks; opt-in drift monitor; versioned models, data cards and a container image for retraining |
 
 ## 3.2 Methodology
 
