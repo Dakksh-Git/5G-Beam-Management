@@ -60,7 +60,6 @@ Dakksh Gupta
 ABBR 3GPP | 3rd Generation Partnership Project
 ABBR ACI | Adaptive Conformal Inference
 ABBR AI/ML | Artificial Intelligence / Machine Learning
-ABBR API | Application Programming Interface
 ABBR BEV | Bird's-Eye View
 ABBR BM | Beam Management
 ABBR BM-Case1/2 | 3GPP beam-management sub-use-cases: spatial / temporal prediction
@@ -69,14 +68,11 @@ ABBR CI | Confidence Interval; also Continuous Integration
 ABBR [CLS] | Classification token of a transformer
 ABBR CPU / GPU | Central / Graphics Processing Unit
 ABBR CSI-RS | Channel State Information Reference Signal
-ABBR CSV | Comma-Separated Values
-ABBR CUDA | NVIDIA's parallel-computing platform for GPUs
 ABBR DAgger | Dataset Aggregation (imitation-learning algorithm)
 ABBR DBA | Distance-Based Accuracy
 ABBR DFT | Discrete Fourier Transform
 ABBR ECE | Electronics and Communication Engineering
 ABBR EMF | Electromagnetic Field
-ABBR FMCW | Frequency-Modulated Continuous Wave (radar)
 ABBR FP32 / INT8 | 32-bit floating point / 8-bit integer number format
 ABBR FR2 | Frequency Range 2 (24.25–71 GHz)
 ABBR GELU | Gaussian Error Linear Unit
@@ -93,8 +89,6 @@ ABBR KPI | Key Performance Indicator
 ABBR L1-RSRP | Layer-1 Reference Signal Received Power
 ABBR LCM | Life-Cycle Management
 ABBR LiDAR | Light Detection and Ranging
-ABBR LLM | Large Language Model
-ABBR LN | Layer Normalisation (pre-LN: applied before each sub-layer)
 ABBR LoS | Line of Sight
 ABBR LSTM | Long Short-Term Memory
 ABBR MIMO | Multiple-Input Multiple-Output
@@ -115,4 +109,3 @@ ABBR TR / TS | 3GPP Technical Report / Technical Specification
 ABBR UE | User Equipment
 ABBR V2I | Vehicle-to-Infrastructure
 ABBR WBS | Work Breakdown Structure
-ABBR WSL | Windows Subsystem for Linux

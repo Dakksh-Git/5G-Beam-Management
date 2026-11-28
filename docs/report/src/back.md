@@ -20,64 +20,6 @@ TAB appdata | DeepSense 6G scenarios used (from the project's data cards). Link 
 | S34 | S34 | 5 | 4,439 | 31 | 10.7 | 89% |
 | **Total** | **8 sites** | | **41,482** | **626** | | |
 
-## Appendix B: Key Code Listings
-
-**B.1 Tracker offset update (src/beammgmt/v2/deploy/tracking.py, abridged).** The union ranking itself is shown in {fig:code}.
-
-```
-def feedback(self, ctx, decision, swept_power):
-    served = int(decision.beams[int(np.argmax(swept_power))])
-    if decision.fallback:        # full sweep: re-anchor the offset
-        d, j = ctx.drive, ctx.j
-        if self.anchor and d.gps_valid[j]:
-            self.offset = served - self.geo.centre(d.pos[j])
-        return
-    if decision.beams.size < 3 or not np.isfinite(self._centre):
-        return
-    db = {int(b): 10.0 * np.log10(max(float(p), 1e-30))
-          for b, p in zip(decision.beams, swept_power, strict=True)}
-    est = float(served)
-    lo, hi = served - 1, served + 1
-    if lo in db and hi in db:   # parabolic sub-beam peak estimate
-        den = db[lo] - 2 * db[served] + db[hi]
-        if den < 0:
-            est = served + 0.5 * (db[lo] - db[hi]) / den
-    # (edge cases of a contiguous sweep omitted)
-    self.offset = (self.offset or 0.0) + self.alpha * (est - self._centre)
-```
-
-**B.2 Model construction (src/beammgmt/v2/models/zoo.py, abridged).**
-
-```
-MODEL_MODALITIES = {"tf_gps": ("gps",), "tf_beam": ("beam",),
-                    "tf_beam_gps": ("beam", "gps")}
-
-def build_model(name, num_beams, seq_len, gps_dim, seed, arm=None):
-    mods = MODEL_MODALITIES[name]
-    _compat.set_seed(seed)
-    kw = {"token_norm": True, "norm_first": True}
-    if "gps" in mods:
-        kw["gps_dim"] = gps_dim
-    return _compat.MultimodalBeamTransformer(
-        num_beams=num_beams, modalities=mods, max_seq_len=seq_len, **kw)
-# embed 64, 4 heads, 3 layers, feed-forward 256, dropout 0.1, pre-LN
-```
-
-**B.3 Reproduction commands (README).**
-
-```
-pip install -e ".[serve,dev]"
-$env:PYTHONPATH = "src;scripts"; $env:BEAMMGMT_DATA_ROOT = "<path>\data\raw"
-python scripts/v2_run_e1.py --device cuda       # E1 (resumable)
-python scripts/v2_run_e2.py --design e2b --device cuda
-python scripts/v2_run_e4.py --device cuda
-python scripts/v2_run_e5.py --device cuda
-.\scripts\ci_local.ps1                          # ruff, strict mypy, tests
-docker build -t beammgmt:v2 .                   # container: tests by default
-python scripts/v2_serve.py --model <site>/ft_2_seed0.int8.onnx `
-    --scenario S9 --policy hybu --k 3 --require-sidecar
-```
-
 # ANNEXURES
 
 ## Annexure I: PO/PSO Mapping
@@ -98,7 +40,7 @@ TAB pomap | Mapping of project tasks to programme outcomes.
 | PO10 | Project management and finance | WBS, Gantt chart, risk register, bill of materials and cost–benefit analysis (Ch. 1, 5) | 2 |
 | PO11 | Life-long learning | Self-study of 3GPP Release 18/19, conformal inference, imitation learning; future-work plan (Ch. 2, 6) | 3 |
 
-TAB psomap | Mapping to the programme specific outcomes of B.Tech Electronics and Communication Engineering (Advanced Communication Technology), JIIT.
+TAB psomap | Mapping of project tasks to programme specific outcomes.
 | PSO | Statement | Project tasks that address it | Level |
 | PSO1 | To understand the recent technological developments in the area of communication and signal processing, as well as to develop solutions to associated engineering problems. | 5G-Advanced / 3GPP Release 18 AI/ML beam management studied and a beam-prediction solution developed and evaluated on real 60 GHz data (Ch. 1–5) | 3 |
 | PSO2 | To demonstrate proficiency in the utilization of software and hardware tools for the development of innovative applications needed at a global and societal level. | PyTorch, ONNX Runtime, FastAPI, Docker, pytest and an interactive web demonstration used to build a deployable beam-prediction service (Ch. 3–4) | 3 |
