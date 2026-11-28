@@ -725,7 +725,7 @@ def build(out: Path):
         if kind == "prelim":
             if payload == "LIST OF ABBREVIATIONS":
                 # institute order: ... Abstract, Table of Contents, List of Figures, List of Tables, Abbreviations
-                for title, instr in (("TABLE OF CONTENTS", 'TOC \\o "1-3" \\h \\z \\u'),
+                for title, instr in (("TABLE OF CONTENTS", 'TOC \\o "1-2" \\h \\z \\u'),
                                      ("LIST OF FIGURES", 'TOC \\h \\z \\t "Figure Caption,1"'),
                                      ("LIST OF TABLES", 'TOC \\h \\z \\t "Table Caption,1"')):
                     if title == "TABLE OF CONTENTS":
@@ -767,7 +767,7 @@ def build(out: Path):
                 first_chapter = False
                 prev_kind = "h1"
                 continue
-            render(doc, kind, payload, {"newpage_h2": f == "back.md", "after_h1": prev_kind == "h1"})
+            render(doc, kind, payload, {"newpage_h2": False, "after_h1": prev_kind == "h1"})
             prev_kind = kind
     doc.core_properties.title = "Transformer-Based Predictive Beam Management for 5G-Advanced mmWave MIMO Networks"
     doc.core_properties.author = "[STUDENT NAME]"
