@@ -34,7 +34,7 @@ The specific technical challenge is to cut the beam sweep by more than 90% at an
 2) **O2, unseen sites.** Train on the other sites (leave one site out) and adapt with at most two labelled drives per scenario, so that the adapted model beats hold-and-local-sweep (re-measuring the last served beam and its neighbours) at equal K at a majority (at least 6 of 8) of unseen sites.
 3) **O3, honest closed-loop evaluation.** Evaluate every strategy at all 8 sites in a closed-loop replay with exact (C0) and realistic (C1: 1 dB error plus NR L1-RSRP report quantisation) measurement, against strong non-learned baselines (a self-calibrating GPS tracker, hold with periodic refresh, a noisy full sweep). Every comparison must use a reading rule fixed before its results exist, a drive-level bootstrap, and Holm correction (a step-down adjustment of p-values for running several tests at once).
 4) **O4, overhead in 3GPP units.** Quantify the sweep overhead saved (target: K ≤ 5, at least 92% of beams not measured) and the airtime cost per UE for the uplink and the downlink, and find where prediction pays.
-5) **O5, deployability.** Deliver a model under 1 MB with decision latency under 5 ms on a laptop CPU, in a service that reproduces the evaluated policy exactly, with automated tests, a model card and a containerised build.
+5) **O5, deployability.** Deliver a model under 1 MB with decision latency under 5 ms on a laptop CPU (a stand-in for base-station compute, which was not available), in a service that reproduces the evaluated policy exactly, with automated tests, a model card and a containerised build.
 
 Chapter 5 checks each objective against these criteria ({tab:objectives}).
 
@@ -46,7 +46,7 @@ mmWave links are one of the few ways to deliver multi-gigabit wireless capacity 
 
 **Road transport.** Reliable V2I links carry safety messages, map updates and remote-driving support. A predictor that keeps the beam on a moving vehicle without a long re-sweep shortens outages.
 
-**Responsible data use.** The work uses a public research dataset under its licence (CC BY-NC-ND 4.0) and only beam indices and GPS positions relative to the base station. No personal data is collected or redistributed. Section 6.2 discusses the ethical points in more detail.
+**Privacy in use.** In operation the predictor needs only the beam indices the network already serves and the vehicle's position relative to the base station, which NR positioning can provide. It uses no camera, so it adds no imaging of the street. Section 6.2 discusses the ethical and regulatory points of a deployment.
 
 ## 1.6 Project Plan
 
