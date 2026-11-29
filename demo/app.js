@@ -12,7 +12,7 @@ const S = {
   index: null, entry: null, manifest: null, base: '',
   frames: [], k: 0, ra: null, rd: null, lidar: null, lidarOffsets: [], imgs: [],
   playing: false, speed: 1, lastTick: 0, acc: 0, lidarScr: false,
-  pred: null, predRow: [], strategy: 'hybu_K3', predNote: '',
+  pred: null, predRow: [], strategy: 'hybu_K3', predNote: '', nn: null,
   view3d: { yaw: -Math.PI / 2, pitch: 0.95, zoom: 1 },
   loadSeq: 0, passSeq: null,  // loadSeq: only the latest scenario/pass load may write state (no stale overwrite)
   live: { rows: null, health: null, running: false, stop: false },  // live mode: decisions of the running service
@@ -262,6 +262,8 @@ async function loadPass(j, seq = ++S.loadSeq, midDrive = false) {
     getJSON(`${dir}frames.json`), getBin(`${dir}ra.bin`), getBin(`${dir}rd.bin`), getBin(`${dir}lidar.bin`),
   ]);
   const pred = entry.prediction ? await getJSON(`${dir}${entry.prediction}`) : null;
+  // the model internals (scripts/export_demo_nn.py) are optional: without them the rest of the demo is unchanged
+  const nn = pred && entry.nn ? await getJSON(`${dir}${entry.nn}`).catch(() => null) : null;
   if (seq !== S.loadSeq) return;  // the user picked another pass or scenario while this one was loading
   S.passSeq = entry.seq;
   $('pass').value = String(j);
@@ -280,7 +282,7 @@ async function loadPass(j, seq = ++S.loadSeq, midDrive = false) {
     S.lidarOffsets.push(starts);
   }
   S.imgs = S.frames.map((_, k) => { const im = new Image(); im.src = `${dir}img/${k}.jpg`; return im; });
-  S.pred = pred; S.predRow = []; S.predNote = entry.prediction_note || 'no predictions exported for this pass';
+  S.pred = pred; S.nn = nn; S.predRow = []; S.predNote = entry.prediction_note || 'no predictions exported for this pass';
   S.live.stop = true; S.live.rows = null;  // live results belong to the drive they were streamed for
   if (pred) {
     const at = new Map(pred.csv_index.map((c, i) => [c, i]));
@@ -331,6 +333,7 @@ function drawAll() {
   if (!S.frames.length) return;
   drawTimeline(); drawFrame(); drawDrive(); mapFrame();
   if (!$('more').hidden) drawSensors();
+  if (!$('nnview').hidden) drawNN();
   if (S.tipTerm && !S.tipTerm.isConnected) { S.tipTerm = null; hideTip(); }  // its term was redrawn away
 }
 function drawSensors() { drawLidar(); drawRA(); drawRD(); }
@@ -1304,6 +1307,7 @@ function guideBack() { guideShow(S.guide.i - 1).catch(report); }
 function relayout() { requestAnimationFrame(() => { drawAll(); M.map?.invalidateSize(); }); }
 function setSensors(on) {
   if (S.maxPanel) setMax(null);
+  if (on && !$('nnview').hidden) setNN(false);
   $('more').hidden = !on;
   document.body.classList.toggle('sensors-on', on);
   $('sensorsbtn').setAttribute('aria-pressed', String(on));
@@ -1376,7 +1380,264 @@ function undock() {
   S.docked.el.remove();
   S.docked = null;
 }
-function closeViews() { if (S.maxPanel) setMax(null); if (!$('more').hidden) setSensors(false); }
+function closeViews() {
+  if (S.maxPanel) setMax(null);
+  if (!$('more').hidden) setSensors(false);
+  if (!$('nnview').hidden) setNN(false);
+}
+
+// ---------- inside the model: the hybrid's model calls on this drive (scripts/export_demo_nn.py) ----------
+// The view takes the stage's place like the sensors view. It always shows the model inside the union hybrid
+// (hybu_K3), whatever strategy the timeline shows, because that is the model call the deployed policy makes.
+const NN_TOK = ['CLS', ...Array.from({ length: 8 }, (_, i) => (i === 7 ? 'B0' : `B${i - 7}`)),
+  ...Array.from({ length: 8 }, (_, i) => (i === 7 ? 'G0' : `G${i - 7}`))];
+const NN_VIEW = { mode: 'trace', head: -1, from: { col: 3, tok: 0 }, nodes: [] };
+const nnColor = (t) => css(t === 0 ? '--text' : t <= 8 ? '--mdl' : '--trk');
+const nnName = (t) => (t === 0 ? '[CLS] summary token' : t <= 8 ? `beam token, step ${NN_TOK[t].slice(1)}` : `GPS token, step ${NN_TOK[t].slice(1)}`);
+function nnRgba(hex, a) {
+  const h = hex.replace('#', '');
+  const f = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  const n = parseInt(f, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function nnFrame() {  // this frame's model call, or null (calibration drive, fallback frame, not loaded)
+  if (!S.nn) return null;
+  const r = S.predRow[S.k];
+  return r >= 0 ? S.nn.frames[r] : null;
+}
+function nnAttn(f) {  // (layers, heads, T, T) as nested arrays, decoded once per frame
+  if (f._attn) return f._attn;
+  const { layers: L, heads: H, tokens: T } = S.nn.shape;
+  const raw = atob(f.attn_u8);
+  const out = [];
+  let o = 0;
+  for (let l = 0; l < L; l++) {
+    const hs = [];
+    for (let h = 0; h < H; h++) {
+      const m = [];
+      for (let q = 0; q < T; q++) { const row = new Array(T); for (let k = 0; k < T; k++) row[k] = raw.charCodeAt(o++) / 255; m.push(row); }
+      hs.push(m);
+    }
+    out.push(hs);
+  }
+  f._attn = out;
+  return out;
+}
+function nnHeadMatrix(f, l) {
+  const A = nnAttn(f)[l];
+  if (NN_VIEW.head >= 0) return A[NN_VIEW.head];
+  return A[0].map((row, q) => row.map((_, k) => A.reduce((s, m) => s + m[q][k], 0) / A.length));
+}
+function nnRollout(f) {  // attention rollout from the traced token back to the inputs, residual share 0.5
+  const T = S.nn.shape.tokens;
+  const r = [null, null, null, null];
+  r[NN_VIEW.from.col] = Array.from({ length: T }, (_, i) => (i === NN_VIEW.from.tok ? 1 : 0));
+  const flows = [];
+  for (let l = NN_VIEW.from.col - 1; l >= 0; l--) {
+    const A = nnHeadMatrix(f, l), nxt = r[l + 1], cur = new Array(T).fill(0), fl = [];
+    for (let q = 0; q < T; q++) {
+      if (nxt[q] < 1e-6) continue;
+      for (let k = 0; k < T; k++) { const v = nxt[q] * (0.5 * A[q][k] + (q === k ? 0.5 : 0)); cur[k] += v; if (v > 1e-4) fl.push([k, q, v]); }
+    }
+    r[l] = cur; flows[l] = fl;
+  }
+  return { r, flows };
+}
+function nnHybRow() { const r = S.predRow[S.k]; return r >= 0 && S.pred ? S.pred.strategies.hybu_K3?.frames[r] : null; }
+function nnEmpty(canvas, msg) {
+  const { ctx, w, h } = fit(canvas);
+  ctx.fillStyle = css('--muted'); ctx.font = `13px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const words = msg.split(' '); const lines = []; let line = '';
+  for (const wd of words) { const t = line ? `${line} ${wd}` : wd; if (ctx.measureText(t).width > w - 40 && line) { lines.push(line); line = wd; } else line = t; }
+  lines.push(line);
+  lines.forEach((ln, i) => ctx.fillText(ln, w / 2, h / 2 + (i - (lines.length - 1) / 2) * 18));
+}
+function drawNN() {
+  const f = nnFrame();
+  const sel = S.strategy === 'hybu_K3' ? '' : ` The timeline shows ${BY_KEY[S.strategy]?.name ?? 'the live run'}; this view always shows the hybrid's model.`;
+  if (!S.nn) {
+    $('nnsub').textContent = '';
+    const why = S.pred ? 'Run python scripts/export_demo_nn.py to export the model internals for this drive.'
+      : 'This drive calibrates and fine-tunes the model, so there are no test decisions to look inside. Pick a test drive.';
+    ['nnmap', 'nnfan', 'nnnet'].forEach((id) => nnEmpty($(id), why));
+    $('nnfacts').innerHTML = ''; $('nnroll').textContent = '';
+    return;
+  }
+  $('nnsub').textContent = `The model inside the hybrid, on this drive: ${S.nn.shape.params.toLocaleString('en-US')} parameters, ` +
+    `FP32 copy of the served INT8 model (same top beam on ${S.nn.fp32_int8_top1_agree} of ${S.nn.n_calls} calls).${sel}`;
+  if (!f) {
+    const row = nnHybRow();
+    const msg = `No model call on this frame: the hybrid did a full sweep${row?.reason ? ` (${row.reason})` : ' (no beam history yet)'}. Step to the next frame.`;
+    ['nnfan', 'nnnet'].forEach((id) => nnEmpty($(id), msg));
+    drawNNMap(null); $('nnfacts').innerHTML = ''; $('nnroll').textContent = '';
+    return;
+  }
+  drawNNMap(f); drawNNFan(f); drawNNNet(f);
+}
+function drawNNMap(f) {
+  const { ctx, w, h } = fit($('nnmap'));
+  const P = S.nn.pos, j = S.predRow[S.k];
+  const pts = P.concat([[0, 0]]);
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const pad = 26, x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const s = Math.min((w - 2 * pad) / (x1 - x0 || 1), (h - 2 * pad) / (y1 - y0 || 1));
+  const cx = (w - (x1 - x0) * s) / 2, cy = (h - (y1 - y0) * s) / 2;
+  const X = (v) => cx + (v - x0) * s, Y = (v) => h - (cy + (v - y0) * s);
+  ctx.strokeStyle = css('--axis'); ctx.lineWidth = 1; ctx.beginPath();
+  P.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])))); ctx.stroke();
+  if (f) {  // the GPS history the model received (valid fixes only), oldest faint, newest strong
+    const hist = f.gps.filter((g) => g[2]);
+    hist.forEach((g, i) => { ctx.fillStyle = nnRgba(css('--trk'), 0.3 + 0.7 * (i + 1) / hist.length); ctx.beginPath(); ctx.arc(X(g[0]), Y(g[1]), 4.5, 0, 7); ctx.fill(); });
+  }
+  if (j >= 0 && P[j]) {
+    ctx.strokeStyle = nnRgba(css('--muted'), 0.6); ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(P[j][0]), Y(P[j][1])); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = css('--text'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(P[j][0]), Y(P[j][1]), 7, 0, 7); ctx.stroke();
+  }
+  ctx.fillStyle = css('--text'); ctx.beginPath(); ctx.moveTo(X(0), Y(0) - 8); ctx.lineTo(X(0) - 7, Y(0) + 6); ctx.lineTo(X(0) + 7, Y(0) + 6); ctx.closePath(); ctx.fill();
+  ctx.font = `11.5px ${FONT}`; ctx.fillStyle = css('--muted'); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('base station', X(0) + 10, Y(0) + 5);
+  const L = 5 * s; ctx.strokeStyle = css('--muted'); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(10, h - 10); ctx.lineTo(10 + L, h - 10); ctx.stroke();
+  ctx.fillText('5 m', 14 + L, h - 6);
+  ctx.fillText('positions as the model sees them (m, rotated to the array)', 10, 14);
+}
+function drawNNFan(f) {
+  const { ctx, w, h } = fit($('nnfan'));
+  const p = f.probs, N = p.length, row = nnHybRow(), best = S.pred.best[S.predRow[S.k]];
+  const cx = w / 2, cy = h - 22, R = Math.max(30, Math.min(w / 2 - 54, h - 62)), r0 = R * 0.2;
+  const ang = (b) => Math.PI - Math.PI * (b + 0.5) / N, half = Math.PI / N / 2;
+  const pmax = Math.max(...p);
+  const wedge = (b, rad) => { const a = ang(b); ctx.beginPath(); ctx.arc(cx, cy, rad, -a - half, -a + half); ctx.arc(cx, cy, r0, -a + half, -a - half, true); ctx.closePath(); };
+  for (let b = 0; b < N; b++) {
+    ctx.fillStyle = css('--grid'); wedge(b, R); ctx.fill();
+    if (p[b] > 0.002) { ctx.fillStyle = nnRgba(css('--mdl'), 0.25 + 0.75 * p[b] / pmax); wedge(b, r0 + (R - r0) * Math.sqrt(p[b] / pmax)); ctx.fill(); }
+  }
+  ctx.strokeStyle = css('--good'); ctx.lineWidth = 2.2; wedge(best, R + 2); ctx.stroke();
+  if (row?.tracker !== undefined && row?.tracker !== null) {
+    const a = ang(row.tracker); ctx.fillStyle = css('--trk'); ctx.beginPath(); ctx.arc(cx + (R + 8) * Math.cos(-a), cy + (R + 8) * Math.sin(-a), 4.5, 0, 7); ctx.fill();
+  }
+  ctx.font = `11px ${FONT}`; ctx.fillStyle = css('--muted'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  [1, 16, 32, 48, 64].forEach((n) => { const a = ang(n - 1); ctx.fillText(String(n), cx + (R + 20) * Math.cos(-a), cy + (R + 20) * Math.sin(-a)); });
+  ctx.fillText('beam', cx, cy + 12);
+  const top = p.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 3);
+  const a0 = ang(top[0][1]);
+  ctx.fillStyle = css('--text'); ctx.font = `600 12.5px ${FONT}`;
+  ctx.textAlign = Math.cos(-a0) > 0.2 ? 'left' : Math.cos(-a0) < -0.2 ? 'right' : 'center';
+  ctx.fillText(`beam ${top[0][1] + 1} · ${(100 * top[0][0]).toFixed(0)}%`, Math.max(46, Math.min(w - 46, cx + (R + 34) * Math.cos(-a0))), Math.max(10, cy + (R + 34) * Math.sin(-a0)));
+  const served = row ? row.served : null, loss = row ? row.loss_db : null;
+  $('nnfacts').innerHTML =
+    `<span><b>Model's top 3</b> ${top.map((t) => `${t[1] + 1} <span class="note">${(100 * t[0]).toFixed(0)}%</span>`).join(' · ')}</span>` +
+    `<span><b>Tracker</b> <span style="color:${css('--trk')}">${row?.tracker != null ? row.tracker + 1 : '–'}</span></span>` +
+    `<span><b>Measured</b> ${row ? row.swept.map((b) => b + 1).join(', ') : '–'} → <b>served ${served != null ? served + 1 : '–'}</b></span>` +
+    `<span><b>Best</b> <span style="color:${css('--good')}">${best + 1}</span>${loss != null ? ` · loss ${loss.toFixed(2)} dB` : ''}</span>`;
+}
+function drawNNNet(f) {
+  const { ctx, w, h } = fit($('nnnet'));
+  const T = S.nn.shape.tokens;
+  const narrow = w < 640;
+  const left = narrow ? 62 : 128, right = narrow ? 64 : 150, top = 26, bot = 8;
+  const colX = (c) => left + (w - left - right) * c / 3, rowY = (t) => top + (h - top - bot) * (t + 0.5) / T;
+  ctx.font = `600 11.5px ${FONT}`; ctx.fillStyle = css('--muted'); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ['Input tokens', 'After layer 1', 'After layer 2', 'After layer 3'].forEach((t, c) => ctx.fillText(narrow ? (c ? `L${c}` : 'In') : t, colX(c), 14));
+  const R = NN_VIEW.mode === 'trace' ? nnRollout(f) : null;
+  for (let l = 0; l < 3; l++) {
+    let edges = [];
+    if (R) edges = l < NN_VIEW.from.col ? (R.flows[l] || []) : [];
+    else { const A = nnHeadMatrix(f, l); for (let q = 0; q < T; q++) for (let k = 0; k < T; k++) if (A[q][k] > 0.06) edges.push([k, q, A[q][k]]); }
+    const m = Math.max(1e-9, ...edges.map((e) => e[2]));
+    edges.sort((a, b) => a[2] - b[2]).forEach(([k, q, v]) => {
+      const t = v / m, x0 = colX(l), x1 = colX(l + 1), y0 = rowY(k), y1 = rowY(q);
+      ctx.strokeStyle = nnRgba(nnColor(k), R ? 0.12 + 0.88 * t : 0.06 + 0.7 * t);
+      ctx.lineWidth = R ? 0.6 + 5 * t : 0.4 + 2.6 * t;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.bezierCurveTo((x0 + x1) / 2, y0, (x0 + x1) / 2, y1, x1, y1); ctx.stroke();
+    });
+  }
+  NN_VIEW.nodes = [];
+  const nmax = Math.max(...f.tok_norm.flat());
+  const rmax = Math.max(4, Math.min(9, (h - top - bot) / T / 2.4));
+  for (let c = 0; c < 4; c++) for (let t = 0; t < T; t++) {
+    const rad = 2 + (rmax - 2) * Math.sqrt(f.tok_norm[c][t] / nmax), X0 = colX(c), Y0 = rowY(t);
+    const lit = !R || (R.r[c] && R.r[c][t] > 0.01) || c > NN_VIEW.from.col;
+    ctx.fillStyle = lit ? nnColor(t) : nnRgba(nnColor(t), 0.22); ctx.beginPath(); ctx.arc(X0, Y0, rad, 0, 7); ctx.fill();
+    if (R && c === NN_VIEW.from.col && t === NN_VIEW.from.tok) { ctx.strokeStyle = css('--text'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X0, Y0, rad + 4, 0, 7); ctx.stroke(); }
+    NN_VIEW.nodes.push({ c, t, X: X0, Y: Y0, rad: Math.max(rad, 8) });
+  }
+  ctx.font = `11px ${FONT}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let t = 0; t < T; t++) {
+    let lab = NN_TOK[t];
+    if (!narrow && t >= 1 && t <= 8) lab += ` = beam ${f.beam_hist[t - 1] + 1}`;
+    if (!narrow && t >= 9) { const g = f.gps[t - 9]; lab += g[2] ? `  ${g[0].toFixed(1)}, ${g[1].toFixed(1)}` : '  no fix'; }
+    ctx.fillStyle = nnColor(t); ctx.fillText(lab, left - 12, rowY(t));
+  }
+  // linear head and the 64 output probabilities
+  const p = f.probs, best = S.pred.best[S.predRow[S.k]], pm = Math.max(...p);
+  const ox = w - right + (narrow ? 26 : 60), ow = narrow ? 32 : 64, oy0 = top, oy1 = h - bot, bh = (oy1 - oy0) / p.length;
+  const cX = colX(3), cY = rowY(0);
+  ctx.strokeStyle = css('--text'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cX + 9, cY);
+  ctx.bezierCurveTo(cX + 30, cY, ox - 24, (oy0 + oy1) / 2, ox - 4, (oy0 + oy1) / 2); ctx.stroke();
+  ctx.fillStyle = css('--muted'); ctx.font = `600 11.5px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(narrow ? '64 beams' : 'Output: 64 beams', ox + ow / 2, 14);
+  for (let b = 0; b < p.length; b++) {
+    const yy = oy0 + b * bh;
+    ctx.fillStyle = css('--grid'); ctx.fillRect(ox, yy, ow, Math.max(1, bh - 0.6));
+    ctx.fillStyle = css('--mdl'); ctx.fillRect(ox, yy, ow * p[b] / pm, Math.max(1, bh - 0.6));
+    if (b === best) { ctx.strokeStyle = css('--good'); ctx.lineWidth = 1.5; ctx.strokeRect(ox - 2, yy - 1, ow + 4, bh + 1); }
+  }
+  ctx.fillStyle = css('--muted'); ctx.font = `11px ${FONT}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  ctx.fillText('1', ox - 5, oy0 + 4); ctx.fillText('64', ox - 5, oy1 - 4);
+  if (R && NN_VIEW.from.col > 0) {
+    const r0 = R.r[0], tot = r0.reduce((a, b) => a + b, 0);
+    const c0 = r0[0] / tot, cb = r0.slice(1, 9).reduce((a, b) => a + b, 0) / tot, cg = r0.slice(9).reduce((a, b) => a + b, 0) / tot;
+    const who = NN_VIEW.from.tok === 0 && NN_VIEW.from.col === 3 ? 'the final [CLS] token (all the output head reads)' : `${nnName(NN_VIEW.from.tok)} after layer ${NN_VIEW.from.col}`;
+    $('nnroll').innerHTML = `Traced back to the inputs, ${who} draws <b style="color:${css('--mdl')}">${(100 * cb).toFixed(0)}%</b> on beam history, ` +
+      `<b style="color:${css('--trk')}">${(100 * cg).toFixed(0)}%</b> on GPS and <b>${(100 * c0).toFixed(0)}%</b> on its own starting vector` +
+      `${NN_VIEW.head >= 0 ? ` (head ${NN_VIEW.head + 1} only)` : ' (heads averaged)'}. Click any dot to trace from it.`;
+  } else {
+    $('nnroll').textContent = R ? 'An input token has nothing earlier to trace. Click a dot in a later column.'
+      : 'Every attention link above 6% between consecutive layers. Thicker = read more.';
+  }
+}
+function setNNMode(m) {
+  NN_VIEW.mode = m;
+  document.querySelectorAll('#nnmodes [data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  drawNN();
+}
+function setupNN() {
+  $('nnheads').innerHTML = ['Mean of heads', 'H1', 'H2', 'H3', 'H4'].map((t, i) =>
+    `<button class="chip small" data-head="${i - 1}" aria-pressed="${i === 0}">${t}</button>`).join('');
+  $('nnheads').onclick = (e) => {
+    const b = e.target.closest('[data-head]'); if (!b) return;
+    b.blur(); NN_VIEW.head = Number(b.dataset.head);
+    $('nnheads').querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    drawNN();
+  };
+  $('nnmodes').onclick = (e) => {
+    const b = e.target.closest('[data-mode]'); if (!b) return;
+    b.blur();
+    if (b.dataset.mode === 'trace') NN_VIEW.from = { col: 3, tok: 0 };
+    setNNMode(b.dataset.mode);
+  };
+  const hit = (e) => {
+    const r = $('nnnet').getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    return NN_VIEW.nodes.find((n) => Math.hypot(n.X - mx, n.Y - my) <= n.rad + 3);
+  };
+  $('nnnet').addEventListener('click', (e) => { const n = hit(e); if (!n) return; NN_VIEW.from = { col: n.c, tok: n.t }; setNNMode('trace'); });
+  $('nnnet').addEventListener('mousemove', (e) => {
+    const n = hit(e), f = nnFrame();
+    $('nnnet').style.cursor = n ? 'pointer' : 'default';
+    if (n && f) showTip(`<b>${nnName(n.t)}</b><br>${['input', 'after layer 1', 'after layer 2', 'after layer 3'][n.c]} · vector size ${f.tok_norm[n.c][n.t].toFixed(2)}<br><span class="note">click to trace from here</span>`, e.clientX, e.clientY);
+    else hideTip();
+  });
+  $('nnnet').addEventListener('mouseleave', hideTip);
+}
+function setNN(on) {
+  if (S.maxPanel) setMax(null);
+  if (on && !$('more').hidden) setSensors(false);
+  $('nnview').hidden = !on;
+  document.body.classList.toggle('nn-on', on);
+  $('nnbtn').setAttribute('aria-pressed', String(on));
+  $('nnbtn').textContent = on ? 'Main view' : 'Inside the model';
+  relayout();
+}
 
 // ---------- wiring ----------
 function applyTheme(t) {
@@ -1402,6 +1663,8 @@ $('guideback').onclick = guideBack;
 $('guideexit').onclick = guideExit;
 $('sensorsbtn').onclick = () => setSensors($('more').hidden);
 $('sensorsback').onclick = () => setSensors(false);
+$('nnbtn').onclick = (e) => { e.currentTarget.blur(); setNN($('nnview').hidden); };
+$('nnback').onclick = () => setNN(false);
 $('comparebtn').onclick = (e) => { e.currentTarget.blur(); setCompare(!S.compare); };
 document.addEventListener('keydown', (e) => {
   hideTip();
@@ -1412,8 +1675,9 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'ArrowRight') { e.preventDefault(); pause(); setFrame(S.k + 1); }
   else if (k === 'PageDown') { e.preventDefault(); S.guide.on ? guideNext() : guideStart(); }
   else if (k === 'PageUp') { e.preventDefault(); if (S.guide.on) guideBack(); }
-  else if (k === 'Escape') { if (S.maxPanel) setMax(null); else if (!$('more').hidden) setSensors(false); else if (S.guide.on) guideExit(); }
+  else if (k === 'Escape') { if (S.maxPanel) setMax(null); else if (!$('more').hidden) setSensors(false); else if (!$('nnview').hidden) setNN(false); else if (S.guide.on) guideExit(); }
   else if (k === 's' || k === 'S') setSensors($('more').hidden);
+  else if (k === 'm' || k === 'M') setNN($('nnview').hidden);
   else if (k === 'c' || k === 'C') setCompare(!S.compare);
   else if (k === 'g' || k === 'G') (S.guide.on ? guideExit() : guideStart());
   else if (k === 'l' || k === 'L') runLive().catch(report);
@@ -1426,6 +1690,7 @@ new ResizeObserver(() => { drawAll(); M.map?.invalidateSize(); }).observe($('sta
 window.addEventListener('resize', relayout);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && S.maxPanel && S.maxFs) setMax(null); });
 addMaxButtons();
+setupNN();
 bindTimeline(); bindBeamHover(); bindScatter(); bindOrbit(); bindLatency(); bindGlossary();
 
 function report(e) { console.error(e); showMessage(`Something went wrong: ${e.message}`); }

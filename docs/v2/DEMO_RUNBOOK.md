@@ -41,6 +41,7 @@ service is ready.
 | Camera, map | Context. On the map: the car, the base station, the served beam (white sector) and, for the hybrid, the GPS tracker's beam (orange dashed line). |
 | This frame | Which beams were measured and why: orange = the GPS tracker's beam, blue = the model's, grey = not measured. Served and true-best markers, the loss, and who won. |
 | This drive | Beams measured, mean loss and outage against the no-learning policy with the same budget; a cost-versus-loss chart of every strategy, with the ones at about 7% of the beams listed in a zoom box. |
+| Inside the model (button or M) | The model call inside the hybrid on this frame, from its real weights. **Inputs and output:** the GPS fixes the model received around the base station, and its probability for each of the 64 beams, with the tracker's beam, the beams measured, the served beam and the true best beam. **The network:** the 17 tokens ([CLS], 8 beam, 8 GPS; 0 = newest) through the 3 attention layers into the 64-beam output. *Trace the decision* follows back what the final [CLS] token read (attention rollout) and gives the beam / GPS / [CLS] shares; *All attention* shows every link above 6%; H1–H4 pick one head; click a dot to trace from it. It replaces the main panels like Other sensors; **Main view**, M or Esc goes back. It always shows the hybrid's model, whatever strategy is selected. Frames with a full sweep (frame 1) have no model call. Uses the FP32 copy of the served INT8 model (same top beam on 41 of 42 calls on pass 55). Data from `python scripts/export_demo_nn.py`; Start-Demo prints "Inside the model: data ready". |
 | Other sensors (button or S) | LiDAR, range-angle and range-Doppler maps, and the live-service settings. It replaces the main panels (the timeline stays, so the drive still plays); **Main view**, S or Esc goes back. Context only: not model inputs. |
 | Compare strategies (button under the timeline, or C) | The timeline becomes one strip per strategy, frame by frame, with each one's mean loss on the right. Click a name to select it; hover a cell for that frame's loss. Step 6 of the guided demo turns it on. |
 | Latency chart (live only) | Under the live result line: the round trip of every streamed frame (line) and the time inside the service (grey band), with the medians as labels. Spikes above the scale are marked ▲; hover for the value. |
@@ -76,6 +77,7 @@ near-empty).
 | Pill says "service runs …, not …" | Another program is on port 8000 or 8001. Run `.\scripts\demo.ps1 -Stop`, close it, and start again. |
 | Page looks old, blank, or a button is missing | Press Ctrl+F5 (the browser kept an old copy). |
 | Map is grey or plain | No internet. This is expected; the metric map is correct. |
+| Start-Demo prints "Inside the model: no data yet" | Run `.venv\Scripts\python.exe scripts\export_demo_nn.py` once (about 20 s), then reload the page. The rest of the demo works without it. |
 | Services will not start at all | Run `.\scripts\demo.ps1 -Static`. Steps 1–7 need no service; the guided demo says so at step 8. |
 
 Stop everything afterwards with `.\scripts\demo.ps1 -Stop`.
