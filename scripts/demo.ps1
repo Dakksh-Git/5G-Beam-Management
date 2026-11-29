@@ -57,6 +57,14 @@ foreach ($c in $checks) {
     Write-Host ("port {0}: {1} ready, policy {2}, model {3}" -f $c.port, $c.want, $h.lcm.level, $h.model)
   } else { Write-Host "port $($c.port): viewer ready" }
 }
-Start-Process 'http://127.0.0.1:8791/'
+# open the demo as a tab in Chrome (a new tab if Chrome is already open); fall back to the default browser
+$url = 'http://127.0.0.1:8791/'
+$chrome = @(
+  (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe' -ErrorAction SilentlyContinue).'(default)',
+  "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+  "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+  "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if ($chrome) { Start-Process -FilePath $chrome -ArgumentList $url } else { Start-Process $url }
 Write-Host 'Open: http://127.0.0.1:8791  (if the page looks stale after an update, press Ctrl+F5)'
 Write-Host 'Stop: .\scripts\demo.ps1 -Stop'
