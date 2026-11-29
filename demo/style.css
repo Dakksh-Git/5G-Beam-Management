@@ -230,6 +230,29 @@ body.has-max { overflow: hidden; }
 footer { margin-top: 10px; color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: space-between; }
 .note { color: var(--muted); font-size: 12px; }
 
+/* ---------- inside the model: a view that takes the stage's place, like the sensors view ---------- */
+.nnview { display: flex; flex-direction: column; gap: 10px; }
+.nnview[hidden] { display: none; }
+body.nn-on .stage { display: none; }
+#nnbtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.nngrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.nnio-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.nnio .body.chart { aspect-ratio: 16 / 9; }
+.nnnet .body.chart { aspect-ratio: 16 / 10; }
+.nnfacts { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.nnroll { min-height: 1.5em; margin: 4px 0; font-size: 12.5px; }
+.nnnet .tools { justify-content: space-between; margin: 0 0 4px; }
+@media (min-width: 1100px) {
+  .nngrid { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.55fr); }
+}
+@media (min-width: 1100px) and (min-height: 600px) {
+  .nnview { flex: 1; min-height: 0; }
+  .nngrid { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .nnio-body { flex: 1; min-height: 0; grid-template-rows: minmax(0, 0.8fr) minmax(0, 1fr); }
+  .nngrid .body.chart { min-height: 0; aspect-ratio: auto; }
+  .nnnet .body.chart { flex: 1; }
+}
+
 /* ---------- layouts ---------- */
 @media (min-width: 700px) {
   .stage { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "cam map" "frame frame" "drive drive"; }

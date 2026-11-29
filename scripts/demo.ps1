@@ -57,6 +57,13 @@ foreach ($c in $checks) {
     Write-Host ("port {0}: {1} ready, policy {2}, model {3}" -f $c.port, $c.want, $h.lcm.level, $h.model)
   } else { Write-Host "port $($c.port): viewer ready" }
 }
+# the "Inside the model" view (key M) reads the exported model internals; the rest of the demo works without them
+try {
+  $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 -Method Head 'http://127.0.0.1:8791/data/scenario9/pass_55/nn.json'
+  Write-Host 'Inside the model: data ready'
+} catch {
+  Write-Host 'Inside the model: no data yet. Run .venv\Scripts\python.exe scripts\export_demo_nn.py once, then reload the page.' -ForegroundColor Yellow
+}
 # open the demo as a tab in Chrome (a new tab if Chrome is already open); fall back to the default browser
 $url = 'http://127.0.0.1:8791/'
 $chrome = @(

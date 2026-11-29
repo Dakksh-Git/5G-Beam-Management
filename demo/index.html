@@ -33,6 +33,7 @@
   </div>
   <div class="actions">
     <button id="guidebtn" class="primary" title="Step-by-step demonstration (G); PgDn / PgUp step">Guided demo</button>
+    <button id="nnbtn" class="ghost" aria-pressed="false" title="Inside the model: its inputs, attention and output on this frame (M)">Inside the model</button>
     <button id="sensorsbtn" class="ghost" aria-pressed="false" title="LiDAR, radar and the live-service settings (S)">Other sensors</button>
     <button id="theme" class="ghost" title="Switch light / dark">Theme</button>
   </div>
@@ -124,11 +125,39 @@
   </section>
 </section>
 
+<section class="nnview" id="nnview" hidden aria-label="Inside the model">
+  <div class="sensorshead">
+    <h2>Inside the model <span class="sub" id="nnsub"></span></h2>
+    <button id="nnback" class="primary" title="Back to the main view (M or Esc)">Back to the main view</button>
+  </div>
+  <div class="nngrid">
+    <section class="panel nnio">
+      <h2>Inputs and output <span class="sub">what the model sees, and what it says</span></h2>
+      <div class="nnio-body">
+        <div class="body chart"><canvas id="nnmap" aria-label="The GPS fixes the model received, around the base station"></canvas></div>
+        <div class="body chart"><canvas id="nnfan" aria-label="The model's probability for each of the 64 beams"></canvas></div>
+      </div>
+      <div class="nnfacts" id="nnfacts"></div>
+      <div class="legend"><span><i style="background:var(--trk)"></i>GPS fixes the model received · tracker's beam</span><span><i class="ring"></i>car now</span><span><i style="background:var(--mdl)"></i>model probability</span><span><i style="background:transparent;border:2px solid var(--good)"></i>true best beam</span></div>
+    </section>
+    <section class="panel nnnet">
+      <h2>The network <span class="sub">17 tokens through 3 layers of attention, then a linear head over the 64 beams</span></h2>
+      <div class="tools">
+        <div class="chips" id="nnmodes" role="group" aria-label="View"><button class="chip small" data-mode="trace" aria-pressed="true">Trace the decision</button><button class="chip small" data-mode="all" aria-pressed="false">All attention</button></div>
+        <div class="chips" id="nnheads" role="group" aria-label="Attention head"></div>
+      </div>
+      <div class="body chart"><canvas id="nnnet" aria-label="Network diagram: tokens and attention between layers"></canvas></div>
+      <div class="note nnroll" id="nnroll"></div>
+      <div class="legend"><span><i style="background:var(--text)"></i>[CLS] summary token</span><span><i style="background:var(--mdl)"></i>beam history (B0 = newest)</span><span><i style="background:var(--trk)"></i>GPS history (G0 = newest)</span><span>dot size = vector size · line = attention</span></div>
+    </section>
+  </div>
+</section>
+
 <div id="message" class="message" hidden></div>
 <div id="tip" class="tip" hidden></div>
 
 <footer>
-  <span><b>Keys</b> Space play · ←/→ frame · 1–8 strategy · L live · G guided demo · PgDn/PgUp step · S other sensors · C compare strategies · ⤢ on a panel = full screen, Esc closes · dotted underline = hover for an explanation</span>
+  <span><b>Keys</b> Space play · ←/→ frame · 1–8 strategy · L live · G guided demo · PgDn/PgUp step · M inside the model · S other sensors · C compare strategies · ⤢ on a panel = full screen, Esc closes · dotted underline = hover for an explanation</span>
   <span>Data: DeepSense 6G (Alkhateeb et al., IEEE Communications Magazine, 2023). Imagery: Esri. Decisions: closed-loop
     replay on held-out test drives (docs/v2/experiments/E5_deployment_replay.md).</span>
 </footer>
