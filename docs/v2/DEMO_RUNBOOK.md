@@ -17,6 +17,12 @@ north up. Everything else is local.
 
 ## On the day
 
+Double-click **`Start-Demo.cmd`** in the repository root. It starts the viewer on 8791, the Scenario 9 service on 8000
+and the Scenario 31 service on 8001, checks each one, and opens the demo as a tab in Chrome (the default browser if
+Chrome is not installed). **`Stop-Demo.cmd`** stops everything it started.
+
+The same from PowerShell:
+
 ```powershell
 cd C:\5G-Beam-Management
 .\scripts\demo.ps1          # viewer on 8791, Scenario 9 service on 8000, Scenario 31 service on 8001
