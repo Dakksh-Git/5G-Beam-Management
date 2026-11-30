@@ -198,7 +198,8 @@ function bindGlossary() {
 
 // ---------- data loading ----------
 async function getJSON(url) {
-  const r = await fetch(url);
+  // revalidate: a heuristically cached manifest from before an export would hide new files (nn.json)
+  const r = await fetch(url, { cache: 'no-cache' });
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
   return r.json();
 }
