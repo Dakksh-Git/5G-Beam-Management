@@ -88,6 +88,12 @@ docker run --rm -p 8000:8000 -v "<repo>/outputs/v2/e5/models:/models:ro" beammgm
 
 Engineering notes and the layout of `src/beammgmt/v2` are in `docs/v2/ENGINEERING.md`.
 
+## Licence
+
+The code is licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE). The licence does not
+cover the DeepSense 6G data or anything derived from it (exported demo data, trained model weights, the figures
+listed in NOTICE), which stay under the dataset's CC BY-NC-ND 4.0 terms described below.
+
 ## Licence and citation of the data
 
 The models are trained and evaluated on the DeepSense 6G dataset, which this repository does not redistribute. The
