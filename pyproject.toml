@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,7 +9,8 @@ description = "Multimodal beam prediction and beam management for mmWave 5G (v1 
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Dakksh Gupta" }]
-# TODO: choose a license before any public release (none declared yet).
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 # Runtime dependencies mirror requirements.txt; torch is installed separately
 # (CUDA or CPU wheel index), so it is not listed here.
 dependencies = [
