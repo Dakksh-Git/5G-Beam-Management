@@ -1,0 +1,18 @@
+Predictive Beam Management (beammgmt)
+Copyright 2026 Dakksh Gupta
+
+Licensed under the Apache License, Version 2.0 (see LICENSE). The licence covers the
+source code, configuration, tests and documentation written for this project.
+
+Third-party material that is NOT covered by the Apache License:
+
+* DeepSense 6G dataset (Alkhateeb et al., IEEE Communications Magazine, 2023),
+  https://www.deepsense6g.net, licensed CC BY-NC-ND 4.0. This repository does not
+  redistribute the dataset. Anything exported or trained from it (demo/data, outputs,
+  model weights) stays under those terms: non-commercial use, with attribution.
+  docs/figures/radar_input.png, docs/report/figs/shot_demo_main.png and the report files
+  in docs/report that embed it show DeepSense 6G camera frames and measurements, shared
+  under CC BY-NC-ND 4.0 with the attribution above.
+* Satellite imagery in demo screenshots: (c) Esri, Maxar, Earthstar Geographics.
+* docs/report/figs/jiit_logo.jpg: logo of the Jaypee Institute of Information
+  Technology, included only for the project report cover.
