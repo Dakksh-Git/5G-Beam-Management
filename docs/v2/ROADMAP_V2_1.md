@@ -15,7 +15,7 @@ research-focused and one systems/standards-focused. This document turns all four
 
 | # | Finding | Evidence | Consequence |
 |---|---|---|---|
-| F1 | E1-E4 overhead is **open loop**: the model's input is the true past best beam, which needs a full sweep. | `pipeline/features.py:68` | Only closed-loop (E5-style) figures are achievable. Fixed in wording (77d5567). |
+| F1 | E1-E4 overhead is **open loop**: the model's input is the true past best beam, which needs a full sweep. | `pipeline/features.py:68` | Only closed-loop (E5-style) figures are achievable. Fixed in wording (dc44788). |
 | F2 | E5's hold baseline **never re-sweeps**. Hold ±2 with a full sweep every 10 frames: S34 0.017 dB at 17.3%, S8S9 0.511 dB at 18.0%, tempe_s31 0.094 dB at 17.4%. | review replay, reproduced exactly | E5's 8/8 win is against a weak bar. E7 adds re-sweeping baselines. |
 | F3 | A memoryless **GPS geometric pointer** (first-pass calibration only) beats `ft_2` at K=1 at 5 of 8 sites and at az_s7 at every K. | reproduced (`geom.py`) | "K=1 fails for every strategy" was wrong (fixed). Geometry is a required baseline. |
 | F4 | A label-free **self-calibrating tracker** beats `ft_2` at K=3 at 4 of 8 sites (exploratory). It uses the first-pass calibration, constant-velocity extrapolation and an online offset learned from the served sweeps. tempe_s31 0.098 vs 0.265 dB; S5 0.056 vs 0.098; S6 0.014 vs 0.067; az_s7 1.74 vs 2.18. It loses at S8S9 (1.10 vs 0.046), S34, S32+S33 and S3/S4. | reproduced (`physics_tracker.py`); gain explored after the fact | The strongest threat to the E5 story and the best research opportunity: errors are complementary across sites. |

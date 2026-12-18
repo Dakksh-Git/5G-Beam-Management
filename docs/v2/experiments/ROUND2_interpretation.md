@@ -177,7 +177,7 @@ Design: `E8b_union_confirm.md`.
 * Size: 26 drives, 8 sites, 1818 scored frames.
 * Arms: the E8 definitions, nothing re-tuned. The tracker gains are E7's, selected on passes 1-2.
 * Analysis: pooled over sites, the pass as the unit.
-* Code: commit 6b34e9d.
+* Code: commit 033d548.
 
 **Reading rule (C1): met. The union hybrid is confirmed as a single default policy.**
 
@@ -207,7 +207,7 @@ Pooled C1 loss: union 0.44 dB, `ft_2` 0.57 dB, tracker 0.94 dB. Under C0 the uni
 ## E10: exposure bias (pre-registered 2026-11-09)
 
 **Setup**
-* Pre-registration: `E10_exposure_bias.md`. Code: commit 180c781. Results: `outputs/v2/e10/e10_results.json`,
+* Pre-registration: `E10_exposure_bias.md`. Code: commit 6547d5e. Results: `outputs/v2/e10/e10_results.json`,
   `E10_results_DRAFT.md`.
 * Same drives, harness and conditions as E7: 555 test drives, lag 1, C0 exact and C1 realistic.
 * Arms: the E5 `ft_2` (control); `gps_2`, a GPS-only model with no beam history, LOSO base plus the `ft_2`
@@ -273,7 +273,7 @@ history.
 ## E9: 3GPP-timed system replay (pre-registered 2026-11-09)
 
 **Setup**
-* Pre-registration: `E9_system_replay.md`, with two amendments (§10, §11). Code: commits e97dda4, af022f5 and the
+* Pre-registration: `E9_system_replay.md`, with two amendments (§10, §11). Code: commits 7f3bba9, a39e61a and the
   amendment-2 commit. Results: `outputs/v2/e9/e9_results.json`, `E9_results_DRAFT.md`.
 * Same 555 test drives as E7, lag 1.
 * Two 3GPP mappings:
@@ -377,7 +377,7 @@ candidate improvement to test under a new pre-registration.
 
 **Setup**
 * Pre-registration: `E11_conformal_shortlist.md`, with amendment 1 made after the smoke run: calibrate in the K=1
-  closed loop. Code: 8d3b995. Results: `outputs/v2/e11/e11_results.json`, `E11_results_DRAFT.md`.
+  closed loop. Code: 92ea3f0. Results: `outputs/v2/e11/e11_results.json`, `E11_results_DRAFT.md`.
 * Same 555 test drives as E7, C1.
 * Calibration on passes 3-4 per site (148-373 scores).
 * Coverage event: the swept set holds a beam within 1 dB of the true best.
@@ -421,7 +421,7 @@ hybrid at K=3 (coverage 0.52-0.97) remains the recommended operating point where
 ## E12: spatially grouped hold-out and session split (pre-registered 2026-11-10)
 
 **Setup**
-* Pre-registration: `E12_spatial_session.md` (a18d835). Code: 5bd564e. Results: `outputs/v2/e12/e12_results.json`,
+* Pre-registration: `E12_spatial_session.md` (de491f5). Code: 38b042d. Results: `outputs/v2/e12/e12_results.json`,
   `E12_results_DRAFT.md`. Δ = 0.1 s, the E7 test drives, C0 and C1, 3 seeds averaged per frame.
 * **Spatial groups.** Base stations within 200 m are held out together (single linkage; 200 m is twice the largest
   UE range):
@@ -494,7 +494,7 @@ the base stage. The deployed recipe (fine-tune + hybrid) is not that sensitive.
 ## E13: BM-Case2 with a fixed Set B (pre-registered 2026-11-10)
 
 **Setup**
-* Pre-registration: `E13_fixed_setb_case2.md` (118930c). Code: bd80518. Results: `outputs/v2/e13/e13_results.json`,
+* Pre-registration: `E13_fixed_setb_case2.md` (96cf2a6). Code: aabe05f. Results: `outputs/v2/e13/e13_results.json`,
   `E13_results_DRAFT.md`.
 * Every frame sweeps a fixed Set B (B8 = every 8th beam, B16 = every 4th) plus K more beams. The model (`sb8`,
   `sb16`) sees GPS and the **observed** Set-B powers of the last 8 frames, never its served beams.

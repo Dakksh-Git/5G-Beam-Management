@@ -180,8 +180,10 @@ S31 development results under v2g (1 step, link frames, dB loss of the served be
 
 These are development numbers. **The claims were then tested once on the untouched scenarios
 S32, S33 and S34.** The recipe, configurations, tests, Holm correction and 2-of-3 decision rule
-were frozen beforehand: `docs/PREREGISTRATION_S32_S34.md` (commit 1f06795) and
+were frozen beforehand: `docs/PREREGISTRATION_S32_S34.md` (commit c4c4619) and
 `scripts/confirmatory_analysis.py`.
+Commit hashes changed when the history was rewritten on 2026-12-18; `docs/COMMIT_HASH_MAP.md`
+maps the old hashes (as in the results files' `code_commit`) to the new ones.
 
 ### Confirmatory result (2026-11-08): `docs/CONFIRMATORY_RESULTS.md`
 

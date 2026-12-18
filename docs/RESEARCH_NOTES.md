@@ -18,7 +18,7 @@ hand. Only verified material is stated as fact below. Partly verified items carr
 caveat, and anything else is listed under "Do not cite".
 
 None of this changes the pre-registered confirmatory analysis (`docs/PREREGISTRATION_S32_S34.md`,
-frozen at 1f06795). It is context for the report and a list of post-verdict follow-ups.
+frozen at c4c4619). It is context for the report and a list of post-verdict follow-ups.
 
 Working notes and verification tables were kept outside the repo
 (`research/A..D_*.md`, `V1_verification_A_C.md`, `V2_verification_B_D.md`).

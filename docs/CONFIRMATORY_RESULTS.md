@@ -1,6 +1,6 @@
 # Confirmatory results: DeepSense 6G scenarios 32, 33, 34
 
-The test was pre-registered in `docs/PREREGISTRATION_S32_S34.md` (commit 1f06795) before any model
+The test was pre-registered in `docs/PREREGISTRATION_S32_S34.md` (commit c4c4619) before any model
 was trained or scored on these scenarios. The runs finished on 2026-11-08 at 00:30
 (`CONFIRM_EXIT 0` in `outputs/confirm.log`).
 
@@ -224,7 +224,7 @@ context. Their models were selected with knowledge of those results.
 
 ## Exploratory, not pre-registered (added after the results)
 
-These come from `scripts/post_hoc_metrics.py` (commit 2342f06). It reads only the saved top-5
+These come from `scripts/post_hoc_metrics.py` (commit e1068ee). It reads only the saved top-5
 predictions, with no training, and does not alter any confirmatory number. The p-values are
 uncorrected and no claim rests on them.
 
@@ -279,7 +279,7 @@ spread uniformly (an approximation). Link frames.
 
 ## Deviations and notes
 
-1. **Camera cross-fitting run order** (commits 6a952e0, be607a0).
+1. **Camera cross-fitting run order** (commits 4d2752d, ecb6f54).
    * *Plan:* S32's camera features in parallel with S33/S34's.
    * *Problem:* two image fine-tunes at once overflowed the 8 GB VRAM. The GPU paged over PCIe
      at 31 W while showing 100% utilisation, and S32 got about 16% of the GPU.
@@ -309,7 +309,7 @@ spread uniformly (an approximation). Link frames.
    * *Harmless warning:* S33 part b logged a numpy "invalid value encountered in subtract"
      warning while summarising (it shows up as `NativeCommandError` in `confirm.log`). Its exit
      code is 0, and the verdict reads the per-frame rescored files, not that summary.
-2. **`probe_image_features.py`** (commit a5f17ee). The secondary leakage probe crashed on S32/S34
+2. **`probe_image_features.py`** (commit 3591970). The secondary leakage probe crashed on S32/S34
    because no frozen-ImageNet feature file exists for those scenarios. The frozen baseline
    (S9/S31 only) became optional. This changes no primary or secondary number other than letting
    the probe run.
@@ -317,7 +317,7 @@ spread uniformly (an approximation). Link frames.
    The formal verdict stays "inconclusive". The harmful direction is stated beside it and is not
    used to relabel the verdict.
 4. **The exploratory metrics** (Top-K/1, DBA, late fusion) were added after the results were
-   known (commit 2342f06), following the literature review in `docs/RESEARCH_NOTES.md`. They are
+   known (commit e1068ee), following the literature review in `docs/RESEARCH_NOTES.md`. They are
    labelled exploratory and kept out of the verdict.
 5. **Naming.** P2 is pre-registered as `tf_all_camprob` − `tf_gps`, so it adds beam history *and*
    the camera to GPS. "The camera" in P2 means that combination. The late-fusion comparison above
